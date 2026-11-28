@@ -26,8 +26,11 @@ analysis/screens/
 /decomp/assets/
 /decomp/asm/
 /decomp/ovl/*/asm/
-/decomp/work/
-/decomp/ovl/*/work/
+# Keep recovered C staging files from named batches, but skip scratch and merge products.
+/decomp/**/work/**
+!/decomp/**/work/*/
+!/decomp/**/work/*/*.c
+/decomp/**/work/_*/
 /decomp/a.c.*
 /decomp/func_00529B28.c
 /recomp/vu1_aot/

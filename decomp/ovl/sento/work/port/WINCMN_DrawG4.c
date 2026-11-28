@@ -1,0 +1,44 @@
+#include "common.h"
+#include "game_decls.h"
+#include "sento_decls.h"
+/* decls */
+typedef struct WincmnG4Data { B3dRGBA colors[4]; s16 x; s16 y; s16 w; s16 h; u8 prio; u8 pad19[5]; } WincmnG4Data;
+typedef struct WincmnG4Param { WincmnG4Data *data; s32 primId; s32 x; s32 y; s32 prio; s32 bright; s32 alpha; s32 offX; s32 offY; f32 scale; } WincmnG4Param;
+/* code */
+/* Sets up a gouraud-shaded window quad prim: tinted corner colours, scaled rectangle and priority. */
+void WINCMN_DrawG4(WincmnG4Param *param)
+{
+    WincmnG4Data *data = param->data;
+    B3d2DDrawQuad *quad = (B3d2DDrawQuad *)B3D_Get2DDrawPrim(param->primId);
+
+    f32 left;
+    f32 top;
+
+    ((B3d2DDrawPrim *)quad)->unk8 |= 1;
+    quad->colors[0].r = data->colors[0].r * param->bright / 255;
+    quad->colors[1].r = data->colors[3].r * param->bright / 255;
+    quad->colors[2].r = data->colors[2].r * param->bright / 255;
+    quad->colors[3].r = data->colors[1].r * param->bright / 255;
+    quad->colors[0].g = data->colors[0].g * param->bright / 255;
+    quad->colors[1].g = data->colors[3].g * param->bright / 255;
+    quad->colors[2].g = data->colors[2].g * param->bright / 255;
+    quad->colors[3].g = data->colors[1].g * param->bright / 255;
+    quad->colors[0].b = data->colors[0].b * param->bright / 255;
+    quad->colors[1].b = data->colors[3].b * param->bright / 255;
+    quad->colors[2].b = data->colors[2].b * param->bright / 255;
+    quad->colors[3].b = data->colors[1].b * param->bright / 255;
+    quad->colors[0].a = data->colors[0].a * param->alpha / 255;
+    quad->colors[1].a = data->colors[3].a * param->alpha / 255;
+    quad->colors[2].a = data->colors[2].a * param->alpha / 255;
+    quad->colors[3].a = data->colors[1].a * param->alpha / 255;
+    quad->x[0] = left = (param->offX + data->x) * param->scale + param->x;
+    quad->y[0] = top = (param->offY + data->y) * param->scale + param->y;
+    quad->z[0] = 65535.0f;
+    quad->x[2] = quad->x[1] = left + data->w * param->scale;
+    quad->y[1] = top;
+    quad->z[1] = 65535.0f;
+    quad->y[3] = quad->y[2] = top + data->h * param->scale;
+    quad->x[3] = left;
+    quad->z[3] = quad->z[2] = 65535.0f;
+    ((B3d2DDrawPrim *)quad)->unkE = (u8)param->prio - data->prio;
+}

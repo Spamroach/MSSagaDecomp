@@ -1,0 +1,276 @@
+#include "common.h"
+#include "game_decls.h"
+#include "tmap_decls.h"
+/* decls */
+typedef struct SlFileHead { u8 unk0; char unk1[0xE]; char unkF[0x12]; u8 unk21; u8 unk22; u8 unk23; u8 unk24; u8 pad25; s16 unk26; u8 unk28; u8 unk29; u8 unk2A; u8 unk2B; u8 unk2C; u8 unk2D; } SlFileHead;
+typedef struct WinNormalParam { s32 unk0; s32 unk4; s32 unk8; s32 unkC; s32 unk10; s32 unk14; s32 unk18; s32 unk1C; s32 unk20; s32 unk24; s32 unk28; s32 unk2C; s32 unk30; s32 unk34; u8 *unk38; u8 *unk3C; } WinNormalParam;
+extern WinNormalParam D_00654348[];
+typedef struct SlListRect { f32 x; f32 y; f32 w; f32 h; } SlListRect;
+extern SlListRect D_00593D98[4];
+typedef struct SlFileListWork { s32 state; s32 unk4; s32 unk8; s32 top; s32 cursor; s32 result; s32 unk18; s32 mode; } SlFileListWork;
+extern u8 D_006541F1;
+extern void func_69E930(WinNormalParam *param);
+extern u8 D_006545F0[5][0x1E];
+extern B3dRGBA D_00593DD8[4];
+extern void func_69E290(WinNormalParam *param);
+extern void func_69EB88(WinNormalParam *param, s32 on);
+extern u8 D_00654488[5][0x48];
+extern B3dRGBA D_00593DE8[4][4];
+/* code */
+/* Task of the save-file list: builds its windows and prims, moves the cursor and scrolls, and prints the rows. */
+void func_0057B9D8(Task *task)
+{
+    SlFileListWork *work = (SlFileListWork *)task->state;
+    B3d2DDrawPrim *prim;
+    B3d2DQuadPrim *quad;
+    SlFileHead *head;
+    s32 i;
+    s32 j;
+    s32 k;
+    f32 right;
+
+    switch (work->state) {
+    case 0:
+        /* one window per row */
+        for (i = 0; i < 5; i++) {
+            D_00654348[i].unk0 = 3;
+            D_00654348[i].unk4 = i * 5 + 0x6DA;
+            D_00654348[i].unk8 = 0x18;
+            D_00654348[i].unkC = i * 0x40 + 0x50;
+            D_00654348[i].unk10 = 0x1C0;
+            D_00654348[i].unk14 = 0x30;
+            D_00654348[i].unk18 = 0xFF;
+            D_00654348[i].unk1C = 0xFF;
+            D_00654348[i].unk20 = 3;
+            D_00654348[i].unk38 = D_00654488[i];
+            D_00654348[i].unk3C = D_006545F0[i];
+            func_69E290(&D_00654348[i]);
+            func_69E930(&D_00654348[i]);
+        }
+        for (i = 0; i < 5; i++) {
+            prim = B3D_Get2DDrawPrim(i + 0x6F3);
+            prim->unk8 = 0xF80;
+            prim->unkC = 3;
+            prim->unkD = 1;
+            prim->unkE = 1;
+            prim->unkF = 3;
+            prim->color.r = 5;
+            prim->color.g = 5;
+            prim->color.b = 5;
+            prim->color.a = 0x80;
+            prim->unk28 = -1;
+            prim->unk2A = 0;
+            prim->unk2C = 0;
+            prim->unk2E = 0x200;
+            prim->unk30 = 0x2E;
+            prim->unk32 = 0;
+            prim->unk34 = 0;
+            prim->unk38 = 1.0f;
+            prim->unk3C = 0;
+            prim->x = 0.0f;
+            prim->y = i * 0x40 + 0x58;
+            prim->unk48 = 0.0f;
+            B3D_Link2DDrawPrim(i + 0x6F3);
+        }
+        /* four gradient panels per row */
+        for (i = 0; i < 5; i++) {
+            for (j = 0; j < 4; j++) {
+                quad = (B3d2DQuadPrim *)B3D_Get2DDrawPrim(i * 4 + 0x6F8 + j);
+                quad->unk8 = 0x4F84;
+                quad->unkC = 3;
+                quad->unkD = 1;
+                quad->unkE = 2;
+                quad->unkF = 3;
+                for (k = 0; k < 4; k++) {
+                    quad->colors[k].r = D_00593DE8[j][k].r;
+                    quad->colors[k].g = D_00593DE8[j][k].g;
+                    quad->colors[k].b = D_00593DE8[j][k].b;
+                    quad->colors[k].a = D_00593DE8[j][k].a;
+                }
+                quad->x[0] = D_00593D98[j].x;
+                right = quad->x[0] + D_00593D98[j].w;
+                quad->x[3] = quad->x[0];
+                quad->x[1] = right;
+                quad->x[2] = right;
+                quad->y[1] = quad->y[0] = i * 0x40 + 0x4A + D_00593D98[j].y;
+                quad->y[3] = quad->y[2] = quad->y[0] + D_00593D98[j].h;
+                quad->q[0] = 0.0f;
+                quad->q[1] = 0.0f;
+                quad->q[2] = 0.0f;
+                quad->q[3] = 0.0f;
+                quad->unk98 = -1;
+                B3D_Link2DDrawPrim(i * 4 + 0x6F8 + j);
+            }
+        }
+        /* cursor bar */
+        quad = (B3d2DQuadPrim *)B3D_Get2DDrawPrim(0x70C);
+        quad->unk8 = 0x4F85;
+        quad->unkC = 3;
+        quad->unkD = 2;
+        quad->unkE = 0xA;
+        quad->unkF = 3;
+        for (i = 0; i < 4; i++) {
+            quad->colors[i].r = D_00593DD8[i].r;
+            quad->colors[i].g = D_00593DD8[i].g;
+            quad->colors[i].b = D_00593DD8[i].b;
+            quad->colors[i].a = D_00593DD8[i].a;
+        }
+        quad->x[3] = quad->x[0] = 26.0f;
+        quad->x[2] = quad->x[1] = 470.0f;
+        quad->y[1] = quad->y[0] = work->cursor * 0x40 + 0x52;
+        quad->y[3] = quad->y[2] = quad->y[0] + 44.0f;
+        quad->q[0] = 0.0f;
+        quad->q[1] = 0.0f;
+        quad->q[2] = 0.0f;
+        quad->q[3] = 0.0f;
+        quad->unk98 = -1;
+        B3D_Link2DDrawPrim(0x70C);
+        for (i = 0; i < 5; i++) {
+            prim = B3D_Get2DDrawPrim(i + 0x70D);
+            prim->unk8 = 0xF80;
+            prim->unkC = 3;
+            prim->unkD = 1;
+            prim->unkE = 5;
+            prim->unkF = 3;
+            prim->color.r = 0xFF;
+            prim->color.g = 0xFF;
+            prim->color.b = 0xFF;
+            prim->color.a = 0xFF;
+            prim->unk28 = 0x42;
+            prim->unk2A = 0;
+            prim->unk2C = 0;
+            prim->unk2E = 0x14;
+            prim->unk30 = 0x11;
+            prim->unk32 = 0;
+            prim->unk34 = 0;
+            prim->unk38 = 1.0f;
+            prim->unk3C = 0;
+            prim->x = 69.0f;
+            prim->y = i * 0x40 + 0x54;
+            prim->unk48 = 0.0f;
+            B3D_Link2DDrawPrim(i + 0x70D);
+        }
+        for (i = 0; i < 10; i++) {
+            prim = B3D_Get2DDrawPrim(i + 0x712);
+            prim->unk8 = 0xF80;
+            prim->unkC = 3;
+            prim->unkD = 1;
+            prim->unkE = 5;
+            prim->unkF = 3;
+            prim->color.r = 0xFF;
+            prim->color.g = 0xFF;
+            prim->color.b = 0xFF;
+            prim->color.a = 0xFF;
+            prim->unk28 = 0x41;
+            prim->unk2A = 0;
+            prim->unk2C = 0;
+            prim->unk2E = 0xA;
+            prim->unk30 = 0x11;
+            prim->unk32 = 0;
+            prim->unk34 = 0;
+            prim->unk38 = 1.0f;
+            prim->unk3C = 0;
+            prim->x = i % 2 * 10 + 0x59;
+            prim->y = i / 2 * 0x40 + 0x54;
+            prim->unk48 = 0.0f;
+            B3D_Link2DDrawPrim(i + 0x712);
+        }
+        /* hide the rows that have no file */
+        if (D_006541F1 < 5) {
+            for (i = D_006541F1; i < 5; i++) {
+                func_69EB88(&D_00654348[i], 0);
+            }
+        }
+        for (i = 0; i < 5 && i < D_006541F1; i++) {
+            prim = B3D_Get2DDrawPrim(i + 0x6F3);
+            prim->unk8 |= 1;
+            for (j = 0; j < 4; j++) {
+                quad = (B3d2DQuadPrim *)B3D_Get2DDrawPrim(i * 4 + 0x6F8 + j);
+                quad->unk8 |= 1;
+            }
+        }
+        work->state = 1;
+        break;
+    case 1:
+        if (sys_padRepeat[0] & 0x1000) {
+            /* up */
+            work->cursor--;
+            if (work->top > 0) {
+                if (work->cursor <= 0) {
+                    work->cursor = 1;
+                    work->top--;
+                }
+                SNDDRV_StartSound(0xFC);
+            } else if (work->cursor < 0) {
+                if (sys_padTrig[0] & 0x1000) {
+                    if (D_006541F1 >= 5) {
+                        work->cursor = 4;
+                        work->top = D_006541F1 - 5;
+                    } else {
+                        work->cursor = D_006541F1 - 1;
+                    }
+                    if (work->cursor != 0) {
+                        SNDDRV_StartSound(0xFC);
+                    }
+                } else {
+                    work->cursor = 0;
+                    work->top = 0;
+                }
+            } else {
+                SNDDRV_StartSound(0xFC);
+            }
+        } else if (sys_padRepeat[0] & 0x4000) {
+            /* down */
+            work->cursor++;
+            if (work->top < D_006541F1 - 5) {
+                if (work->cursor >= 4) {
+                    work->cursor = 3;
+                    work->top++;
+                }
+                SNDDRV_StartSound(0xFC);
+            } else if (work->cursor >= 5) {
+                if (sys_padTrig[0] & 0x4000) {
+                    work->cursor = 0;
+                    work->top = 0;
+                } else {
+                    work->cursor = 4;
+                    work->top = D_006541F1 - 5;
+                }
+                if (work->cursor != 4) {
+                    SNDDRV_StartSound(0xFC);
+                }
+            } else if (work->cursor >= D_006541F1) {
+                if (sys_padTrig[0] & 0x4000) {
+                    work->cursor = 0;
+                    work->top = 0;
+                } else {
+                    work->cursor = D_006541F1 - 1;
+                }
+                if (work->cursor != D_006541F1 - 1) {
+                    SNDDRV_StartSound(0xFC);
+                }
+            } else {
+                SNDDRV_StartSound(0xFC);
+            }
+        }
+        if (sys_padTrig[0] & 0x20) {
+            work->result = 1;
+            SNDDRV_StartSound(0xFE);
+        } else if (sys_padTrig[0] & 0x40) {
+            work->result = 0;
+        } else {
+            work->result = -1;
+        }
+        SL_FILE_LIST_DRAW_ROWS();
+        quad = (B3d2DQuadPrim *)B3D_Get2DDrawPrim(0x70C);
+        quad->y[1] = quad->y[0] = work->cursor * 0x40 + 0x52;
+        quad->y[3] = quad->y[2] = quad->y[0] + 44.0f;
+        break;
+    case 2:
+        SL_FILE_LIST_DRAW_ROWS();
+        break;
+    case 3:
+        work->state = 4;
+        break;
+    }
+}

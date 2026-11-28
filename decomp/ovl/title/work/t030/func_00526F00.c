@@ -1,0 +1,31 @@
+#include "common.h"
+#include "game_decls.h"
+#include "title_decls.h"
+/* decls */
+/* code */
+/* Quicksort partition step by value: pivot is list[hi], returns its final index. */
+s32 func_00526F00(u16 *list, s32 lo, s32 hi)
+{
+    s32 i = lo - 1;
+    s32 j = hi;
+    u16 tmp;
+
+    for (;;) {
+        do {
+            i++;
+        } while (list[i] < list[hi]);
+        do {
+            j--;
+        } while (i < j && list[j] > list[hi]);
+        if (i >= j) {
+            break;
+        }
+        tmp = list[i];
+        list[i] = list[j];
+        list[j] = tmp;
+    }
+    tmp = list[i];
+    list[i] = list[hi];
+    list[hi] = tmp;
+    return i;
+}

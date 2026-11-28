@@ -1,0 +1,12 @@
+#include "common.h"
+#include "game_decls.h"
+#include "title_decls.h"
+/* decls */
+typedef struct SlLoadWork { s32 state; u8 pad4[8]; s32 stat; s32 padOn; s32 unk14; s32 unk18; } SlLoadWork;
+extern Task *D_005450C8;
+/* code */
+/* Lets the game-data load task accept pad input. */
+void SL_GameDataLoadPadOn(void)
+{
+    ((SlLoadWork *)D_005450C8->state)->padOn = 1;
+}

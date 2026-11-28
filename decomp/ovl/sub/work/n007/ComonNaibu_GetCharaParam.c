@@ -1,0 +1,20 @@
+#include "common.h"
+#include "game_decls.h"
+#include "sub_decls.h"
+/* decls */
+extern s32 ComonNaibu_MakeParam(s16 value, s8 big);
+extern s32 func_0067DAC8(u16 charNo);
+extern s32 func_0067DB78(u16 charNo);
+extern s32 func_0067D9D0(u16 charNo);
+extern s32 func_0067DD20(u16 charNo);
+extern s32 func_0067DC28(u16 charNo);
+/* code */
+/* Fills out[0..4] with the five pilot parameters of a character, clamped for display. */
+void ComonNaibu_GetCharaParam(u16 charNo, s32 *out)
+{
+    out[0] = ComonNaibu_MakeParam(func_0067DAC8(charNo), 0);
+    out[1] = ComonNaibu_MakeParam(func_0067DB78(charNo), 0);
+    out[2] = ComonNaibu_MakeParam(func_0067D9D0(charNo), 0);
+    out[3] = ComonNaibu_MakeParam(func_0067DD20(charNo), 0);
+    out[4] = ComonNaibu_MakeParam(func_0067DC28(charNo), 0);
+}
