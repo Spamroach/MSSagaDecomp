@@ -4,7 +4,7 @@ This project is recovering readable C source for the US PlayStation 2 release of
 
 ## Decompilation progress
 
-Function counts at [b95d437](https://github.com/Spamroach/MSSagaRecomp/tree/b95d437) cover the game-code segment of the main executable and all eight overlays used by the retail game. Each function counts once per module, even when several modules share its code.
+Function counts at [22d5605](https://github.com/Spamroach/MSSagaRecomp/tree/22d5605) cover the game-code segment of the main executable and all eight overlays used by the retail game. Each function counts once per module, even when several modules share its code.
 
 | Module | Total functions | Readable C | Verified matches | Left to recover | Left to verify |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -14,10 +14,10 @@ Function counts at [b95d437](https://github.com/Spamroach/MSSagaRecomp/tree/b95d
 | [bmap](decomp/ovl/bmap/src/) | 1,216 | 866 | 836 | 350 | 380 |
 | [fmap](decomp/ovl/fmap/src/) | 1,034 | 95 | 71 | 939 | 963 |
 | [sento](decomp/ovl/sento/src/) | 896 | 530 | 472 | 366 | 424 |
-| [sub](decomp/ovl/sub/src/) | 585 | 580 | 580 | 5 | 5 |
+| [sub](decomp/ovl/sub/src/) | 585 | 581 | 581 | 4 | 4 |
 | [tmap](decomp/ovl/tmap/src/) | 1,243 | 207 | 170 | 1,036 | 1,073 |
 | [emov](decomp/ovl/emov/src/) | 142 | 142 | 142 | 0 | 0 |
-| **Total** | **6,154** | **3,411** | **3,262** | **2,743** | **2,892** |
+| **Total** | **6,154** | **3,412** | **3,263** | **2,742** | **2,891** |
 
 **Readable C** includes merged definitions and committed staging files with a C implementation. **Verified matches** is the subset that passed the project's byte-for-byte check against the PS2 original, either in the merged module or as a standalone staging file. **Left to recover** counts functions still missing a C implementation. **Left to verify** counts all functions still missing a verified match, including those left to recover. See the [matching checker](decomp/tools/check.py).
 
