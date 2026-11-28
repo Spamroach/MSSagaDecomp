@@ -961,6 +961,7 @@ extern u8 D_006C6678[];
 extern u8 D_006C6630[];
 extern u8 D_006C6760[];
 extern u8 D_006C67E0[];
+extern u16 glb_sobiJoken[][52];
 /* END */
 
 #endif
