@@ -1,0 +1,6 @@
+CPT_OpenMonitor 0x00557188 472
+CPT_CloseMonitor 0x00557360 312
+CPT_GetMonitorStat 0x00557498 100
+CPT_DelTask 0x00557500 192
+CPT_StartShindoCockpit 0x005575C0 48
+CPT_EndShindoCockpit 0x005575F0 124

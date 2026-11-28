@@ -1,0 +1,7 @@
+LFaceAnimCallbackFunc 0x0055B798 1084
+HFaceAnimInit 0x0055BBD8 52
+HFaceAnimGetBuf 0x0055BC10 20
+HFaceAnimGetAnimDuration 0x0055BC28 32
+HFaceAnimGetPakDuration 0x0055BC48 36
+HFaceAnimRegistTask 0x0055BC70 52
+HFaceAnimDelTask 0x0055BCA8 48

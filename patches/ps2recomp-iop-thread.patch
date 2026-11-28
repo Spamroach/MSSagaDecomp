@@ -1,0 +1,40 @@
+diff --git a/ps2xRuntime/src/lib/ps2_iop_host.cpp b/ps2xRuntime/src/lib/ps2_iop_host.cpp
+index 8d46e03..d76fd65 100644
+--- a/ps2xRuntime/src/lib/ps2_iop_host.cpp
++++ b/ps2xRuntime/src/lib/ps2_iop_host.cpp
+@@ -13,11 +13,16 @@
+ #include <iostream>
+ #include <limits>
+ #include <utility>
++#include <functional>
++#include <vector>
+ 
+ #if !defined(_WIN32)
+ #include <sys/types.h>
+ #endif
+ 
++extern thread_local bool g_ps2xOnIopWorker;            // ps2_runtime.cpp
++void ps2xPostEeHostTask(std::function<void()> task);   // Kernel/EeScheduler.cpp
++
+ PS2IopHostAdapter::CallScope::CallScope(PS2IopHostAdapter &owner, R5900Context *context, uint8_t *rdram)
+     : m_lock(owner.m_callMutex),
+       m_owner(&owner),
+@@ -507,6 +512,18 @@ bool PS2IopHostAdapter::sendSifCommand(uint32_t commandId,
+                                        const void *packet,
+                                        size_t packetSize)
+ {
++    if (g_ps2xOnIopWorker)
++    {
++        // The EE SIF handlers allocate guest memory and queue guest invocations, which only the EE
++        // executor may do: hand the command (and a copy of the packet) to it.
++        std::vector<uint8_t> copy(static_cast<const uint8_t *>(packet),
++                                  static_cast<const uint8_t *>(packet) + packetSize);
++        PS2Runtime *runtime = &m_runtime;
++        ps2xPostEeHostTask([runtime, commandId, copy = std::move(copy)]()
++                           { ps2_stubs::dispatchSifCommand(runtime->memory().getRDRAM(), runtime, commandId,
++                                                           copy.data(), copy.size()); });
++        return true;
++    }
+     uint8_t *const rdram = m_activeRdram
+                                ? m_activeRdram
+                                : m_runtime.memory().getRDRAM();

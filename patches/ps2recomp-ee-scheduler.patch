@@ -1,0 +1,284 @@
+diff --git a/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp b/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
+index c5e31c4..32de725 100644
+--- a/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
++++ b/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
+@@ -1,10 +1,15 @@
+ #include "runtime/ee_scheduler.h"
++#include "runtime/ps2_profile.h"
+ 
+ #include "ps2_log.h"
+ #include "ps2_runtime_macros.h"
+ 
+ #include <algorithm>
++#include <atomic>
++#include <chrono>
+ #include <cassert>
++#include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ #include <limits>
+ #include <stdexcept>
+@@ -51,6 +56,12 @@ namespace
+     }
+ 
+     constexpr uint64_t kVBlankPeriodCycles = microsecondsToEeCycles(16667u);
++
++    // Real-time catch-up state (see EeScheduler::checkpointDue). File-local so ee_scheduler.h stays
++    // unchanged; there is one scheduler per process.
++    std::atomic<int64_t> g_nextDeadlineHostTicks{0};
++    uint32_t g_catchUpCountdown = 0u;
++    bool g_realtimeCatchUp = true;
+     constexpr uint64_t kVBlankDurationCycles = microsecondsToEeCycles(500u);
+     constexpr uint64_t kAlarmTickCycles = microsecondsToEeCycles(kAlarmTickMicroseconds);
+ 
+@@ -82,10 +93,41 @@ EeScheduler::~EeScheduler()
+     requestStop();
+ }
+ 
++// DMAC completions that arrived while their cause was disabled (see setIrqCauseEnabled).
++namespace
++{
++    uint32_t g_pendingDmacCauses = 0u;
++}
++
++// Host tasks posted from other host threads (the IOP worker's SIF commands) and run on the EE
++// executor at the next event checkpoint.
++namespace
++{
++    std::mutex g_hostTaskMutex;
++    std::vector<std::function<void()>> g_hostTasks;
++    std::atomic<EeScheduler *> g_hostTaskScheduler{nullptr};
++}
++
++void ps2xPostEeHostTask(std::function<void()> task)
++{
++    {
++        std::lock_guard lock(g_hostTaskMutex);
++        g_hostTasks.push_back(std::move(task));
++    }
++    if (EeScheduler *scheduler = g_hostTaskScheduler.load(std::memory_order_acquire))
++        scheduler->postEvent(EeEvent{EeEventType::Dmac, 0u, 0u});
++}
++
+ void EeScheduler::reset(uint8_t *rdram, const R5900Context &mainContext)
+ {
++    g_hostTaskScheduler.store(this, std::memory_order_release);
+     m_executorThread = std::this_thread::get_id();
+     m_rdram = rdram;
++    {
++        const char *catchUp = std::getenv("PS2X_EE_REALTIME_CATCHUP");
++        g_realtimeCatchUp = !(catchUp && catchUp[0] == '0');
++        g_catchUpCountdown = 0u;
++    }
+     m_readyQueues = {};
+     m_threads.clear();
+     m_semaphores.clear();
+@@ -106,6 +148,7 @@ void EeScheduler::reset(uint8_t *rdram, const R5900Context &mainContext)
+     m_dmacTailOrder = 1000;
+     m_enabledIntcMask = 0xFFFFFFFFu;
+     m_enabledDmacMask = 0xFFFFFFFFu;
++    g_pendingDmacCauses = 0u;
+     m_currentThreadId = 0;
+     m_rescheduleRequested = false;
+     m_timeSliceExpired = false;
+@@ -292,6 +335,10 @@ void EeScheduler::run()
+             continue;
+         }
+ 
++        const uint32_t diagEntryPc = context.pc;
++        const int diagThreadId = running->id;
++        const size_t diagDepth = running->invocations.size();
++        bool diagTransferred = false;
+         try
+         {
+             m_insideInterrupt = !running->invocations.empty() && running->invocations.back().kind == GuestInvocationKind::Interrupt;
+@@ -304,6 +351,7 @@ void EeScheduler::run()
+         {
+             m_guestExecuting.store(false, std::memory_order_release);
+             m_insideInterrupt = false;
++            diagTransferred = true;
+         }
+         catch (...)
+         {
+@@ -313,6 +361,29 @@ void EeScheduler::run()
+             throw;
+         }
+ 
++        // Diagnostic (PS2X_SCHED_DIAG=1): a thread left at an address with no recompiled entry cannot be resumed.
++        static const bool s_schedDiag = []()
++        {
++            const char *v = std::getenv("PS2X_SCHED_DIAG");
++            return v && v[0] == '1';
++        }();
++        if (GuestThread *left = s_schedDiag ? thread(diagThreadId) : nullptr)
++        {
++            const R5900Context &leftContext = left->invocations.size() >= diagDepth && diagDepth > 0
++                                                  ? left->invocations[diagDepth - 1].context
++                                                  : left->context;
++            static int s_unresumableLogs = 0;
++            if (leftContext.pc != 0u && !m_runtime.hasFunction(leftContext.pc) && s_unresumableLogs < 40)
++            {
++                ++s_unresumableLogs;
++                std::fprintf(stderr,
++                             "[sched:unresumable] thread=%d entry=0x%x left at pc=0x%x via %s depth=%zu->%zu ra=0x%x status=%d delay=%d\n",
++                             diagThreadId, diagEntryPc, leftContext.pc, diagTransferred ? "transfer" : "return",
++                             diagDepth, left->invocations.size(), getRegU32(&leftContext, 31),
++                             static_cast<int>(left->status), leftContext.in_delay_slot ? 1 : 0);
++            }
++        }
++
+         processPendingEvents();
+         if (m_rescheduleRequested && m_currentThreadId != 0)
+         {
+@@ -358,6 +429,45 @@ bool EeScheduler::checkpointDue(uint32_t cycles) noexcept
+ {
+     accountCycles(cycles);
+ 
++    // EE interrupt handlers run to completion: the kernel never switches threads (or delivers
++    // another interrupt) in the middle of one; i* calls only take effect after the handler returns.
++    // Yielding here let time-slice preemption suspend a VBlank handler half way and run the threads
++    // it had just woken (CRI ADX: adxps2_exec_vint stayed set, the file server stopped being woken).
++    if (m_insideInterrupt)
++    {
++        return m_stopRequested.load(std::memory_order_acquire);
++    }
++
++    // Real-time catch-up. Generated code charges a flat kGuestDispatchCycles per call and
++    // kGeneratedCheckpointCycles per loop back-edge, far below the work a call really does, so guest
++    // time fell ~20x behind wall-clock time (VBlank needs ~4.9M charged cycles) and every
++    // VSync-paced wait crawled. Events are still paced by their host deadline, so jumping the cycle
++    // counter to the next deadline once that deadline has passed in real time never runs the guest
++    // faster than real hardware; it only stops undercounted cycles from making it slower.
++    // Disable with PS2X_EE_REALTIME_CATCHUP=0.
++    if (g_realtimeCatchUp && ++g_catchUpCountdown >= 64u)
++    {
++        g_catchUpCountdown = 0u;
++        const uint64_t nextCycle = m_nextDeadlineCycle.load(std::memory_order_acquire);
++        const int64_t hostTicks = g_nextDeadlineHostTicks.load(std::memory_order_acquire);
++        if (nextCycle != 0u && m_eeCycle < nextCycle && hostTicks != 0 &&
++            std::chrono::steady_clock::now().time_since_epoch().count() >= hostTicks)
++        {
++            // Advance EE time (and EE timers) only. The IOP keeps being driven by the EE work that
++            // actually executes: handing it the skipped time too made the interpreter run a full
++            // real-time IOP clock (~37M cycles/s), most of it CRI_ADXI's always-ready polling thread,
++            // which took ~60% of host time and starved the EE (CRI's VSync thread at priority 1
++            // never yielded to the main thread).
++            const uint64_t skipped = nextCycle - m_eeCycle;
++            m_eeCycle = nextCycle;
++            m_pendingEeTimerInterrupts |= m_runtime.memory().advanceEeTimers(skipped);
++            if (m_pendingEeTimerInterrupts != 0u)
++            {
++                m_checkpointPending.store(true, std::memory_order_release);
++            }
++        }
++    }
++
+     if (m_checkpointPending.load(std::memory_order_acquire) ||
+         m_stopRequested.load(std::memory_order_acquire))
+     {
+@@ -423,7 +533,9 @@ void EeScheduler::setupCurrentThread(uint32_t stack, uint32_t stackSize, uint32_
+ int EeScheduler::createThread(const EeThreadCreateParams &params)
+ {
+     assertExecutor();
+-    if (params.priority < 1 || params.priority >= kPriorityCount)
++    // EE kernel thread priorities are 0..127 (0 = highest). The IOP's 1..126 range does not apply;
++    // the runtime's own main thread already runs at 0, and CRI ADX copies that into new threads.
++    if (params.priority < 0 || params.priority >= kPriorityCount)
+     {
+         return KE_ILLEGAL_PRIORITY;
+     }
+@@ -701,7 +813,7 @@ int EeScheduler::cancelWakeup(int id)
+ int EeScheduler::changePriority(int id, int priority, bool interruptSafe, int &oldPriority)
+ {
+     assertExecutor();
+-    if (priority < 1 || priority >= kPriorityCount)
++    if (priority < 0 || priority >= kPriorityCount) // EE: 0..127, see createThread
+     {
+         return KE_ILLEGAL_PRIORITY;
+     }
+@@ -1234,6 +1346,10 @@ int EeScheduler::setIrqHandlerEnabled(bool dmac, int id, bool enabled)
+     return KE_OK;
+ }
+ 
++// DMAC completions that arrived while their cause was disabled. On hardware the channel's D_STAT CIS
++// bit stays set and INT1 is raised as soon as the cause is re-enabled (EnableDmac sets the CIM bit);
++// dropping them lost RenderWare's DMA-end handler when a transfer finished inside a short
++// DisableDmac window, and _rwDMAForceBufferSwap then waited forever (NOTES.md item 35).
+ int EeScheduler::setIrqCauseEnabled(bool dmac, uint32_t cause, bool enabled)
+ {
+     assertExecutor();
+@@ -1243,6 +1359,17 @@ int EeScheduler::setIrqCauseEnabled(bool dmac, uint32_t cause, bool enabled)
+         if (enabled)
+         {
+             mask |= 1u << cause;
++            if (dmac && (g_pendingDmacCauses & (1u << cause)) != 0u)
++            {
++                g_pendingDmacCauses &= ~(1u << cause);
++                static int s_deferredLogs = 0;
++                if (s_deferredLogs < 20)
++                {
++                    ++s_deferredLogs;
++                    std::fprintf(stderr, "[dmac] delivering completion for channel %u that arrived while disabled\n", cause);
++                }
++                dispatchIrq(true, cause);
++            }
+         }
+         else
+         {
+@@ -1258,6 +1385,8 @@ void EeScheduler::dispatchIrq(bool dmac, uint32_t cause)
+     const uint32_t mask = dmac ? m_enabledDmacMask : m_enabledIntcMask;
+     if (cause < 32u && (mask & (1u << cause)) == 0u)
+     {
++        if (dmac)
++            g_pendingDmacCauses |= 1u << cause; // delivered when the cause is re-enabled
+         return;
+     }
+     const auto &handlers = dmac ? m_dmacHandlers : m_intcHandlers;
+@@ -1753,6 +1882,15 @@ void EeScheduler::processPendingEvents()
+             dispatchIrq(false, 9u + timer);
+         }
+     }
++    {
++        std::vector<std::function<void()>> tasks;
++        {
++            std::lock_guard lock(g_hostTaskMutex);
++            tasks.swap(g_hostTasks);
++        }
++        for (auto &task : tasks)
++            task();
++    }
+     std::deque<EeEvent> pending;
+     {
+         std::lock_guard lock(m_eventMutex);
+@@ -1800,6 +1938,7 @@ void EeScheduler::processDueDeadlines()
+ 
+             if (now < pacingDeadline)
+             {
++                ps2prof::Scope profile(ps2prof::EeIdle);
+                 m_eventCv.wait_until(lock, pacingDeadline, [this]()
+                                      { return !m_events.empty() ||
+                                               m_stopRequested.load(std::memory_order_acquire); });
+@@ -1996,6 +2135,7 @@ void EeScheduler::writeGuestU32(uint32_t address, uint32_t value)
+ 
+ void EeScheduler::waitForEvent()
+ {
++    ps2prof::Scope profile(ps2prof::EeIdle);
+     std::unique_lock lock(m_eventMutex);
+     if (!m_events.empty() || m_stopRequested.load(std::memory_order_acquire))
+     {
+@@ -2071,6 +2211,7 @@ void EeScheduler::updateNextDeadline()
+     if (m_deadlines.empty())
+     {
+         m_nextDeadlineCycle.store(0u, std::memory_order_release);
++        g_nextDeadlineHostTicks.store(0, std::memory_order_release);
+         return;
+     }
+     const auto it = std::min_element(m_deadlines.begin(), m_deadlines.end(),
+@@ -2083,6 +2224,7 @@ void EeScheduler::updateNextDeadline()
+                                          return left.sequence < right.sequence;
+                                      });
+     m_nextDeadlineCycle.store(it->deadlineCycle, std::memory_order_release);
++    g_nextDeadlineHostTicks.store(it->hostDeadline.time_since_epoch().count(), std::memory_order_release);
+ }
+ 
+ bool EeScheduler::hasReadyAtOrAbovePriority(int priority) const

@@ -1,0 +1,36 @@
+# Game data - never commit copyrighted disc contents
+*.iso
+disc_extracted/
+extracted/
+# Build outputs
+build/
+out/
+recomp/generated/
+__pycache__/
+# Third-party tools and local analysis databases
+external/
+ghidra_project/
+recomp/overlays/*/generated/
+recomp/*.log
+recomp/overlays/*/*.log
+recomp/build/
+recomp/runs/
+analysis/screens/
+# Local sessions, memory cards, and extracted or generated game artifacts
+/.claude/
+/.tripo/
+/mc0/
+/mc1/
+/analysis/gs_records/
+/analysis/vu1_*/
+/decomp/assets/
+/decomp/asm/
+/decomp/ovl/*/asm/
+/decomp/work/
+/decomp/ovl/*/work/
+/decomp/a.c.*
+/decomp/func_00529B28.c
+/recomp/vu1_aot/
+/recomp/vu1_aot_fuzz/
+*.log
+*.bak

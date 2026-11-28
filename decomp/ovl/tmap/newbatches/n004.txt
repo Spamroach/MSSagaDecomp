@@ -1,0 +1,4 @@
+ItemList_Open 0x0056CDD8 2380
+ItemList_GetItemNo 0x0056D748 64
+ItemList_GetStockUnitIdx 0x0056D788 60
+ItemList_Jiko 0x0056D7D8 96

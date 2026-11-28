@@ -1,0 +1,33 @@
+# splat config for the MS Saga overlay module "sento". Written by tools/ovl_setup.py.
+name: MS Saga overlay sento
+options:
+  basename: sento
+  target_path: ../extracted/overlays/sento@00516a80.bin
+  base_path: ../..
+  platform: ps2
+  compiler: EEGCC
+  asm_path: ovl/sento/asm
+  src_path: ovl/sento/src
+  build_path: build
+  ld_script_path: build/sento.ld
+  symbol_addrs_path:
+    - ovl/sento/config/symbol_addrs.txt
+    - config/symbol_addrs.txt
+  undefined_funcs_auto_path: ovl/sento/config/undefined_funcs_auto.txt
+  undefined_syms_auto_path: ovl/sento/config/undefined_syms_auto.txt
+  find_file_boundaries: False
+  create_c_files: True
+  section_order: [".text", ".data", ".rodata", ".bss"]
+  disasm_unknown: True
+  named_regs_for_c_funcs: False
+  generate_asm_macros_files: False
+segments:
+  - [0x0, bin, sento_snr1hdr]
+  - name: sento
+    type: code
+    start: 0x100
+    vram: 0x00516B80
+    subsegments:
+      - [0x100, c, sento]
+      - [0x79270, data, sento_data]
+  - [0x16899C]

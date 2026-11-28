@@ -1,0 +1,4 @@
+PilotList_Open 0x0057E530 708
+PilotList_GetCharNo 0x0057E828 48
+PilotList_IsSelect 0x0057E858 44
+PilotList_Refresh 0x0057E908 496

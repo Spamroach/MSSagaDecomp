@@ -1,0 +1,6 @@
+Naibu_GetCharKakuto 0x00519200 376
+Naibu_GetCharShageki 0x00519378 376
+Naibu_GetCharHanno 0x005194F0 556
+Naibu_GetCharChiryoku 0x00519720 392
+Naibu_GetCharSeishin 0x005198A8 556
+ComonNaibu_GetSobiPos 0x00519AD8 252

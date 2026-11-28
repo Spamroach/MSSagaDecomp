@@ -1,0 +1,149 @@
+diff --git a/ps2xRuntime/src/lib/ps2_memory.cpp b/ps2xRuntime/src/lib/ps2_memory.cpp
+index 37b6a4d..28bf0e7 100644
+--- a/ps2xRuntime/src/lib/ps2_memory.cpp
++++ b/ps2xRuntime/src/lib/ps2_memory.cpp
+@@ -3,6 +3,8 @@
+ #include "runtime/gs/gs_frontend.h"
+ #include "ps2_log.h"
+ #include <atomic>
++#include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ #include <limits>
+ #include <stdexcept>
+@@ -1614,6 +1616,22 @@ bool PS2Memory::tryProcessScratchpadDma(uint32_t channelBase, uint32_t chcr)
+         return false;
+ 
+     const bool fromScratchpad = channelBase == kSprFromChannel;
++    {
++        // Debug: PS2X_SPR_DMA_LOG=<hex RAM address> reports scratchpad DMAs covering that address.
++        static const uint32_t s_watch = []()
++        {
++            const char *v = std::getenv("PS2X_SPR_DMA_LOG");
++            return v ? static_cast<uint32_t>(std::strtoul(v, nullptr, 16)) & 0x01FFFFFFu : 0u;
++        }();
++        static int s_logs = 0;
++        if (s_watch != 0u && s_watch >= mainOffset && s_watch < mainOffset + byteCount && s_logs < 20)
++        {
++            ++s_logs;
++            std::fprintf(stderr, "[spr-dma] %s madr=0x%x sadr=0x%x qwc=%u -> watched RAM 0x%x is SPR offset 0x%x\n",
++                         fromScratchpad ? "fromSPR" : "toSPR", originalMadr, originalSadr, qwc, s_watch,
++                         (originalSadr + (s_watch - mainOffset)) & (PS2_SCRATCHPAD_SIZE - 1u));
++        }
++    }
+     uint32_t scratchOffset = originalSadr;
+     uint32_t bytesLeft = byteCount;
+     uint32_t copied = 0u;
+diff --git a/ps2xRuntime/src/lib/ps2_vif1_interpreter.cpp b/ps2xRuntime/src/lib/ps2_vif1_interpreter.cpp
+index f872edd..de1d9b5 100644
+--- a/ps2xRuntime/src/lib/ps2_vif1_interpreter.cpp
++++ b/ps2xRuntime/src/lib/ps2_vif1_interpreter.cpp
+@@ -1,5 +1,9 @@
+ // Based on Blackline Interactive implementation
+ #include "runtime/ps2_memory.h"
++#include <cstdio>
++#include <cstdlib>
++#include <chrono>
++#include <string>
+ #include <cstring>
+ 
+ enum VIFCmd : uint8_t
+@@ -340,6 +344,43 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
+         uint8_t num = (cmd >> 16) & 0xFF;
+         const bool irq = (cmd & 0x80000000u) != 0u;
+ 
++        {
++            // Debug: PS2X_VIF_LOG=<file>:<startSec>:<count> logs VIF1 commands with BASE/OFST/TOPS/DBF.
++            static FILE *s_vifLog = nullptr;
++            static double s_vifStart = 0.0;
++            static long s_vifLeft = 0;
++            static const auto s_vifT0 = std::chrono::steady_clock::now();
++            static const bool s_vifInit = []()
++            {
++                if (const char *spec = std::getenv("PS2X_VIF_LOG"))
++                {
++                    std::string text(spec);
++                    const size_t b = text.rfind(':');
++                    const size_t a = b == std::string::npos ? std::string::npos : text.rfind(':', b - 1);
++                    if (a != std::string::npos)
++                    {
++                        s_vifLog = std::fopen(text.substr(0, a).c_str(), "w");
++                        s_vifStart = std::atof(text.substr(a + 1, b - a - 1).c_str());
++                        s_vifLeft = std::atol(text.substr(b + 1).c_str());
++                    }
++                }
++                return true;
++            }();
++            (void)s_vifInit;
++            if (s_vifLog && s_vifLeft > 0 &&
++                std::chrono::duration<double>(std::chrono::steady_clock::now() - s_vifT0).count() >= s_vifStart)
++            {
++                std::fprintf(s_vifLog, "cmd=%08x op=%02x num=%u imm=%04x base=%u ofst=%u tops=%u top=%u dbf=%u cycle=%04x mode=%u mask=%08x pos=%u/%u\n",
++                             cmd, opcode, num, imm, vif1_regs.base, vif1_regs.ofst, vif1_regs.tops, vif1_regs.top,
++                             (vif1_regs.stat >> 7) & 1u, vif1_regs.cycle & 0xFFFFu, vif1_regs.mode, vif1_regs.mask, pos, sizeBytes);
++                if (--s_vifLeft == 0)
++                {
++                    std::fclose(s_vifLog);
++                    s_vifLog = nullptr;
++                }
++            }
++        }
++
+         // Track most-recent command for VIFn_CODE emulation.
+         vif1_regs.code = cmd;
+         vif1_regs.num = num;
+@@ -571,7 +612,38 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
+                 vuAddr = (vuAddr + (vif1_regs.tops & 0x3FFu)) & 0x3FFu;
+ 
+             const bool zeroExtend = (imm & 0x4000u) != 0u;
++            {
++                static int s_matrixLogs = 0;
++                static const bool s_matrixLogOn = std::getenv("PS2X_VIF_MATRIX_LOG") != nullptr;
++                if (s_matrixLogOn && vuAddr == 0x3F0u && s_matrixLogs < 40)
++                {
++                    ++s_matrixLogs;
++                    const uint8_t *src = data + pos;
++                    long long guest = -1;
++                    if (src >= m_rdram && src < m_rdram + PS2_RAM_SIZE)
++                        guest = static_cast<long long>(src - m_rdram);
++                    else if (src >= m_scratchpad && src < m_scratchpad + PS2_SCRATCHPAD_SIZE)
++                        guest = 0x70000000ll + static_cast<long long>(src - m_scratchpad);
++                    float f[16] = {};
++                    if (pos + 64u <= sizeBytes)
++                        std::memcpy(f, src, sizeof(f));
++                    std::fprintf(stderr, "[vif1:matrix] cmd=0x%02x num=%u src=0x%llx row0=%g,%g,%g,%g row1=%g,%g,%g,%g row3=%g,%g,%g,%g\n",
++                                 static_cast<unsigned>(opcode), static_cast<unsigned>(num), guest,
++                                 f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[12], f[13], f[14], f[15]);
++                }
++            }
+ 
++            if (pos + totalBytes > sizeBytes)
++            {
++                static int s_truncatedUnpackLogs = 0;
++                if (s_truncatedUnpackLogs < 20)
++                {
++                    ++s_truncatedUnpackLogs;
++                    std::fprintf(stderr, "[vif1:unpack-truncated] cmd=0x%02x num=%u imm=0x%04x need=%u have=%u chunk=%u\n",
++                                 static_cast<unsigned>(opcode), static_cast<unsigned>(num), static_cast<unsigned>(imm & 0xFFFFu),
++                                 totalBytes, sizeBytes - pos, sizeBytes);
++                }
++            }
+             if (m_vu1Data && totalBytes > 0 && pos + totalBytes <= sizeBytes)
+             {
+                 const uint8_t *srcBase = data + pos;
+@@ -700,10 +772,11 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
+                         // V4-5: packed color-like format in a single 16-bit value.
+                         uint16_t packed = 0;
+                         std::memcpy(&packed, srcVec, sizeof(packed));
+-                        decompressed[0] = packed & 0x1Fu;
+-                        decompressed[1] = (packed >> 5) & 0x1Fu;
+-                        decompressed[2] = (packed >> 10) & 0x1Fu;
+-                        decompressed[3] = (packed >> 15) & 0x01u;
++                        // 5:5:5:1 expands to 8 bits per channel: RGB << 3, A << 7.
++                        decompressed[0] = (packed & 0x1Fu) << 3;
++                        decompressed[1] = ((packed >> 5) & 0x1Fu) << 3;
++                        decompressed[2] = ((packed >> 10) & 0x1Fu) << 3;
++                        decompressed[3] = ((packed >> 15) & 0x01u) << 7;
+                     }
+                     else
+                     {

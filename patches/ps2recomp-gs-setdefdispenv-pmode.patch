@@ -1,0 +1,27 @@
+diff --git a/ps2xRuntime/src/lib/Kernel/Stubs/GS.cpp b/ps2xRuntime/src/lib/Kernel/Stubs/GS.cpp
+index aed4cb5..fb35bb4 100644
+--- a/ps2xRuntime/src/lib/Kernel/Stubs/GS.cpp
++++ b/ps2xRuntime/src/lib/Kernel/Stubs/GS.cpp
+@@ -1,3 +1,4 @@
++#include <cstddef>
+ #include "Common.h"
+ #include "GS.h"
+ #include "ps2_log.h"
+@@ -1016,6 +1017,17 @@ namespace ps2_stubs
+         uint64_t display = makeDisplay(dx, dy, 0, 0, w - 1, h - 1);
+ 
+         writeGsDispEnv(rdram, envAddr, display, dispfb);
++        // libgraph's sceGsSetDefDispEnv also fills pmode (0x66: read circuit 2 on, alpha from
++        // ALP) and smode2 (2 if progressive, 1 interlaced field mode, 3 interlaced frame mode).
++        // Leaving them 0 made every later sceGsPutDispEnv switch both read circuits off, so
++        // nothing was ever presented (window stayed magenta).
++        if (uint8_t *envPtr = getMemPtr(rdram, envAddr))
++        {
++            const uint64_t pmode = 0x66u;
++            const uint64_t smode2 = g_gparam.interlace ? (g_gparam.ffmode ? 3u : 1u) : 2u;
++            std::memcpy(envPtr + offsetof(GsDispEnvMem, pmode), &pmode, sizeof(pmode));
++            std::memcpy(envPtr + offsetof(GsDispEnvMem, smode2), &smode2, sizeof(smode2));
++        }
+         setReturnS32(ctx, 0);
+     }
+ 

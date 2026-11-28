@@ -1,0 +1,3 @@
+Naibu_GetCharSeishin 0x0067AFA8 556
+ComonNaibu_GetSobiPos 0x0067B1D8 252
+ComonNaibu_SetKakutokuExp 0x0067B2D8 872

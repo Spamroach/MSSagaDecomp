@@ -1,0 +1,8 @@
+func_00546090 0x00546090 124
+CPT_PauseOnEffectModelAnime 0x00546110 296
+CPT_PauseOffEffectModelAnime 0x00546238 296
+EvList_Open 0x00546360 776
+EvList_Close 0x00546668 104
+EvList_GetStat 0x005466D0 12
+EvList_GetPressButton 0x005466E0 12
+EvList_GetFloorNo 0x005466F0 80

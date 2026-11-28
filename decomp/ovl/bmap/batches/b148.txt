@@ -1,0 +1,7 @@
+MemberList_GetCharaNo 0x005677B8 44
+MemberList_IsSelect 0x005677E8 48
+MemberList_ButtonMode 0x00567818 16
+MemberList_Refresh 0x00567828 400
+MemberList_Suspend 0x005679B8 48
+MemberList_Disp 0x005679E8 24
+MemberList_Close 0x00567A00 92

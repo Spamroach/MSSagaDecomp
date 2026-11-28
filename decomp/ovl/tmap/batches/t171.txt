@@ -1,0 +1,10 @@
+MemberList_Open 0x00570378 676
+MemberList_GetStat 0x00570620 12
+MemberList_GetPressButton 0x00570630 12
+MemberList_GetCharaNo 0x00570640 44
+MemberList_IsSelect 0x00570670 48
+MemberList_ButtonMode 0x005706A0 16
+MemberList_Refresh 0x005706B0 400
+MemberList_Suspend 0x00570840 48
+MemberList_Disp 0x00570870 24
+MemberList_Close 0x00570888 92

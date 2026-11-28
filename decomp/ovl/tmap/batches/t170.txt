@@ -1,0 +1,10 @@
+KyokaMenu_Open 0x0056F960 440
+KyokaMenu_GetStat 0x0056FB18 12
+KyokaMenu_GetPressButton 0x0056FB28 12
+KyokaMenu_GetCursorPos 0x0056FB38 24
+KyokaMenu_ButtonMode 0x0056FB50 16
+KyokaMenu_Reflesh 0x0056FB60 136
+KyokaMenu_Suspend 0x0056FBE8 48
+KyokaMenu_Close 0x0056FC18 72
+func_0056FC60 0x0056FC60 1716
+func_00570318 0x00570318 92

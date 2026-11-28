@@ -1,0 +1,8 @@
+TekiMikataHantei 0x00678280 120
+Naibu_GetNowHp 0x006782F8 132
+Naibu_GetMaxHp 0x00678380 208
+Naibu_HpZogen 0x00678450 324
+Naibu_GetNowTp 0x00678598 144
+Naibu_GetMaxTp 0x00678628 208
+Naibu_TpZogen 0x006786F8 208
+Naibu_GetItemKosu 0x006787C8 24

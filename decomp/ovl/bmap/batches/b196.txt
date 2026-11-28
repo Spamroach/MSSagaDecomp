@@ -1,0 +1,3 @@
+PilotList_Refresh 0x0057E908 496
+PilotList_Close 0x0057EAF8 104
+func_0057EB60 0x0057EB60 1904

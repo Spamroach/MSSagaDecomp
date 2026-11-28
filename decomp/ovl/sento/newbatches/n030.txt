@@ -1,0 +1,4 @@
+SES_OpeningEnshutsuDataMake 0x0052F948 504
+SES_CommandEnshutsuDataMake 0x0052FB40 792
+SES_WinningEnshutsuDataMake 0x0052FE58 260
+SES_KotaiEnshutsuDataCnv 0x0052FF60 588

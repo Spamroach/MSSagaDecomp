@@ -1,0 +1,33 @@
+# splat config for the MS Saga overlay module "title". Written by tools/ovl_setup.py.
+name: MS Saga overlay title
+options:
+  basename: title
+  target_path: ../extracted/overlays/title@00516a80.bin
+  base_path: ../..
+  platform: ps2
+  compiler: EEGCC
+  asm_path: ovl/title/asm
+  src_path: ovl/title/src
+  build_path: build
+  ld_script_path: build/title.ld
+  symbol_addrs_path:
+    - ovl/title/config/symbol_addrs.txt
+    - config/symbol_addrs.txt
+  undefined_funcs_auto_path: ovl/title/config/undefined_funcs_auto.txt
+  undefined_syms_auto_path: ovl/title/config/undefined_syms_auto.txt
+  find_file_boundaries: False
+  create_c_files: True
+  section_order: [".text", ".data", ".rodata", ".bss"]
+  disasm_unknown: True
+  named_regs_for_c_funcs: False
+  generate_asm_macros_files: False
+segments:
+  - [0x0, bin, title_snr1hdr]
+  - name: title
+    type: code
+    start: 0x100
+    vram: 0x00516B80
+    subsegments:
+      - [0x100, c, title]
+      - [0x18170, data, title_data]
+  - [0x3CB9C]

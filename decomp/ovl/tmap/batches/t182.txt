@@ -1,0 +1,5 @@
+PartsList_GetSelectItem 0x005761F8 88
+PartsInfoPanel_Suspend 0x00576250 48
+PartsList_SetBright 0x00576280 36
+PartsList_Close 0x005762A8 20
+func_005762C0 0x005762C0 2168

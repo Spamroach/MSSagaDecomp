@@ -1,0 +1,10 @@
+SEM_CheckEndLoadSentoData 0x00571660 12
+SEM_LoadTurnKodo1Data 0x00571670 100
+SEM_StartSentoEnshutsu 0x005716D8 84
+SEM_EndSentoEnshutsu 0x00571730 36
+SEM_KyoseiEndSentoEnshutsu 0x00571758 88
+SEM_CheckEndSentoEnshutsu 0x005717B0 20
+SEM_EndSentoEnshutsuCamera 0x005717C8 28
+SEM_PlaySentoEnshutsu 0x005717E8 28
+SEM_RestartPlaySentoEnshutsu 0x00571808 24
+SEM_StopSentoEnshutsu 0x00571820 24

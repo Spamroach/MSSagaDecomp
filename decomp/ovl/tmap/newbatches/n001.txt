@@ -1,0 +1,5 @@
+ColorList_Open 0x0056B010 772
+ColorList_GetCursorPos 0x0056B338 24
+ColorList_Close 0x0056B350 212
+ColorList_Suspend 0x0056B428 48
+func_0056B458 0x0056B458 1676

@@ -1,0 +1,2 @@
+GLB_SetCharaUnitStatus 0x00517E88 1780
+GLB_SetCharaUnitSobiIchi 0x00518580 616

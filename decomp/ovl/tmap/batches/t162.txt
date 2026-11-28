@@ -1,0 +1,6 @@
+func_0056B458 0x0056B458 1676
+ColorWindow_Open 0x0056BAE8 324
+ColorWindow_GetStat 0x0056BC30 12
+CorlorWindow_GetPressButton 0x0056BC40 12
+ColorWindow_GetCursorPos 0x0056BC50 12
+ColorWindow_Close 0x0056BC60 80

@@ -1,0 +1,8 @@
+func_005825E0 0x005825E0 412
+func_00582780 0x00582780 48
+ShopMenu_Open 0x005827B0 604
+ShopMenu_Suspend 0x00582A10 52
+ShopMenu_GetSata 0x00582A48 32
+ShopMenu_GetPressButton 0x00582A68 32
+ShopMenu_GetCurosrPos 0x00582A88 72
+ShopMenu_SetCursorPos 0x00582AD0 148

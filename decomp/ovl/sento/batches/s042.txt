@@ -1,0 +1,8 @@
+SES_KotaiDataLoadEndCheck 0x0052E598 24
+SES_KotaiDataLoadTaskEnd 0x0052E5B0 36
+SES_EnshutsuSaiseDataLoadTaskStart 0x0052E5D8 88
+SES_EnshutsuSaiseDataLoadEndCheck 0x0052E630 24
+SES_EnshutsuSaiseDataLoadTaskEnd 0x0052E648 36
+SES_WinningDataLoadTaskStart 0x0052E670 88
+SES_WinningDataLoadEndCheck 0x0052E6C8 24
+SES_WinningDataLoadTaskEnd 0x0052E6E0 36

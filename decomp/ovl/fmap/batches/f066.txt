@@ -1,0 +1,3 @@
+GLB_SetCharaUnitSobiIchi 0x00539058 616
+GLB_SetCharaUnitExSobi 0x005392C0 628
+GLB_CheckItemAdd 0x00539538 108

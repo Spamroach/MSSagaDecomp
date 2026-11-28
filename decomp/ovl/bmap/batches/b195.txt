@@ -1,0 +1,10 @@
+sobiChuItemCnt 0x0057E2E8 584
+PilotList_Open 0x0057E530 708
+PilotList_GetSata 0x0057E7F8 12
+PilotList_ButtonMode 0x0057E808 16
+PilotList_GetPressButton 0x0057E818 12
+PilotList_GetCharNo 0x0057E828 48
+PilotList_IsSelect 0x0057E858 44
+PilotList_Suspend 0x0057E888 48
+PilotList_Disp 0x0057E8B8 36
+PilotList_Bright 0x0057E8E0 36

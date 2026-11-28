@@ -1,0 +1,8 @@
+TownNaibu_AddGuest 0x00519B38 92
+TownNaibu_SubPtMemberChk 0x00519B98 48
+TownNaibu_SubGuest 0x00519BC8 336
+TownNaibu_MakeGuestAddList 0x00519D18 180
+TownNaibu_MakeGuestSubList 0x00519DD0 228
+TownNaibu_MsKyokaCostLevel 0x00519EB8 476
+TownNaibu_GetMsKaizoParam 0x0051A098 660
+TownNaibu_HpKaizo 0x0051A330 472

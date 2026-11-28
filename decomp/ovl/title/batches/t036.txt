@@ -1,0 +1,1 @@
+WIN_DrawCursor1 0x0052A0E8 1396

@@ -1,0 +1,8 @@
+HFaceAnimGetPakDuration 0x005622C0 36
+HFaceAnimRegistTask 0x005622E8 52
+HFaceAnimDelTask 0x00562320 48
+func_00562350 0x00562350 2176
+func_00562BD0 0x00562BD0 48
+Kakunin2_Open 0x00562C00 368
+Kakunin2_GetStat 0x00562D70 32
+Kakunin2_GetPressButton 0x00562D90 32

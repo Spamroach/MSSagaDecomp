@@ -1,0 +1,8 @@
+SES_GetModelID 0x005345F8 32
+SES_GetModelUser 0x00534618 56
+SES_GetModelPosition 0x00534650 96
+SES_GetModelTagPosition 0x005346B0 92
+SES_GetModelStandPosition 0x00534710 60
+SES_SetModelStatusPosition 0x00534750 544
+SES_SetModelCallback 0x00534970 88
+SES_ClearModelCallback 0x005349C8 44

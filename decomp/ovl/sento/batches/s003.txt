@@ -1,0 +1,10 @@
+Naibu_SetCharJyotaiIjyo 0x005187F8 388
+Naibu_SetCharJyotaiFukusu 0x00518980 120
+Naibu_SetMsJyotaiKaijyo 0x005189F8 424
+Naibu_SetMsKaijyoFukusu 0x00518BA0 120
+Naibu_SetCharJyotaiKaijyo 0x00518C18 316
+Naibu_SetCharKaijyoFukusu 0x00518D58 120
+Naibu_GetMsKakuto 0x00518DD0 204
+Naibu_GetMsShageki 0x00518EA0 204
+Naibu_GetMsSoko 0x00518F70 444
+Naibu_GetMsSpeed 0x00519130 204

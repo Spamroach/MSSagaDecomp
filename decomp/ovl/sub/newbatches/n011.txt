@@ -1,0 +1,8 @@
+SubWinNaibu_ChangeCmdChk 0x0067E280 68
+SubWinNaibu_ItemUseChk 0x0067E2C8 272
+SubWinNaibu_TechUseChk 0x0067E3D8 148
+SubWinNaibu_SelectItemTaishoChk 0x0067E470 868
+SubWinNaibu_SelectTechTaishoChk 0x0067E7D8 580
+SubWinNaibu_SobiHenkoKanoChk 0x0067EA20 72
+SubWinNaibu_GetSobiHenkaryo 0x0067EA68 428
+SubWinNaibu_SetMsSobi 0x0067EC18 380

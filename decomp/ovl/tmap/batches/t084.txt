@@ -1,0 +1,2 @@
+CPT_OpenCockpitGamen 0x005421D0 52
+CPT_OpenCockpitGamen1 0x00542208 1376

@@ -1,0 +1,8 @@
+FMAP_IventSetTyakuriku 0x00537ED0 184
+FMAP_IventStatTyakuriku 0x00537F88 156
+FMAP_IventSetOriru 0x00538028 388
+FMAP_IventStatOriru 0x005381B0 104
+FMAP_IventSetToujyo 0x00538218 392
+FMAP_IventStatToujyo 0x005383A0 144
+FMAP_IventStatRiriku 0x005384E8 128
+FMAP_IventSetUtyuido 0x00538568 340

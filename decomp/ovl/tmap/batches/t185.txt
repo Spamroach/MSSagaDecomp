@@ -1,0 +1,10 @@
+ShopMenu_Open 0x00577B20 604
+ShopMenu_Suspend 0x00577D80 52
+ShopMenu_GetSata 0x00577DB8 32
+ShopMenu_GetPressButton 0x00577DD8 32
+ShopMenu_GetCurosrPos 0x00577DF8 72
+ShopMenu_SetCursorPos 0x00577E40 148
+ShopMenu_Disp 0x00577ED8 36
+ShopMenu_Bright 0x00577F00 36
+ShopMenu_Close 0x00577F28 104
+ShopMenu_Refresh 0x00577F90 328

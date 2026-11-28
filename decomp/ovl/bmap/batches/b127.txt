@@ -1,0 +1,5 @@
+EvList_Open 0x0055AE78 776
+EvList_Close 0x0055B180 104
+EvList_GetStat 0x0055B1E8 12
+EvList_GetPressButton 0x0055B1F8 12
+EvList_GetFloorNo 0x0055B208 80

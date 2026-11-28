@@ -1,0 +1,10 @@
+MSF_MsgCreate 0x00574280 1408
+MSF_MsgDestroy 0x00574800 164
+MSF_MsgAdd 0x005748A8 176
+MSF_MsgSetInsertCallBack 0x00574958 52
+MSF_MsgSetSelectCallBack 0x00574990 52
+MSF_MsgSetSoundCallBack 0x005749C8 52
+MSF_MsgSetPakCallBack 0x00574A00 52
+MSF_MsgSetAnimCallBack_Wnd 0x00574A38 72
+MSF_MsgSetAnimCallBack_Pgcur 0x00574A80 72
+MSF_MsgSetAnimCallBack_Edcur 0x00574AC8 72

@@ -1,0 +1,7 @@
+Naibu_SetMsJyotaiKaijyo 0x0067A0F8 424
+Naibu_SetCharJyotaiKaijyo 0x0067A318 316
+Naibu_GetMsKakuto 0x0067A4D0 204
+Naibu_GetMsSoko 0x0067A670 444
+Naibu_GetCharKakuto 0x0067A900 376
+Naibu_GetCharHanno 0x0067ABF0 556
+Naibu_GetCharChiryoku 0x0067AE20 392

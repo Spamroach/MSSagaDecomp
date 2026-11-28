@@ -1,0 +1,7 @@
+Naibu_TechUse 0x00517E90 888
+Naibu_GetMsJyotaiIjyo 0x00518208 324
+Naibu_MsJyotaiChk 0x00518350 132
+Naibu_GetCharJyotaiIjyo 0x005183D8 252
+Naibu_CharJyotaiChk 0x005184D8 132
+Naibu_SetMsJyotaiIjyo 0x00518560 540
+Naibu_SetMsJyotaiFukusu 0x00518780 120

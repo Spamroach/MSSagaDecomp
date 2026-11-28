@@ -1,0 +1,12 @@
+# Stub bindings removed from the Ghidra-exported mssaga.toml by tools/recomp_main.py, so the game's
+# own (recompiled) code runs instead of a runtime handler. One function name per line.
+#
+# libdma: the runtime only has TODO stubs for these (crash: "Unimplemented PS2 stub called:
+# sceDmaRecvN"), while the real libdma code just programs DMA channel registers, which the runtime
+# emulates (incl. scratchpad DMA, PS2Memory::tryProcessScratchpadDma).
+sceDmaRecv
+sceDmaRecvN
+sceDmaRecvI
+sceDmaPause
+sceDmaRestart
+sceDmaWatch

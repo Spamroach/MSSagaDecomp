@@ -1,0 +1,8 @@
+FMAP_statTurnModel 0x00536970 108
+FMAP_playMotionModel 0x005369E0 192
+FMAP_playKihonMotionModel 0x00536AA0 216
+FMAP_seekMotionModel 0x00536B78 384
+FMAP_cancelMotionModel 0x00536CF8 120
+FMAP_taikiMotionModel 0x00536D70 144
+FMAP_statMotionModel 0x00536E00 212
+FMAP_playNeckModel 0x00536ED8 356

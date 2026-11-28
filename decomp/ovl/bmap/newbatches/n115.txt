@@ -1,0 +1,8 @@
+func_00567020 0x00567020 104
+func_00567088 0x00567088 336
+func_005671D8 0x005671D8 736
+MemberList_Open 0x005674F0 676
+MemberList_GetCharaNo 0x005677B8 44
+MemberList_IsSelect 0x005677E8 48
+MemberList_ButtonMode 0x00567818 16
+MemberList_Refresh 0x00567828 400

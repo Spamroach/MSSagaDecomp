@@ -1,0 +1,8 @@
+SentoNaibu_GetKakutoKogeki 0x005244E8 416
+SentoNaibu_GetShagekiKogeki 0x00524688 384
+SentoNaibu_GetHayasa 0x00524808 356
+SentoNaibu_GetKakutoCritical 0x00524970 72
+SentoNaibu_KodoKanoChk 0x00524A00 224
+SentoNaibu_SetCommand 0x00524AE0 268
+SentoNaibu_JyotaiJikko 0x00524BF0 668
+SentoNaibu_ItemShojiKanoChk 0x00524E90 324

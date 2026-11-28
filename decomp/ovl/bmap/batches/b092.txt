@@ -1,0 +1,10 @@
+SL_GameDataLoadPadOn 0x00548900 24
+SL_EndGameDataLoad 0x00548918 52
+SL_StartSaveKakunin 0x00548950 96
+SL_SaveKakuninPadOn 0x005489B0 24
+SL_GetSaveKakuninStat 0x005489C8 20
+SL_EndSaveKakunin 0x005489E0 120
+SL_StartGameDataSave 0x00548A58 152
+SL_GetGameDataSaveStat 0x00548AF0 20
+SL_GameDataSavePadOn 0x00548B08 24
+SL_EndGameDataSave 0x00548B20 60

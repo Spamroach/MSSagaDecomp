@@ -1,0 +1,6 @@
+SentoNaibu_SetMsJyotaiKaijyo 0x00523280 908
+SentoNaibu_SetCharJyotaiIjyo 0x00523610 456
+SentoNaibu_SetCharJyotaiKaijyo 0x005237D8 456
+SentoNaibu_SentoTokushuChk 0x005239A0 192
+SentoNaibu_SetSentoTokushu 0x00523A60 324
+SentoNaibu_SentoTokushuKaijyo 0x00523BA8 496

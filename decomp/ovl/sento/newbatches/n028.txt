@@ -1,0 +1,5 @@
+SES_CursorErase 0x0052E2F0 316
+SES_BattleStartDataLoadTaskStart 0x0052E430 208
+SES_BattleStartDataLoadEndCheck 0x0052E500 24
+SES_BattleStartDataLoadTaskEnd 0x0052E518 36
+SES_KotaiDataLoadTaskStart 0x0052E540 88

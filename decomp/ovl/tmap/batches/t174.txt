@@ -1,0 +1,5 @@
+MakeMS_SetStockUnitNo 0x00571868 1212
+MakeMS_Reflesh 0x00571D28 132
+MakeMS_GetStat 0x00571DB0 12
+MakeMS_SceneSetModel 0x00571DC0 180
+MakeMS_LightDispOFF 0x00571E78 148

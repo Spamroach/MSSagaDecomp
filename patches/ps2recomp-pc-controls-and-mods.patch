@@ -1,0 +1,890 @@
+diff --git a/ps2xIOP/include/ps2x/iop/disc_mods.h b/ps2xIOP/include/ps2x/iop/disc_mods.h
+new file mode 100644
+index 0000000..5f2f6d3
+--- /dev/null
++++ b/ps2xIOP/include/ps2x/iop/disc_mods.h
+@@ -0,0 +1,181 @@
++#pragma once
++
++// Disc-file mod overrides ("mods/" next to the executable).
++//
++// Any regular file under the mods directory replaces the disc file with the same relative path
++// (matched case-insensitively, '\\' or '/' separators), e.g. mods/AFSLIST0.AFS replaces
++// cdrom0:\AFSLIST0.AFS. Files with no disc counterpart are ignored by the virtual disc (the IOP
++// only lists files that exist on the disc) but are still found by direct path lookups.
++//
++// PS2X_MODS=<dir> uses another directory; PS2X_MODS=0 disables overrides. The directory is
++// scanned once, on first use; every override is logged once ("[mods] override ...").
++//
++// Header-only so both ps2_iop (virtual ISO for the IOP's CDVD) and ps2_runtime (EE sceCd* and
++// cdrom0: file I/O) share one index without a link dependency between them.
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <filesystem>
++#include <mutex>
++#include <string>
++#include <unordered_map>
++#include <unordered_set>
++
++#if defined(_WIN32)
++#include <stdlib.h> // _get_wpgmptr
++#elif defined(__linux__)
++#include <unistd.h>
++#endif
++
++namespace ps2x::mods
++{
++    // Full path of the running executable (empty if unknown).
++    inline std::filesystem::path executablePath()
++    {
++#if defined(_WIN32)
++        // Read the CRT globals directly: _get_wpgmptr() fast-fails (0xC0000409) in a narrow main()
++        // program, where only _pgmptr is set.
++#pragma warning(push)
++#pragma warning(disable : 4996)
++        if (const wchar_t *w = _wpgmptr; w && *w)
++            return std::filesystem::path(w);
++        if (const char *a = _pgmptr; a && *a)
++            return std::filesystem::path(a);
++#pragma warning(pop)
++#elif defined(__linux__)
++        std::error_code ec;
++        const std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe", ec);
++        if (!ec && !self.empty())
++            return self;
++#endif
++        return {};
++    }
++
++    // Directory of the running executable (current directory if unknown).
++    inline std::filesystem::path executableDirectory()
++    {
++        const std::filesystem::path exe = executablePath();
++        if (!exe.empty())
++            return exe.parent_path();
++        std::error_code ec;
++        const std::filesystem::path cwd = std::filesystem::current_path(ec);
++        return ec ? std::filesystem::path() : cwd;
++    }
++
++    namespace detail
++    {
++        inline std::string lowerKey(std::string value)
++        {
++            std::replace(value.begin(), value.end(), '\\', '/');
++            std::transform(value.begin(), value.end(), value.begin(),
++                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
++            // Strip ISO ";1" version suffix and leading separators / device prefix.
++            if (const size_t semi = value.find(';'); semi != std::string::npos)
++                value.erase(semi);
++            if (value.rfind("cdrom0:", 0) == 0)
++                value.erase(0, 7);
++            else if (value.rfind("cdrom:", 0) == 0)
++                value.erase(0, 6);
++            while (!value.empty() && value.front() == '/')
++                value.erase(value.begin());
++            while (!value.empty() && (value.back() == ' ' || value.back() == '/'))
++                value.pop_back();
++            return value;
++        }
++
++        struct Index
++        {
++            std::filesystem::path root;
++            std::unordered_map<std::string, std::filesystem::path> files; // lower-case relative -> host
++            std::unordered_set<std::string> logged;
++            std::mutex mutex;
++        };
++
++        inline Index &index()
++        {
++            static Index s_index;
++            static std::once_flag s_once;
++            std::call_once(s_once, []()
++                           {
++                               const char *env = std::getenv("PS2X_MODS");
++                               if (env && std::string(env) == "0")
++                               {
++                                   std::printf("[mods] disabled (PS2X_MODS=0)\n");
++                                   return;
++                               }
++                               std::filesystem::path root = (env && *env) ? std::filesystem::path(env)
++                                                                         : executableDirectory() / "mods";
++                               std::error_code ec;
++                               if (!std::filesystem::is_directory(root, ec) || ec)
++                               {
++                                   if (env && *env)
++                                       std::printf("[mods] PS2X_MODS directory not found: %s\n", root.string().c_str());
++                                   return;
++                               }
++                               s_index.root = std::filesystem::absolute(root, ec).lexically_normal();
++                               for (std::filesystem::recursive_directory_iterator it(
++                                        s_index.root, std::filesystem::directory_options::skip_permission_denied, ec),
++                                    end;
++                                    !ec && it != end; it.increment(ec))
++                               {
++                                   std::error_code fileEc;
++                                   if (!it->is_regular_file(fileEc) || fileEc)
++                                       continue;
++                                   std::error_code relEc;
++                                   const std::filesystem::path rel = std::filesystem::relative(it->path(), s_index.root, relEc);
++                                   if (relEc || rel.empty())
++                                       continue;
++                                   s_index.files.emplace(lowerKey(rel.generic_string()), it->path());
++                               }
++                               std::printf("[mods] %zu file(s) in %s\n", s_index.files.size(), s_index.root.string().c_str());
++                               std::fflush(stdout); });
++            return s_index;
++        }
++    }
++
++    // Directory scanned for overrides (empty when there is none).
++    inline const std::filesystem::path &root() { return detail::index().root; }
++
++    // `discRelative` is a path relative to the disc root ("AFSLIST0.AFS", "IOP/FOO.IRX", or a
++    // "cdrom0:\\..." guest path). On a hit, `out` is the mod file and the override is logged once.
++    inline bool findOverride(const std::string &discRelative, std::filesystem::path &out)
++    {
++        detail::Index &idx = detail::index();
++        if (idx.files.empty())
++            return false;
++        const std::string key = detail::lowerKey(discRelative);
++        const auto it = idx.files.find(key);
++        if (it == idx.files.end())
++            return false;
++        out = it->second;
++        std::lock_guard<std::mutex> lock(idx.mutex);
++        if (idx.logged.insert(key).second)
++        {
++            std::error_code ec;
++            const uintmax_t size = std::filesystem::file_size(out, ec);
++            std::printf("[mods] override %s -> %s (%llu bytes)\n", key.c_str(), out.string().c_str(),
++                        ec ? 0ull : static_cast<unsigned long long>(size));
++            std::fflush(stdout);
++        }
++        return true;
++    }
++
++    // Same as above for a host path that lies under `discRoot` (no-op for paths outside it).
++    inline bool findOverrideForHostPath(const std::filesystem::path &discRoot, const std::filesystem::path &hostPath,
++                                        std::filesystem::path &out)
++    {
++        if (detail::index().files.empty() || discRoot.empty())
++            return false;
++        std::error_code ec;
++        const std::filesystem::path rel = std::filesystem::relative(hostPath, discRoot, ec);
++        if (ec || rel.empty())
++            return false;
++        const std::string relString = rel.generic_string();
++        if (relString.rfind("..", 0) == 0)
++            return false;
++        return findOverride(relString, out);
++    }
++}
+diff --git a/ps2xIOP/src/emulator/imports/iop_cdvd.cpp b/ps2xIOP/src/emulator/imports/iop_cdvd.cpp
+index ad58fb4..a10d63a 100644
+--- a/ps2xIOP/src/emulator/imports/iop_cdvd.cpp
++++ b/ps2xIOP/src/emulator/imports/iop_cdvd.cpp
+@@ -3,6 +3,7 @@
+ #include "../core/iop_cpu.h"
+ #include "../core/iop_kernel.h"
+ #include "../core/iop_memory.h"
++#include "ps2x/iop/disc_mods.h"
+ #include "ps2x/iop/iop_host.h"
+ #include "ps2x/iop/ps2_path.h"
+ 
+@@ -430,6 +431,18 @@ namespace ps2x::iop::detail
+                     if (error)
+                         continue;
+                     node.size = static_cast<uint32_t>(std::min<uint64_t>(fileSize, std::numeric_limits<uint32_t>::max()));
++                    // mods/<same relative path> replaces the disc file (ps2x/iop/disc_mods.h).
++                    std::filesystem::path modPath;
++                    if (ps2x::mods::findOverrideForHostPath(nodes[0].hostPath, node.hostPath, modPath))
++                    {
++                        const uint64_t modSize = std::filesystem::file_size(modPath, error);
++                        if (!error)
++                        {
++                            node.hostPath = modPath;
++                            node.size = static_cast<uint32_t>(std::min<uint64_t>(modSize, std::numeric_limits<uint32_t>::max()));
++                        }
++                        error.clear();
++                    }
+                 }
+                 const size_t index = nodes.size();
+                 nodes.push_back(std::move(node));
+diff --git a/ps2xRuntime/include/runtime/ps2_pad.h b/ps2xRuntime/include/runtime/ps2_pad.h
+index 7755fe6..b74803e 100644
+--- a/ps2xRuntime/include/runtime/ps2_pad.h
++++ b/ps2xRuntime/include/runtime/ps2_pad.h
+@@ -13,4 +13,9 @@ public:
+     bool readState(int port, int slot, uint8_t *data, size_t size);
+ };
+ 
++// Keyboard + mouse bindings from <exe name>_controls.ini next to the executable (PS2X_CONTROLS=<file>
++// overrides; written with defaults when missing). Clears the active-low bits of pressed buttons and
++// sets bound stick axes (sticks = pad data bytes 4..7: rx, ry, lx, ly). No-op before the window exists.
++void ps2xApplyPcControls(uint16_t &buttons, uint8_t sticks[4]);
++
+ #endif
+diff --git a/ps2xRuntime/src/lib/Kernel/Stubs/Helpers/Support.h b/ps2xRuntime/src/lib/Kernel/Stubs/Helpers/Support.h
+index b1bb6d8..d054716 100644
+--- a/ps2xRuntime/src/lib/Kernel/Stubs/Helpers/Support.h
++++ b/ps2xRuntime/src/lib/Kernel/Stubs/Helpers/Support.h
+@@ -1,6 +1,8 @@
+ #include <algorithm>
+ #include <cctype>
+ 
++#include "ps2x/iop/disc_mods.h"
++
+ namespace
+ {
+     constexpr uint32_t kCdSectorSize = 2048;
+@@ -379,6 +381,15 @@ namespace
+             }
+         }
+ 
++        // mods/<same relative path> replaces the disc file (ps2x/iop/disc_mods.h).
++        {
++            std::filesystem::path modPath;
++            if (ps2x::mods::findOverrideForHostPath(root, path, modPath))
++            {
++                path = modPath;
++            }
++        }
++
+         const uint64_t sizeBytes = std::filesystem::file_size(path, ec);
+         if (ec)
+         {
+diff --git a/ps2xRuntime/src/lib/Kernel/Stubs/Pad.cpp b/ps2xRuntime/src/lib/Kernel/Stubs/Pad.cpp
+index b50a4cf..723170c 100644
+--- a/ps2xRuntime/src/lib/Kernel/Stubs/Pad.cpp
++++ b/ps2xRuntime/src/lib/Kernel/Stubs/Pad.cpp
+@@ -140,55 +140,16 @@ namespace ps2_stubs
+ 
+         void applyKeyboardState(PadInputState &state, bool allowAnalog)
+         {
+-            if (!IsWindowReady())
+-            {
+-                return;
+-            }
+-
+-            // Keyboard mapping (PS2 -> keys):
+-            // D-Pad: arrows, Square/Cross/Circle/Triangle: Z/X/C/V
+-            // L1/R1: Q/E, L2/R2: 1/3, Start/Select: Enter/RightShift
+-            // L3/R3: LeftCtrl/RightCtrl, Analog left: WASD
+-            setButton(state, kPadBtnUp, IsKeyDown(KEY_UP));
+-            setButton(state, kPadBtnDown, IsKeyDown(KEY_DOWN));
+-            setButton(state, kPadBtnLeft, IsKeyDown(KEY_LEFT));
+-            setButton(state, kPadBtnRight, IsKeyDown(KEY_RIGHT));
+-
+-            setButton(state, kPadBtnSquare, IsKeyDown(KEY_Z));
+-            setButton(state, kPadBtnCross, IsKeyDown(KEY_X));
+-            setButton(state, kPadBtnCircle, IsKeyDown(KEY_C));
+-            setButton(state, kPadBtnTriangle, IsKeyDown(KEY_V));
+-
+-            setButton(state, kPadBtnL1, IsKeyDown(KEY_Q));
+-            setButton(state, kPadBtnR1, IsKeyDown(KEY_E));
+-            setButton(state, kPadBtnL2, IsKeyDown(KEY_ONE));
+-            setButton(state, kPadBtnR2, IsKeyDown(KEY_THREE));
+-
+-            setButton(state, kPadBtnStart, IsKeyDown(KEY_ENTER));
+-            setButton(state, kPadBtnSelect, IsKeyDown(KEY_RIGHT_SHIFT));
+-            setButton(state, kPadBtnL3, IsKeyDown(KEY_LEFT_CONTROL));
+-            setButton(state, kPadBtnR3, IsKeyDown(KEY_RIGHT_CONTROL));
+-
+-            if (!allowAnalog)
+-            {
+-                return;
+-            }
+-
+-            float ax = 0.0f;
+-            float ay = 0.0f;
+-            if (IsKeyDown(KEY_D))
+-                ax += 1.0f;
+-            if (IsKeyDown(KEY_A))
+-                ax -= 1.0f;
+-            if (IsKeyDown(KEY_S))
+-                ay += 1.0f;
+-            if (IsKeyDown(KEY_W))
+-                ay -= 1.0f;
+-
+-            if (ax != 0.0f || ay != 0.0f)
++            // Keyboard + mouse come from the PC controls file (runtime/ps2_pad.h), the same
++            // bindings PSPadBackend uses.
++            uint8_t sticks[4] = {state.rx, state.ry, state.lx, state.ly};
++            ps2xApplyPcControls(state.buttons, sticks);
++            if (allowAnalog)
+             {
+-                state.lx = axisToByte(ax);
+-                state.ly = axisToByte(ay);
++                state.rx = sticks[0];
++                state.ry = sticks[1];
++                state.lx = sticks[2];
++                state.ly = sticks[3];
+             }
+         }
+ 
+diff --git a/ps2xRuntime/src/lib/ps2_pad.cpp b/ps2xRuntime/src/lib/ps2_pad.cpp
+index 8590f14..5f2487a 100644
+--- a/ps2xRuntime/src/lib/ps2_pad.cpp
++++ b/ps2xRuntime/src/lib/ps2_pad.cpp
+@@ -1,6 +1,31 @@
+ #include "runtime/ps2_pad.h"
+ #include "ps2_host_backend.h"
++#include "ps2x/iop/disc_mods.h" // ps2x::mods::executableDirectory
++
++#include <algorithm>
++#include <atomic>
++#include <cctype>
++#include <chrono>
++#include <cstdio>
++#include <cstdlib>
+ #include <cstring>
++#include <filesystem>
++#include <fstream>
++#include <mutex>
++#include <sstream>
++#include <string>
++#include <vector>
++
++#if defined(_WIN32)
++// Only what the mouse-wheel hook needs; <windows.h> clashes with raylib's names.
++extern "C"
++{
++    __declspec(dllimport) intptr_t __stdcall GetWindowLongPtrW(void *hwnd, int index);
++    __declspec(dllimport) intptr_t __stdcall SetWindowLongPtrW(void *hwnd, int index, intptr_t value);
++    __declspec(dllimport) intptr_t __stdcall CallWindowProcW(intptr_t prevProc, void *hwnd, unsigned int msg,
++                                                             uintptr_t wParam, intptr_t lParam);
++}
++#endif
+ 
+ namespace
+ {
+@@ -23,6 +48,456 @@ namespace
+     constexpr uint16_t PAD_L1 = 0x0400u;
+     constexpr uint16_t PAD_R2 = 0x0200u;
+     constexpr uint16_t PAD_L2 = 0x0100u;
++
++    // ---------------------------------------------------------------------------------------
++    // PC controls: <exe name>_controls.ini next to the executable (PS2X_CONTROLS=<file> to use
++    // another one). Written with the defaults below when missing. Several keys / mouse inputs per
++    // PS2 button; keyboard + mouse always work together with a connected gamepad.
++    // ---------------------------------------------------------------------------------------
++
++    // Input codes: >= 0 raylib KEY_*; kMouseBase + n = mouse button n; wheel up / down.
++    constexpr int kMouseBase = 0x10000;
++    constexpr int kWheelUp = 0x20001;
++    constexpr int kWheelDown = 0x20002;
++
++    enum class Target
++    {
++        Button,
++        Stick,
++    };
++
++    struct Action
++    {
++        const char *name;
++        Target target;
++        uint16_t mask;     // Button: active-low bit
++        int stickAxis;     // Stick: 0 = rx, 1 = ry, 2 = lx, 3 = ly (pad data bytes 4..7)
++        int stickDir;      // -1 / +1
++        const char *defaults;
++    };
++
++    // Order is the order written to the default file.
++    const Action kActions[] = {
++        {"up", Target::Button, PAD_UP, 0, 0, "W, Up, WheelUp"},
++        {"down", Target::Button, PAD_DOWN, 0, 0, "S, Down, WheelDown"},
++        {"left", Target::Button, PAD_LEFT, 0, 0, "A, Left"},
++        {"right", Target::Button, PAD_RIGHT, 0, 0, "D, Right"},
++        {"cross", Target::Button, PAD_CROSS, 0, 0, "Enter, Space, X, KPEnter, MouseLeft"},
++        {"circle", Target::Button, PAD_CIRCLE, 0, 0, "Escape, Backspace, C, MouseRight"},
++        {"square", Target::Button, PAD_SQUARE, 0, 0, "Z, R"},
++        {"triangle", Target::Button, PAD_TRIANGLE, 0, 0, "V, F, MouseMiddle"},
++        {"l1", Target::Button, PAD_L1, 0, 0, "Q, PageUp, MouseBack"},
++        {"r1", Target::Button, PAD_R1, 0, 0, "E, PageDown, MouseForward"},
++        {"l2", Target::Button, PAD_L2, 0, 0, "1, Home"},
++        {"r2", Target::Button, PAD_R2, 0, 0, "3, End"},
++        {"l3", Target::Button, PAD_L3, 0, 0, "LeftCtrl"},
++        {"r3", Target::Button, PAD_R3, 0, 0, "RightCtrl"},
++        {"start", Target::Button, PAD_START, 0, 0, "P, Pause"},
++        {"select", Target::Button, PAD_SELECT, 0, 0, "Tab, RightShift"},
++        {"lstick_up", Target::Stick, 0, 3, -1, ""},
++        {"lstick_down", Target::Stick, 0, 3, +1, ""},
++        {"lstick_left", Target::Stick, 0, 2, -1, ""},
++        {"lstick_right", Target::Stick, 0, 2, +1, ""},
++        {"rstick_up", Target::Stick, 0, 1, -1, "I"},
++        {"rstick_down", Target::Stick, 0, 1, +1, "K"},
++        {"rstick_left", Target::Stick, 0, 0, -1, "J"},
++        {"rstick_right", Target::Stick, 0, 0, +1, "L"},
++    };
++    constexpr size_t kActionCount = sizeof(kActions) / sizeof(kActions[0]);
++
++    struct NamedInput
++    {
++        const char *name;
++        int code;
++    };
++
++    const NamedInput kNamedInputs[] = {
++        {"up", KEY_UP}, {"down", KEY_DOWN}, {"left", KEY_LEFT}, {"right", KEY_RIGHT},
++        {"enter", KEY_ENTER}, {"return", KEY_ENTER}, {"space", KEY_SPACE}, {"escape", KEY_ESCAPE}, {"esc", KEY_ESCAPE},
++        {"backspace", KEY_BACKSPACE}, {"tab", KEY_TAB},
++        {"leftshift", KEY_LEFT_SHIFT}, {"rightshift", KEY_RIGHT_SHIFT}, {"leftctrl", KEY_LEFT_CONTROL},
++        {"rightctrl", KEY_RIGHT_CONTROL}, {"leftalt", KEY_LEFT_ALT}, {"rightalt", KEY_RIGHT_ALT},
++        {"insert", KEY_INSERT}, {"delete", KEY_DELETE}, {"home", KEY_HOME}, {"end", KEY_END},
++        {"pageup", KEY_PAGE_UP}, {"pagedown", KEY_PAGE_DOWN}, {"pause", KEY_PAUSE}, {"capslock", KEY_CAPS_LOCK},
++        {"minus", KEY_MINUS}, {"equal", KEY_EQUAL}, {"leftbracket", KEY_LEFT_BRACKET},
++        {"rightbracket", KEY_RIGHT_BRACKET}, {"semicolon", KEY_SEMICOLON}, {"apostrophe", KEY_APOSTROPHE},
++        {"comma", KEY_COMMA}, {"period", KEY_PERIOD}, {"slash", KEY_SLASH}, {"backslash", KEY_BACKSLASH},
++        {"grave", KEY_GRAVE},
++        {"kpenter", KEY_KP_ENTER}, {"kpadd", KEY_KP_ADD}, {"kpsubtract", KEY_KP_SUBTRACT},
++        {"kpmultiply", KEY_KP_MULTIPLY}, {"kpdivide", KEY_KP_DIVIDE}, {"kpdecimal", KEY_KP_DECIMAL},
++        {"mouseleft", kMouseBase + MOUSE_BUTTON_LEFT}, {"mouseright", kMouseBase + MOUSE_BUTTON_RIGHT},
++        {"mousemiddle", kMouseBase + MOUSE_BUTTON_MIDDLE},
++        // GLFW reports the thumb buttons as buttons 4/5, which raylib calls SIDE/EXTRA.
++        {"mouseback", kMouseBase + MOUSE_BUTTON_SIDE}, {"mouseforward", kMouseBase + MOUSE_BUTTON_EXTRA},
++        {"wheelup", kWheelUp}, {"wheeldown", kWheelDown},
++    };
++
++    const char *kIniHeader =
++        "; PC controls. Created with the defaults when missing; edit, then restart the game.\n"
++        "; Several inputs per PS2 button, separated by commas. Leave a line empty to unbind it.\n"
++        "; A connected gamepad keeps the standard PS2 layout and works together with these.\n"
++        ";\n"
++        "; Keys: A-Z, 0-9, F1-F12, Up Down Left Right, Enter Space Escape Backspace Tab,\n"
++        ";   LeftShift RightShift LeftCtrl RightCtrl LeftAlt RightAlt, Insert Delete Home End\n"
++        ";   PageUp PageDown Pause CapsLock, Minus Equal LeftBracket RightBracket Semicolon\n"
++        ";   Apostrophe Comma Period Slash Backslash Grave, KP0-KP9 KPEnter KPAdd KPSubtract\n"
++        ";   KPMultiply KPDivide KPDecimal\n"
++        "; Mouse: MouseLeft MouseRight MouseMiddle MouseBack MouseForward, WheelUp WheelDown\n"
++        ";   (each wheel notch is one short press, for scrolling through lists).\n"
++        ";\n"
++        "; In MS Saga, Cross confirms and Circle cancels.\n";
++
++    struct Bindings
++    {
++        std::vector<int> inputs[kActionCount];
++        bool mouseEnabled = true;
++        int exitKey = KEY_NULL;
++    };
++
++    std::string trim(std::string s)
++    {
++        const auto notSpace = [](unsigned char c) { return !std::isspace(c); };
++        s.erase(s.begin(), std::find_if(s.begin(), s.end(), notSpace));
++        s.erase(std::find_if(s.rbegin(), s.rend(), notSpace).base(), s.end());
++        return s;
++    }
++
++    std::string lower(std::string s)
++    {
++        std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
++        return s;
++    }
++
++    bool parseInputName(const std::string &rawName, int &code)
++    {
++        const std::string name = lower(trim(rawName));
++        if (name.size() == 1 && name[0] >= 'a' && name[0] <= 'z')
++        {
++            code = KEY_A + (name[0] - 'a');
++            return true;
++        }
++        if (name.size() == 1 && name[0] >= '0' && name[0] <= '9')
++        {
++            code = KEY_ZERO + (name[0] - '0');
++            return true;
++        }
++        if (name.size() >= 2 && name.size() <= 3 && name[0] == 'f' && std::isdigit(static_cast<unsigned char>(name[1])))
++        {
++            const int n = std::atoi(name.c_str() + 1);
++            if (n >= 1 && n <= 12)
++            {
++                code = KEY_F1 + (n - 1);
++                return true;
++            }
++        }
++        if (name.size() == 3 && name[0] == 'k' && name[1] == 'p' && std::isdigit(static_cast<unsigned char>(name[2])))
++        {
++            code = KEY_KP_0 + (name[2] - '0');
++            return true;
++        }
++        for (const NamedInput &e : kNamedInputs)
++        {
++            if (name == e.name)
++            {
++                code = e.code;
++                return true;
++            }
++        }
++        return false;
++    }
++
++    void parseInputList(const std::string &list, std::vector<int> &out, const std::string &where)
++    {
++        out.clear();
++        std::stringstream ss(list);
++        std::string item;
++        while (std::getline(ss, item, ','))
++        {
++            if (trim(item).empty())
++                continue;
++            int code = 0;
++            if (parseInputName(item, code))
++                out.push_back(code);
++            else
++                std::printf("[controls] %s: unknown input '%s' ignored\n", where.c_str(), trim(item).c_str());
++        }
++    }
++
++    std::filesystem::path controlsFilePath()
++    {
++        if (const char *env = std::getenv("PS2X_CONTROLS"); env && *env)
++            return std::filesystem::path(env);
++        const std::filesystem::path exe = ps2x::mods::executablePath();
++        const std::string stem = exe.empty() ? std::string("ps2x") : exe.stem().string();
++        return ps2x::mods::executableDirectory() / (stem + "_controls.ini");
++    }
++
++    void writeDefaultFile(const std::filesystem::path &path)
++    {
++        std::ofstream out(path, std::ios::binary);
++        if (!out)
++        {
++            std::printf("[controls] could not create %s; using defaults\n", path.string().c_str());
++            return;
++        }
++        out << kIniHeader << "\n[buttons]\n";
++        for (const Action &a : kActions)
++        {
++            if (a.target != Target::Button)
++                continue;
++            char line[128];
++            std::snprintf(line, sizeof(line), "%-9s= %s\n", a.name, a.defaults);
++            out << line;
++        }
++        out << "\n; Analog sticks (full deflection while held).\n[sticks]\n";
++        for (const Action &a : kActions)
++        {
++            if (a.target != Target::Stick)
++                continue;
++            char line[128];
++            std::snprintf(line, sizeof(line), "%-13s= %s\n", a.name, a.defaults);
++            out << line;
++        }
++        out << "\n[options]\n"
++               "; 0 turns every mouse input off.\n"
++               "mouse    = 1\n"
++               "; A key that closes the game (empty = none; the window's close button and Alt+F4 always work).\n"
++               "exit_key =\n";
++        std::printf("[controls] wrote default controls to %s\n", path.string().c_str());
++    }
++
++    Bindings loadBindings()
++    {
++        Bindings b;
++        for (size_t i = 0; i < kActionCount; ++i)
++            parseInputList(kActions[i].defaults, b.inputs[i], "default");
++
++        const std::filesystem::path path = controlsFilePath();
++        std::error_code ec;
++        if (!std::filesystem::exists(path, ec))
++        {
++            writeDefaultFile(path);
++            return b;
++        }
++
++        std::ifstream in(path, std::ios::binary);
++        if (!in)
++        {
++            std::printf("[controls] could not read %s; using defaults\n", path.string().c_str());
++            return b;
++        }
++        std::string line;
++        int lineNo = 0;
++        while (std::getline(in, line))
++        {
++            ++lineNo;
++            if (const size_t c = line.find_first_of(";#"); c != std::string::npos)
++                line.erase(c);
++            line = trim(line);
++            if (line.empty() || line.front() == '[')
++                continue;
++            const size_t eq = line.find('=');
++            if (eq == std::string::npos)
++                continue;
++            const std::string key = lower(trim(line.substr(0, eq)));
++            const std::string value = trim(line.substr(eq + 1));
++            const std::string where = path.filename().string() + ":" + std::to_string(lineNo);
++            if (key == "mouse")
++            {
++                b.mouseEnabled = value != "0";
++                continue;
++            }
++            if (key == "exit_key")
++            {
++                int code = KEY_NULL;
++                if (!value.empty() && !parseInputName(value, code))
++                    std::printf("[controls] %s: unknown exit_key '%s'\n", where.c_str(), value.c_str());
++                b.exitKey = (code > 0 && code < kMouseBase) ? code : KEY_NULL;
++                continue;
++            }
++            bool known = false;
++            for (size_t i = 0; i < kActionCount; ++i)
++            {
++                if (key == kActions[i].name)
++                {
++                    parseInputList(value, b.inputs[i], where);
++                    known = true;
++                    break;
++                }
++            }
++            if (!known)
++                std::printf("[controls] %s: unknown setting '%s' ignored\n", where.c_str(), key.c_str());
++        }
++        std::printf("[controls] loaded %s\n", path.string().c_str());
++        return b;
++    }
++
++    // ---- mouse wheel ----------------------------------------------------------------------
++    // The game reads the pad on its own thread at its frame rate, while raylib's per-frame wheel
++    // value is reset on the window thread; polling it would drop notches. On Windows the window
++    // procedure is wrapped to count WM_MOUSEWHEEL deltas instead.
++    std::atomic<int> g_wheelDelta{0}; // 120 per notch, + = away from the user (up)
++
++#if defined(_WIN32)
++    std::atomic<intptr_t> g_prevWndProc{0};
++
++    intptr_t __stdcall wheelWndProc(void *hwnd, unsigned int msg, uintptr_t wParam, intptr_t lParam)
++    {
++        constexpr unsigned int kWmMouseWheel = 0x020A;
++        if (msg == kWmMouseWheel)
++            g_wheelDelta.fetch_add(static_cast<short>((wParam >> 16) & 0xFFFF));
++        return CallWindowProcW(g_prevWndProc.load(), hwnd, msg, wParam, lParam);
++    }
++
++    bool installWheelHook()
++    {
++        void *hwnd = GetWindowHandle();
++        if (!hwnd)
++            return false;
++        constexpr int kGwlpWndProc = -4;
++        // Store the previous procedure before swapping: messages can arrive on the window thread
++        // as soon as the new one is installed.
++        const intptr_t prev = GetWindowLongPtrW(hwnd, kGwlpWndProc);
++        if (!prev)
++            return false;
++        g_prevWndProc.store(prev);
++        if (!SetWindowLongPtrW(hwnd, kGwlpWndProc, reinterpret_cast<intptr_t>(&wheelWndProc)))
++            return false;
++        return true;
++    }
++#else
++    bool installWheelHook() { return false; }
++#endif
++
++    struct Controls
++    {
++        std::mutex mutex;
++        bool initialized = false;
++        bool wheelHooked = false;
++        Bindings bindings;
++        bool mouseArmed = false; // set once all mouse buttons are up while focused (no click-through on focus)
++        int pendingNotches = 0;
++        int pulseDir = 0;
++        std::chrono::steady_clock::time_point pulseEnd{};
++        std::chrono::steady_clock::time_point gapEnd{};
++    };
++
++    Controls &controls()
++    {
++        static Controls s_controls;
++        return s_controls;
++    }
++
++    // Each wheel notch becomes one press of `pulse` followed by a release of `gap`, long enough for
++    // a 30 fps game to see both edges whichever ports it reads.
++    int wheelPulse(Controls &c)
++    {
++        using namespace std::chrono;
++        constexpr auto kPulse = milliseconds(70);
++        constexpr auto kGap = milliseconds(70);
++        constexpr int kMaxPending = 6;
++
++        int delta = g_wheelDelta.exchange(0);
++        if (!c.wheelHooked)
++        {
++            const float move = GetMouseWheelMove();
++            delta += move > 0.0f ? 120 : (move < 0.0f ? -120 : 0);
++        }
++        static int remainder = 0;
++        remainder += delta;
++        const int notches = remainder / 120;
++        remainder -= notches * 120;
++        if (notches != 0)
++        {
++            // Reversing direction drops what was still queued the other way.
++            if ((notches > 0) != (c.pendingNotches > 0))
++                c.pendingNotches = 0;
++            c.pendingNotches = std::clamp(c.pendingNotches + notches, -kMaxPending, kMaxPending);
++        }
++
++        const auto now = steady_clock::now();
++        if (c.pulseDir != 0 && now < c.pulseEnd)
++            return c.pulseDir;
++        c.pulseDir = 0;
++        if (now < c.gapEnd || c.pendingNotches == 0)
++            return 0;
++        c.pulseDir = c.pendingNotches > 0 ? 1 : -1;
++        c.pendingNotches -= c.pulseDir;
++        c.pulseEnd = now + kPulse;
++        c.gapEnd = c.pulseEnd + kGap;
++        return c.pulseDir;
++    }
++}
++
++void ps2xApplyPcControls(uint16_t &buttons, uint8_t sticks[4])
++{
++    if (!IsWindowReady())
++        return;
++
++    Controls &c = controls();
++    std::lock_guard<std::mutex> lock(c.mutex);
++    if (!c.initialized)
++    {
++        c.initialized = true;
++        c.bindings = loadBindings();
++        // raylib closes the window on Escape by default; Escape is a game key here.
++        SetExitKey(c.bindings.exitKey);
++        c.wheelHooked = c.bindings.mouseEnabled && installWheelHook();
++        std::printf("[controls] mouse %s, wheel %s\n", c.bindings.mouseEnabled ? "on" : "off",
++                    c.wheelHooked ? "hooked" : (c.bindings.mouseEnabled ? "polled" : "off"));
++        std::fflush(stdout);
++    }
++
++    const bool focused = IsWindowFocused();
++    const bool mouseOn = c.bindings.mouseEnabled && focused;
++    if (!focused)
++        c.mouseArmed = false;
++    else if (!c.mouseArmed)
++    {
++        bool anyDown = false;
++        for (int mb = MOUSE_BUTTON_LEFT; mb <= MOUSE_BUTTON_BACK; ++mb)
++            anyDown = anyDown || IsMouseButtonDown(mb);
++        c.mouseArmed = !anyDown;
++    }
++    const int wheel = mouseOn ? wheelPulse(c) : 0;
++    if (!mouseOn)
++    {
++        g_wheelDelta.store(0);
++        c.pendingNotches = 0;
++    }
++
++    int stickSum[4] = {0, 0, 0, 0};
++    for (size_t i = 0; i < kActionCount; ++i)
++    {
++        bool down = false;
++        for (int code : c.bindings.inputs[i])
++        {
++            if (code == kWheelUp)
++                down = wheel > 0;
++            else if (code == kWheelDown)
++                down = wheel < 0;
++            else if (code >= kMouseBase)
++                down = mouseOn && c.mouseArmed && IsMouseButtonDown(code - kMouseBase);
++            else
++                down = IsKeyDown(code);
++            if (down)
++                break;
++        }
++        if (!down)
++            continue;
++        const Action &a = kActions[i];
++        if (a.target == Target::Button)
++            buttons = static_cast<uint16_t>(buttons & ~a.mask);
++        else
++            stickSum[a.stickAxis] += a.stickDir;
++    }
++    for (int axis = 0; axis < 4; ++axis)
++    {
++        if (stickSum[axis] < 0)
++            sticks[axis] = 0x00;
++        else if (stickSum[axis] > 0)
++            sticks[axis] = 0xFF;
++    }
+ }
+ 
+ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t size)
+@@ -87,37 +562,9 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
+         data[4] = static_cast<uint8_t>(128 + rx * 127);
+         data[5] = static_cast<uint8_t>(128 + ry * 127);
+     }
+-    else
+-    {
+-        if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W))
+-            clearBit(PAD_UP);
+-        if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S))
+-            clearBit(PAD_DOWN);
+-        if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A))
+-            clearBit(PAD_LEFT);
+-        if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D))
+-            clearBit(PAD_RIGHT);
+-        if (IsKeyDown(KEY_X) || IsKeyDown(KEY_SPACE))
+-            clearBit(PAD_CROSS);
+-        if (IsKeyDown(KEY_C) || IsKeyDown(KEY_ESCAPE))
+-            clearBit(PAD_CIRCLE);
+-        if (IsKeyDown(KEY_Z) || IsKeyDown(KEY_KP_0))
+-            clearBit(PAD_SQUARE);
+-        if (IsKeyDown(KEY_V) || IsKeyDown(KEY_KP_1))
+-            clearBit(PAD_TRIANGLE);
+-        if (IsKeyDown(KEY_Q))
+-            clearBit(PAD_L1);
+-        if (IsKeyDown(KEY_E))
+-            clearBit(PAD_R1);
+-        if (IsKeyDown(KEY_LEFT_SHIFT))
+-            clearBit(PAD_L2);
+-        if (IsKeyDown(KEY_RIGHT_SHIFT))
+-            clearBit(PAD_R2);
+-        if (IsKeyDown(KEY_ENTER))
+-            clearBit(PAD_START);
+-        if (IsKeyDown(KEY_TAB))
+-            clearBit(PAD_SELECT);
+-    }
++
++    // Keyboard and mouse from the controls file, together with the gamepad.
++    ps2xApplyPcControls(btns, data + 4);
+ 
+     data[2] = static_cast<uint8_t>(btns & 0xFF);
+     data[3] = static_cast<uint8_t>(btns >> 8);
+diff --git a/ps2xRuntime/src/lib/ps2_vfs.cpp b/ps2xRuntime/src/lib/ps2_vfs.cpp
+index aff25e6..b43948d 100644
+--- a/ps2xRuntime/src/lib/ps2_vfs.cpp
++++ b/ps2xRuntime/src/lib/ps2_vfs.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "runtime/ps2_memory.h"
+ #include "runtime/ps2_rom_device.h"
++#include "ps2x/iop/disc_mods.h"
+ 
+ #include <algorithm>
+ #include <chrono>
+@@ -298,6 +299,13 @@ bool PS2Vfs::resolveHostPath(std::string_view path, const PS2VfsMounts &mounts,
+     if (base.empty() || !safeRelativePath(parsed.path, relative))
+         return false;
+     result = (base / relative).lexically_normal();
++    if (parsed.device == ps2x::iop::Ps2PathDevice::Cdrom)
++    {
++        // mods/<same relative path> replaces the disc file (ps2x/iop/disc_mods.h).
++        std::filesystem::path modPath;
++        if (ps2x::mods::findOverride(relative.generic_string(), modPath))
++            result = modPath;
++    }
+     return true;
+ }
+ 

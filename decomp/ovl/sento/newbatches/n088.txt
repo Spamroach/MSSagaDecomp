@@ -1,0 +1,3 @@
+SEC_StartOpeningCamera 0x0056EA00 748
+SEC_SetCommandCamera 0x0056ED00 480
+SEC_SetChangeCamera 0x0056EEE0 336

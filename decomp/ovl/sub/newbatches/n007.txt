@@ -1,0 +1,8 @@
+ComonNaibu_AddPartyMember 0x0067BFE0 988
+ComonNaibu_DelPartyMember 0x0067C3C0 644
+ComonNaibu_GetMsParam 0x0067C648 380
+ComonNaibu_GetCharaParam 0x0067C7C8 184
+ComonNaibu_MakeParam 0x0067C880 52
+ComonNaibu_GetTairetsuNo 0x0067C8B8 104
+ComonNaibu_GetTechKaihukuryo 0x0067C920 372
+ComonNaibu_NaizoKakutoChk 0x0067CA98 56

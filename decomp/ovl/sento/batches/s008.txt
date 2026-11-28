@@ -1,0 +1,10 @@
+ComonNaibu_GetTechKaihukuryo 0x0051B220 372
+ComonNaibu_NaizoKakutoChk 0x0051B398 56
+ComonNaibu_DelPartyMemberSobi 0x0051B3D0 220
+ComonNaibu_DelPartyMemberMs 0x0051B4B0 232
+ComonNaibu_CulcKaizoParam 0x0051B598 264
+ComonNaibu_CulcHpUp 0x0051B6A0 56
+ComonNaibu_NackleSobiChk 0x0051B6D8 244
+ComonNaibu_GetNackle 0x0051B7D0 132
+GetPartyMemberIdx 0x0051B858 56
+ComonNaibu_SetStockUnitParam 0x0051B890 872

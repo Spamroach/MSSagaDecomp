@@ -1,0 +1,4 @@
+PartsList_Open 0x005757D8 1800
+PartsList_Refresh 0x00575EE0 756
+PartsList_GetStat 0x005761D8 12
+PartsList_GetPressButton 0x005761E8 12

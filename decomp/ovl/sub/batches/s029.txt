@@ -1,0 +1,1 @@
+WIN_DrawCursor2 0x00686ED0 1488

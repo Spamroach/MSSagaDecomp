@@ -1,0 +1,10 @@
+SEC_LoadSentoEndCamera 0x0056FC10 288
+SEC_SetSentoEndCamera 0x0056FD30 148
+SEC_SetCameraNoScene 0x0056FDC8 280
+SEC_JikkoIsEndCamera 0x0056FEE0 12
+SEC_GetCameraTarget 0x0056FEF0 32
+SEC_SetCameraAnimSpeed 0x0056FF10 76
+SEC_CameraPauseOnOff 0x0056FF60 104
+SEC_SetStatusCameraFlag 0x0056FFC8 12
+SEC_StartCameraVibration 0x0056FFD8 536
+func_005701F0 0x005701F0 504

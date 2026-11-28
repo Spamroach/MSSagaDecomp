@@ -1,0 +1,3 @@
+PilotList_Refresh 0x00577158 496
+PilotList_Close 0x00577348 104
+func_005773B0 0x005773B0 1904

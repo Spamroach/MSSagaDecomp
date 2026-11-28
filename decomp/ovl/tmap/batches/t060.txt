@@ -1,0 +1,10 @@
+FMAP_worldTimeLimit 0x00536470 88
+FMAP_worldTimeLimitCancel 0x005364C8 24
+func_005364E0 0x005364E0 368
+FMAP_getCharaALL 0x00536650 28
+FMAP_getModelHandle 0x00536670 88
+FMAP_getModelHandle2 0x005366C8 92
+FMAP_getAnimeHandle 0x00536728 36
+FMAP_CameraClearColor 0x00536750 28
+FMAP_setIdoScriptModel 0x00536770 72
+FMAP_setEyeLightModel 0x005367B8 220

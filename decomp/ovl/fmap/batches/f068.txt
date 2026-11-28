@@ -1,0 +1,1 @@
+GM_CloseSmallFGMap 0x00539FA0 316

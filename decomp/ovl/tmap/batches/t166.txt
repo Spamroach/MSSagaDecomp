@@ -1,0 +1,6 @@
+ItemList_Open 0x0056CDD8 2380
+ItemList_GetStat 0x0056D728 12
+ItemList_GetPressButton 0x0056D738 12
+ItemList_GetItemNo 0x0056D748 64
+ItemList_GetStockUnitIdx 0x0056D788 60
+ItemList_GetItemNum 0x0056D7C8 12

@@ -1,0 +1,3 @@
+ConfigWindowOpen 0x006884B8 136
+ConfigWindowGetStat 0x00688540 12
+ConfigWindowGetCursorPos 0x00688550 20

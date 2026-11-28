@@ -1,0 +1,10 @@
+initMsModel 0x005173A0 820
+cameraMsModel 0x005176D8 12
+endMsModel 0x005176E8 252
+openMsModel2 0x005177E8 496
+openMsModel 0x005179D8 84
+waitMsModel 0x00517A30 76
+cutMsModel 0x00517A80 168
+closeMsModel 0x00517B28 80
+setMsModel 0x00517B78 120
+sceneMsModel 0x00517BF0 104

@@ -1,0 +1,2 @@
+ComonNaibu_PutOnNaizoParts 0x0067B640 2052
+ComonNaibu_GetMsTokushu 0x0067BE48 404

@@ -1,0 +1,33 @@
+entry=0x00100008 flags=0x20924001 phnum=1 shnum=31
+  PH0: type=1 off=0x1000 va=0x00100000 filesz=0x2c962c memsz=0x626a00 flags=7
+  [ 0]                      type=0          addr=0x00000000 off=0x000000 size=0x000000 flags=0
+  [ 1] .text                type=1          addr=0x00100000 off=0x001000 size=0x185290 flags=6
+  [ 2] .reginfo             type=70000006   addr=0x00000000 off=0x2ca6fc size=0x000018 flags=0
+  [ 3] .data                type=1          addr=0x00285300 off=0x186300 size=0x0ffd30 flags=7
+  [ 4] .sndata              type=1          addr=0x00385080 off=0x286080 size=0x02e294 flags=3
+  [ 5] .DVP.overlay..0x0.203558867.32.0 type=7ffff421   addr=0x00000000 off=0x2ca714 size=0x000420 flags=5
+  [ 6] .DVP.overlay..0x0.203560467.32.0 type=7ffff421   addr=0x00000000 off=0x2cab34 size=0x0003b0 flags=5
+  [ 7] .DVP.overlay..0x0.203559571.32.0 type=7ffff421   addr=0x00000000 off=0x2caee4 size=0x0003d0 flags=5
+  [ 8] .DVP.overlay..0x0.203561171.32.0 type=7ffff421   addr=0x00000000 off=0x2cb2b4 size=0x000350 flags=5
+  [ 9] .DVP.overlay..0x0.204609491.32.0 type=7ffff421   addr=0x00000000 off=0x2cb604 size=0x000800 flags=5
+  [10] .DVP.overlay..unknvma.203590617.248.1 type=7ffff421   addr=0x00000000 off=0x2cbe04 size=0x000268 flags=5
+  [11] .DVP.overlay..0x0.204611091.32.0 type=7ffff421   addr=0x00000000 off=0x2cc06c size=0x000800 flags=5
+  [12] .DVP.overlay..unknvma.203591417.255.1 type=7ffff421   addr=0x00000000 off=0x2cc86c size=0x000098 flags=5
+  [13] .DVP.overlay..0x0.204610195.32.0 type=7ffff421   addr=0x00000000 off=0x2cc904 size=0x000800 flags=5
+  [14] .DVP.overlay..unknvma.203590969.243.1 type=7ffff421   addr=0x00000000 off=0x2cd104 size=0x0001b8 flags=5
+  [15] .DVP.overlay..0x0.204611795.32.0 type=7ffff421   addr=0x00000000 off=0x2cd2bc size=0x000800 flags=5
+  [16] .DVP.overlay..unknvma.203591769.251.1 type=7ffff421   addr=0x00000000 off=0x2cdabc size=0x000038 flags=5
+  [17] .DVP.overlay..0x0.2250509715.6.0 type=7ffff421   addr=0x00000000 off=0x2cdaf4 size=0x0001f0 flags=5
+  [18] .DVP.overlay..0x0.2250509971.6.0 type=7ffff421   addr=0x00000000 off=0x2cdce4 size=0x000260 flags=5
+  [19] .DVP.overlay..0x0.412131731.6.0 type=7ffff421   addr=0x00000000 off=0x2cdf44 size=0x000148 flags=5
+  [20] .DVP.overlay..0x0.412131987.6.0 type=7ffff421   addr=0x00000000 off=0x2ce08c size=0x000178 flags=5
+  [21] .DVP.overlay..0x0.206163587.7.0 type=7ffff421   addr=0x00000000 off=0x2ce204 size=0x000020 flags=5
+  [22] .rodata              type=1          addr=0x003b3380 off=0x2b4380 size=0x0154c8 flags=2
+  [23] .DVP.ovlytab         type=7ffff420   addr=0x00000000 off=0x2ce224 size=0x0000cc flags=1
+  [24] .DVP.ovlystrtab      type=3          addr=0x00000000 off=0x2ce2f0 size=0x000250 flags=0
+  [25] .mdebug.eabi64       type=1          addr=0x003c8880 off=0x2ce540 size=0x000000 flags=0
+  [26] .lit4                type=1          addr=0x003c8880 off=0x2c9880 size=0x000588 flags=10000003
+  [27] .sdata               type=1          addr=0x003c8e80 off=0x2c9e80 size=0x0007ac flags=10000003
+  [28] .sbss                type=8          addr=0x003c9680 off=0x2ca680 size=0x000284 flags=10000003
+  [29] .bss                 type=8          addr=0x003c9980 off=0x2ca6fc size=0x35d080 flags=3
+  [30] .shstrtab            type=3          addr=0x00000000 off=0x2ce540 size=0x0002c6 flags=0

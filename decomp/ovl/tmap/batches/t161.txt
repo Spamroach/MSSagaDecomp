@@ -1,0 +1,8 @@
+SUBGAME_LoadReset 0x0056ABD8 264
+func_0056ACE0 0x0056ACE0 816
+ColorList_Open 0x0056B010 772
+ColorList_GetStat 0x0056B318 12
+ColorList_GetPressButton 0x0056B328 12
+ColorList_GetCursorPos 0x0056B338 24
+ColorList_Close 0x0056B350 212
+ColorList_Suspend 0x0056B428 48

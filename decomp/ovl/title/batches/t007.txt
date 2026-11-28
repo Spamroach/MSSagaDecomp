@@ -1,0 +1,2 @@
+GLB_InitGlbData 0x00519B10 2512
+GLB_LoadGlbData 0x0051A4E0 60

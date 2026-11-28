@@ -1,0 +1,33 @@
+# splat config for the MS Saga overlay module "fmap". Written by tools/ovl_setup.py.
+name: MS Saga overlay fmap
+options:
+  basename: fmap
+  target_path: ../extracted/overlays/fmap@00516a80.bin
+  base_path: ../..
+  platform: ps2
+  compiler: EEGCC
+  asm_path: ovl/fmap/asm
+  src_path: ovl/fmap/src
+  build_path: build
+  ld_script_path: build/fmap.ld
+  symbol_addrs_path:
+    - ovl/fmap/config/symbol_addrs.txt
+    - config/symbol_addrs.txt
+  undefined_funcs_auto_path: ovl/fmap/config/undefined_funcs_auto.txt
+  undefined_syms_auto_path: ovl/fmap/config/undefined_syms_auto.txt
+  find_file_boundaries: False
+  create_c_files: True
+  section_order: [".text", ".data", ".rodata", ".bss"]
+  disasm_unknown: True
+  named_regs_for_c_funcs: False
+  generate_asm_macros_files: False
+segments:
+  - [0x0, bin, fmap_snr1hdr]
+  - name: fmap
+    type: code
+    start: 0x100
+    vram: 0x00516B80
+    subsegments:
+      - [0x100, c, fmap]
+      - [0x60BB0, data, fmap_data]
+  - [0x161678]

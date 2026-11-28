@@ -1,0 +1,7 @@
+SEF_WeaponDispChange 0x00572CD8 328
+SEF_WeaponEraseCustomMS 0x00572E20 188
+SEF_WeaponChangeEnemyMS 0x00572EE0 164
+SEF_WeaponEraseEnemyMS 0x00572F88 76
+SEF_SetWeaponLocasDispCB 0x00572FD8 36
+SEF_WeaponLocasDispStart 0x00573000 96
+SEF_WeaponLocasDispEnd 0x00573060 36

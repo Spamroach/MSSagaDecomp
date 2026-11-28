@@ -1,0 +1,2 @@
+WIN_CursorAnim 0x006874A0 1160
+BaseWindowOpen 0x00687928 76

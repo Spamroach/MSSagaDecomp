@@ -1,0 +1,1 @@
+SEC_StartEnshutsuCamera 0x0056F030 3036

@@ -1,0 +1,2 @@
+WIN_PadNyuryoku1 0x005299E8 704
+WIN_PadNyuryoku2 0x00529CA8 1088

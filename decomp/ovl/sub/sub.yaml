@@ -1,0 +1,33 @@
+# splat config for the MS Saga overlay module "sub". Written by tools/ovl_setup.py.
+name: MS Saga overlay sub
+options:
+  basename: sub
+  target_path: ../extracted/overlays/sub@00678180_with_fmap.bin
+  base_path: ../..
+  platform: ps2
+  compiler: EEGCC
+  asm_path: ovl/sub/asm
+  src_path: ovl/sub/src
+  build_path: build
+  ld_script_path: build/sub.ld
+  symbol_addrs_path:
+    - ovl/sub/config/symbol_addrs.txt
+    - config/symbol_addrs.txt
+  undefined_funcs_auto_path: ovl/sub/config/undefined_funcs_auto.txt
+  undefined_syms_auto_path: ovl/sub/config/undefined_syms_auto.txt
+  find_file_boundaries: False
+  create_c_files: True
+  section_order: [".text", ".data", ".rodata", ".bss"]
+  disasm_unknown: True
+  named_regs_for_c_funcs: False
+  generate_asm_macros_files: False
+segments:
+  - [0x0, bin, sub_snr1hdr]
+  - name: sub
+    type: code
+    start: 0x100
+    vram: 0x00678280
+    subsegments:
+      - [0x100, c, sub]
+      - [0x2E480, data, sub_data]
+  - [0x68F34]

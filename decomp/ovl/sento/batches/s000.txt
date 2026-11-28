@@ -1,0 +1,10 @@
+TekiMikataHantei 0x00516B80 120
+Naibu_GetNowHp 0x00516BF8 132
+Naibu_GetMaxHp 0x00516C80 208
+Naibu_HpZogen 0x00516D50 324
+Naibu_GetNowTp 0x00516E98 144
+Naibu_GetMaxTp 0x00516F28 208
+Naibu_TpZogen 0x00516FF8 208
+Naibu_GetItemKosu 0x005170C8 24
+Naibu_ItemZogen 0x005170E0 324
+Naibu_SetStockUnitParts 0x00517228 888

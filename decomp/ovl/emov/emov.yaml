@@ -1,0 +1,33 @@
+# splat config for the MS Saga overlay module "emov". Written by tools/ovl_setup.py.
+name: MS Saga overlay emov
+options:
+  basename: emov
+  target_path: ../extracted/overlays/emov@00516a80.bin
+  base_path: ../..
+  platform: ps2
+  compiler: EEGCC
+  asm_path: ovl/emov/asm
+  src_path: ovl/emov/src
+  build_path: build
+  ld_script_path: build/emov.ld
+  symbol_addrs_path:
+    - ovl/emov/config/symbol_addrs.txt
+    - config/symbol_addrs.txt
+  undefined_funcs_auto_path: ovl/emov/config/undefined_funcs_auto.txt
+  undefined_syms_auto_path: ovl/emov/config/undefined_syms_auto.txt
+  find_file_boundaries: False
+  create_c_files: True
+  section_order: [".text", ".data", ".rodata", ".bss"]
+  disasm_unknown: True
+  named_regs_for_c_funcs: False
+  generate_asm_macros_files: False
+segments:
+  - [0x0, bin, emov_snr1hdr]
+  - name: emov
+    type: code
+    start: 0x100
+    vram: 0x00516B80
+    subsegments:
+      - [0x100, c, emov]
+      - [0xD7C0, data, emov_data]
+  - [0x2B034]

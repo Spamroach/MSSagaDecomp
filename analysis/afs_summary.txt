@@ -1,0 +1,23 @@
+entries=25831 name_table=0x5faef800 size=0x12eb50
+extensions: [('cmp', 25577), ('adx', 250), ('sfd', 2), ('hd', 1), ('bd', 1)]
+magics (first 4000): [('53443000', 4000)]
+      0 off=0x00032800 size=   100984 title_dll.cmp
+      1 off=0x0004b800 size=     9484 staff_dll.cmp
+      2 off=0x0004e000 size=   419420 bmap_dll.cmp
+      3 off=0x000b4800 size=   360828 fmap_dll.cmp
+      4 off=0x0010d000 size=   505568 sento_dll.cmp
+      5 off=0x00188800 size=   187704 sub_dll.cmp
+      6 off=0x001b6800 size=   414056 tmap_dll.cmp
+      7 off=0x0021c000 size=    65108 emov_dll.cmp
+      8 off=0x0022c000 size=   590932 haichi_dll.cmp
+      9 off=0x002bc800 size=   544480 stest_dll.cmp
+     10 off=0x00341800 size=    16920 sound_dll.cmp
+     11 off=0x00346000 size=       60 dllfsize.cmp
+     12 off=0x00346800 size=   113380 font_g16.cmp
+     13 off=0x00362800 size=   155192 font_g22.cmp
+     14 off=0x00388800 size=    37420 glbdata.cmp
+     15 off=0x00392000 size=     7300 e_g030.cmp
+     16 off=0x00394000 size=      520 e_g030a.cmp
+     17 off=0x00394800 size=      648 e_g030b.cmp
+     18 off=0x00395000 size=      128 e_g030ba.cmp
+     19 off=0x00395800 size=      760 e_g030bt.cmp

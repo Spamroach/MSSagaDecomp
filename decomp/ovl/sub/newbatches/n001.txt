@@ -1,0 +1,2 @@
+Naibu_ItemZogen 0x006787E0 324
+Naibu_SetStockUnitParts 0x00678928 888

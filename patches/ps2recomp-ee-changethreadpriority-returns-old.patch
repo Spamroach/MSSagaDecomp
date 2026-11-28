@@ -1,0 +1,16 @@
+diff --git a/ps2xRuntime/src/lib/Kernel/Syscalls/Thread.cpp b/ps2xRuntime/src/lib/Kernel/Syscalls/Thread.cpp
+index 5110ee2..06aa40d 100644
+--- a/ps2xRuntime/src/lib/Kernel/Syscalls/Thread.cpp
++++ b/ps2xRuntime/src/lib/Kernel/Syscalls/Thread.cpp
+@@ -112,7 +112,10 @@ namespace ps2_syscalls
+             const int priority = static_cast<int>(getRegU32(ctx, 5));
+             int oldPriority = 0;
+             const int result = ee.changePriority(id, priority, interruptSafe, oldPriority);
+-            setReturnS32(ctx, result);
++            // The EE kernel's (i)ChangeThreadPriority returns the thread's previous priority on
++            // success (negative error codes otherwise). Callers depend on it: CRI ADX's adxm_lock
++            // saves it and adxm_unlock restores it.
++            setReturnS32(ctx, result < 0 ? result : oldPriority);
+             ee.transferIfRequested(interruptSafe);
+         }
+ 

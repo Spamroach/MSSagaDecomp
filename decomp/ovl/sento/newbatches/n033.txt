@@ -1,0 +1,7 @@
+SES_SetFunnelCallback 0x005349F8 68
+SES_ClearFunnelCallback 0x00534A40 28
+SES_GetLastTurnActionPlayer 0x00534A60 188
+SES_KakutoFileLoadCheck 0x00534B20 152
+SES_GetEnemyDeadInfo 0x00534BB8 68
+SES_SetTurnRecoverHP 0x00534C00 24
+func_00534C18 0x00534C18 2224

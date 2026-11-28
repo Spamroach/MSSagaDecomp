@@ -1,0 +1,1 @@
+WIN_DrawCursor2 0x005236B8 1488

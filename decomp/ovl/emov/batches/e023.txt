@@ -1,0 +1,2 @@
+WIN_PadNyuryoku1 0x00522A40 704
+WIN_PadNyuryoku2 0x00522D00 1088

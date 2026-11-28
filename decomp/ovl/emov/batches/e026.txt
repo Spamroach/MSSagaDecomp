@@ -1,0 +1,1 @@
+WIN_CursorAnim 0x00523C88 1160

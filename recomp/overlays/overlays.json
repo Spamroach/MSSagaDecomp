@@ -1,0 +1,102 @@
+[
+ {
+  "tag": "title@00516a80",
+  "module": "title",
+  "base": "0x516a80",
+  "namespace": "ovl_title",
+  "accessor": "ovl_title_functions",
+  "generated": "recomp/overlays/title@00516a80/generated",
+  "functions": 1813,
+  "warnings": 13
+ },
+ {
+  "tag": "staff@00516a80",
+  "module": "staff",
+  "base": "0x516a80",
+  "namespace": "ovl_staff",
+  "accessor": "ovl_staff_functions",
+  "generated": "recomp/overlays/staff@00516a80/generated",
+  "functions": 295,
+  "warnings": 6
+ },
+ {
+  "tag": "bmap@00516a80",
+  "module": "bmap",
+  "base": "0x516a80",
+  "namespace": "ovl_bmap",
+  "accessor": "ovl_bmap_functions",
+  "generated": "recomp/overlays/bmap@00516a80/generated",
+  "functions": 9930,
+  "warnings": 149
+ },
+ {
+  "tag": "sub@00694680_with_bmap",
+  "module": "sub",
+  "base": "0x694680",
+  "namespace": "ovl_sub_694680",
+  "accessor": "ovl_sub_694680_functions",
+  "generated": "recomp/overlays/sub@00694680_with_bmap/generated",
+  "functions": 3816,
+  "warnings": 27
+ },
+ {
+  "tag": "fmap@00516a80",
+  "module": "fmap",
+  "base": "0x516a80",
+  "namespace": "ovl_fmap",
+  "accessor": "ovl_fmap_functions",
+  "generated": "recomp/overlays/fmap@00516a80/generated",
+  "functions": 8633,
+  "warnings": 138
+ },
+ {
+  "tag": "sub@00678180_with_fmap",
+  "module": "sub",
+  "base": "0x678180",
+  "namespace": "ovl_sub_678180",
+  "accessor": "ovl_sub_678180_functions",
+  "generated": "recomp/overlays/sub@00678180_with_fmap/generated",
+  "functions": 3816,
+  "warnings": 27
+ },
+ {
+  "tag": "sento@00516a80",
+  "module": "sento",
+  "base": "0x516a80",
+  "namespace": "ovl_sento",
+  "accessor": "ovl_sento_functions",
+  "generated": "recomp/overlays/sento@00516a80/generated",
+  "functions": 11059,
+  "warnings": 149
+ },
+ {
+  "tag": "tmap@00516a80",
+  "module": "tmap",
+  "base": "0x516a80",
+  "namespace": "ovl_tmap",
+  "accessor": "ovl_tmap_functions",
+  "generated": "recomp/overlays/tmap@00516a80/generated",
+  "functions": 9894,
+  "warnings": 149
+ },
+ {
+  "tag": "sub@00691500_with_tmap",
+  "module": "sub",
+  "base": "0x691500",
+  "namespace": "ovl_sub_691500",
+  "accessor": "ovl_sub_691500_functions",
+  "generated": "recomp/overlays/sub@00691500_with_tmap/generated",
+  "functions": 3816,
+  "warnings": 27
+ },
+ {
+  "tag": "emov@00516a80",
+  "module": "emov",
+  "base": "0x516a80",
+  "namespace": "ovl_emov",
+  "accessor": "ovl_emov_functions",
+  "generated": "recomp/overlays/emov@00516a80/generated",
+  "functions": 957,
+  "warnings": 8
+ }
+]

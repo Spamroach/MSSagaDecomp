@@ -1,0 +1,5 @@
+PartsList_GetSelectItem 0x0057D9A8 88
+PartsInfoPanel_Suspend 0x0057DA00 48
+PartsList_SetBright 0x0057DA30 36
+PartsList_Close 0x0057DA58 20
+func_0057DA70 0x0057DA70 2168

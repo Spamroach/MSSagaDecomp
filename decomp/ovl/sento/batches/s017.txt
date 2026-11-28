@@ -1,0 +1,6 @@
+SentoNaibu_ChargeZogen 0x00521630 196
+SentoNaibu_GetSobiBuki 0x005216F8 1020
+SentoNaibu_BukiShiyoChk 0x00521AF8 168
+SentoNaibu_ChargeBukiChk 0x00521BA0 432
+SentoNaibu_SelectBukiTaishoChk 0x00521D50 160
+SentoNaibu_GetShutokuCharge 0x00521DF0 352

@@ -1,0 +1,7 @@
+TownNaibu_SokoKaizo 0x0051A508 300
+TownNaibu_UndoKaizo 0x0051A638 308
+TownNaibu_KogekiKaizo 0x0051A770 288
+TownNaibu_PartsColorNameChangeChk 0x0051A890 72
+TownNaibu_GetPartsHenkaryo 0x0051A8D8 400
+TownNaibu_MsPartsHenko 0x0051AA68 328
+TownNaibu_MsNorikaeKanoChk 0x0051ABB0 72

@@ -1,0 +1,8 @@
+func_005735C8 0x005735C8 1004
+func_005739B8 0x005739B8 20
+MSDispWindow_Open 0x005739D0 1432
+MSDispWindow_SetUnitNo 0x00573F68 56
+MSDispWindow_Refresh 0x00573FA0 20
+MSDispWindow_Rotation 0x00573FB8 16
+MSDispWindow_ResetDir 0x00573FC8 20
+MSDispWindow_GetStat 0x00573FE0 12

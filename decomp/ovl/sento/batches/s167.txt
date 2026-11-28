@@ -1,0 +1,1 @@
+WIN_CursorAnim 0x0058DE00 1160

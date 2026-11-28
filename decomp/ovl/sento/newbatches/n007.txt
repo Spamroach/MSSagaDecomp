@@ -1,0 +1,6 @@
+SentoNaibu_ChargeHangekiChk 0x00522120 136
+SentoNaibu_GetShutokuTech 0x005221A8 420
+SentoNaibu_TechShiyoChk 0x00522350 520
+SentoNaibu_SelectTechTaishoChk 0x00522558 624
+SentoNaibu_ItemShiyoChk 0x005227C8 204
+SentoNaibu_SelectItemTaishoChk 0x00522898 188

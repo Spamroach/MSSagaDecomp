@@ -1,0 +1,4 @@
+ColorWindow_Open 0x0056BAE8 324
+ColorWindow_Close 0x0056BC60 80
+ColorWindow_Refresh 0x0056BCB0 1632
+ColorWindow_Suspend 0x0056C310 48

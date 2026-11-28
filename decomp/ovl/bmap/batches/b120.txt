@@ -1,0 +1,7 @@
+CPT_OpenCockpitGamen2 0x00556BF8 1184
+CPT_CloseCockpitGamen 0x00557098 236
+CPT_OpenMonitor 0x00557188 472
+CPT_CloseMonitor 0x00557360 312
+CPT_GetMonitorStat 0x00557498 100
+CPT_DelTask 0x00557500 192
+CPT_StartShindoCockpit 0x005575C0 48

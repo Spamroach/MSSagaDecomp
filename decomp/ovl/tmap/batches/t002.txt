@@ -1,0 +1,7 @@
+TownNaibu_TopMenuSelectChk 0x00517C58 1760
+TownNaibu_GetSellPrice 0x00518338 60
+TownNaibu_GetStockUnitSellPrice 0x00518378 188
+TownNaibu_GetBuyPrice 0x00518438 88
+TownNaibu_BuyItem 0x00518490 80
+TownNaibu_SellItem 0x005184E0 104
+TownNaibu_SellStokcUnit 0x00518548 236

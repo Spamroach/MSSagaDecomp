@@ -1,0 +1,41 @@
+# splat config for MS Saga: A New Dawn (SLUS-212.70). Run from decomp/: py -3 -m splat split mssaga.yaml
+name: MS Saga - A New Dawn (USA)
+sha1: b23d39e5520047ca2a14c43d8f8ce36f1394764b
+options:
+  basename: mssaga
+  target_path: ../disc_extracted/SLUS_212.70
+  elf_path: build/mssaga.elf
+  base_path: .
+  platform: ps2
+  compiler: EEGCC
+  gp_value: 0x003D0870
+  asm_path: asm
+  src_path: src
+  build_path: build
+  ld_script_path: mssaga.ld
+  symbol_addrs_path: config/symbol_addrs.txt
+  undefined_funcs_auto_path: config/undefined_funcs_auto.txt
+  undefined_syms_auto_path: config/undefined_syms_auto.txt
+  find_file_boundaries: True
+  create_c_files: True
+  section_order: [".text", ".data", ".sndata", ".rodata", ".lit4", ".sdata", ".sbss", ".bss"]
+  disasm_unknown: True
+  named_regs_for_c_funcs: False
+  generate_asm_macros_files: True
+segments:
+  - [0x0, bin, elf_header]
+  - name: main
+    type: code
+    start: 0x1000
+    vram: 0x00100000
+    bss_size: 0x35D3D4
+    subsegments:
+      - [0x1000, c, game]           # MS Saga's own code (0x100000-0x12EEB8)
+      - [0x2FEB8, asm, libs]        # crt, SN DLL system, Sony SDK, RenderWare 3.6, CRI middleware (not decompiled)
+      - [0x186300, data, data]
+      - [0x286080, data, sndata]
+      - [0x2B4380, rodata, rodata]
+      - [0x2C9880, data, lit4]
+      - [0x2C9E80, data, sdata]
+  - [0x2CA62C, bin, tail]           # .reginfo, DVP overlay (VU microcode) sections, section tables
+  - [0x2CECE0]

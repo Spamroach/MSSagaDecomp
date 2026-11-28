@@ -1,0 +1,10 @@
+FMAP_seekMotionModel 0x005355F8 384
+FMAP_cancelMotionModel 0x00535778 120
+FMAP_taikiMotionModel 0x005357F0 144
+FMAP_statMotionModel 0x00535880 212
+FMAP_playNeckModel 0x00535958 356
+FMAP_cancelNeckModel 0x00535AC0 80
+FMAP_statNeckModel 0x00535B10 184
+FMAP_setWalkModel 0x00535BC8 288
+FMAP_setRunModel 0x00535CE8 288
+FMAP_setFlyModel 0x00535E08 440

@@ -1,0 +1,10 @@
+SentoNaibu_SentoTokushuKaijyo 0x00523BA8 496
+SentoNaibu_KogekiCmdChk 0x00523D98 596
+SentoNaibu_ChargeCmdChk 0x00523FF0 64
+SentoNaibu_TechCmdChk 0x00524030 128
+SentoNaibu_ItemCmdChk 0x005240B0 80
+SentoNaibu_BogyoCmdChk 0x00524100 308
+SentoNaibu_TameruCmdChk 0x00524238 308
+SentoNaibu_KotaiCmdChk 0x00524370 300
+SentoNaibu_NigeruCmdChk 0x005244A0 24
+SentoNaibu_KotaiJikko 0x005244B8 44

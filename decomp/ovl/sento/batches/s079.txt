@@ -1,0 +1,5 @@
+SK_TurnUserMake 0x005560D0 976
+SK_WeaponTypeSet 0x005564A0 1056
+SK_GetCancelEnemy 0x005568C0 12
+SK_GetChargeEnemy 0x005568D0 12
+SK_ChargeTypeCheck 0x005568E0 396

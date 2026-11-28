@@ -1,0 +1,8 @@
+SEM_InitSentoEnshutsu 0x005715E0 60
+SEM_LoadSentoData 0x00571620 64
+SEM_LoadTurnKodo1Data 0x00571670 100
+SEM_StartSentoEnshutsu 0x005716D8 84
+SEM_EndSentoEnshutsu 0x00571730 36
+SEM_KyoseiEndSentoEnshutsu 0x00571758 88
+SEM_CheckEndSentoEnshutsu 0x005717B0 20
+SEM_PlaySentoEnshutsu 0x005717E8 28

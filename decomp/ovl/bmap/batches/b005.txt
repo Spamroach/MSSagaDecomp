@@ -1,0 +1,10 @@
+TownNaibu_GetStockUnitSellPrice 0x00519540 188
+TownNaibu_GetBuyPrice 0x00519600 88
+TownNaibu_BuyItem 0x00519658 80
+TownNaibu_SellItem 0x005196A8 104
+TownNaibu_SellStokcUnit 0x00519710 236
+TownNaibu_KonyujiSobiChk 0x00519800 312
+TownNaibu_GetYadoyaCredit 0x00519938 52
+TownNaibu_ShukuhakuShuri 0x00519970 152
+TownNaibu_Kyukei 0x00519A08 136
+TownNaibu_AddGuestChk 0x00519A90 164

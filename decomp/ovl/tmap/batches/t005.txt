@@ -1,0 +1,3 @@
+TownNaibu_GetPartsHenkaryo 0x00519710 400
+TownNaibu_MsPartsHenko 0x005198A0 328
+TownNaibu_MsNorikaeKanoChk 0x005199E8 72

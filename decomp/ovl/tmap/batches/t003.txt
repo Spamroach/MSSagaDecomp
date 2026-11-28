@@ -1,0 +1,10 @@
+TownNaibu_KonyujiSobiChk 0x00518638 312
+TownNaibu_GetYadoyaCredit 0x00518770 52
+TownNaibu_ShukuhakuShuri 0x005187A8 152
+TownNaibu_Kyukei 0x00518840 136
+TownNaibu_AddGuestChk 0x005188C8 164
+TownNaibu_AddGuest 0x00518970 92
+TownNaibu_SubPtMemberChk 0x005189D0 48
+TownNaibu_SubGuest 0x00518A00 336
+TownNaibu_MakeGuestAddList 0x00518B50 180
+TownNaibu_MakeGuestSubList 0x00518C08 228

@@ -1,0 +1,4 @@
+closeMsModel 0x00517EF8 80
+setMsModel 0x00517F48 120
+sceneMsModel 0x00517FC0 104
+EvtScene_SetSceneAdr 0x00518028 12

@@ -1,0 +1,5 @@
+SEB_SetModelLightColor 0x0056DAC0 92
+SEB_ResetModelLightColor 0x0056DB20 124
+SEB_GetModelLightColor 0x0056DBA0 124
+SEC_InitCamera 0x0056DC20 404
+SEC_EndCamera 0x0056DDB8 92

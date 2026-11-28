@@ -1,0 +1,6 @@
+func_0056C340 0x0056C340 1852
+CreditWindow_Open 0x0056CA80 268
+CreditWindow_SetCredit 0x0056CB90 48
+CreditWindow_Close 0x0056CBC0 96
+CreditWindow_SetBright 0x0056CC20 60
+func_0056CC60 0x0056CC60 376

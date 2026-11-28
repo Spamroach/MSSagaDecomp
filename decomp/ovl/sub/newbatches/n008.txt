@@ -1,0 +1,8 @@
+ComonNaibu_DelPartyMemberSobi 0x0067CAD0 220
+ComonNaibu_DelPartyMemberMs 0x0067CBB0 232
+ComonNaibu_CulcKaizoParam 0x0067CC98 264
+ComonNaibu_CulcHpUp 0x0067CDA0 56
+ComonNaibu_NackleSobiChk 0x0067CDD8 244
+ComonNaibu_GetNackle 0x0067CED0 132
+GetPartyMemberIdx 0x0067CF58 56
+ComonNaibu_SetStockUnitParam 0x0067CF90 872

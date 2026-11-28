@@ -1,0 +1,1 @@
+SBMF_GlbAddEquipment 0x00681208 2192

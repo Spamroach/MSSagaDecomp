@@ -1,0 +1,8 @@
+TownNaibu_MakeGuestSubList 0x00519DD0 228
+TownNaibu_MsKyokaCostLevel 0x00519EB8 476
+TownNaibu_GetMsKaizoParam 0x0051A098 660
+TownNaibu_HpKaizo 0x0051A330 472
+TownNaibu_SokoKaizo 0x0051A508 300
+TownNaibu_UndoKaizo 0x0051A638 308
+TownNaibu_KogekiKaizo 0x0051A770 288
+TownNaibu_PartsColorNameChangeChk 0x0051A890 72

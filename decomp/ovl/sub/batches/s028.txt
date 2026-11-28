@@ -1,0 +1,1 @@
+WIN_DrawCursor1 0x00686958 1396

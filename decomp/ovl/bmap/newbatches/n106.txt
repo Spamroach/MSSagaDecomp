@@ -1,0 +1,8 @@
+func_00560028 0x00560028 56
+LFaceAnimInit 0x00561CC0 120
+LFaceAnimGetBuf 0x00561D38 24
+LFaceAnimSetDefaultBuf 0x00561D50 188
+LFaceAnimCallbackFunc 0x00561E10 1084
+HFaceAnimInit 0x00562250 52
+HFaceAnimGetBuf 0x00562288 20
+HFaceAnimGetAnimDuration 0x005622A0 32
