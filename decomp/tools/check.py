@@ -41,11 +41,19 @@ GP = 0x003D0870
 UNITS = [
     (MOD.SRC, MOD.TEXT[0], MOD.TEXT[1]),
 ]
-EMOV_RUNTIME = 'ovl/emov/src/runtime.c'
-if MOD.NAME == 'emov':
-    # The linked libgcc object uses the older compiler's register-save convention.
-    runtime_start = 0x00524110
-    UNITS = [(MOD.SRC, MOD.TEXT[0], runtime_start), (EMOV_RUNTIME, runtime_start, MOD.TEXT[1])]
+# libgcc objects use EE-GCC 2.9 and the GNU assembler. Addresses are the
+# linked object boundaries, independent of the size of our compiled sources.
+LIBGCC_LAYOUT = {
+    'emov': [('runtime.c', 0x00524110)],
+    'title': [('runtime.c', 0x0052D190), ('dp.c', 0x0052D2B8),
+              ('fp.c', 0x0052DFB0), ('muldi3.c', 0x0052EB90)],
+}
+libgcc_units = {f'ovl/{MOD.NAME}/src/{name}': start
+                for name, start in LIBGCC_LAYOUT.get(MOD.NAME, [])}
+if libgcc_units:
+    starts = [(MOD.SRC, MOD.TEXT[0]), *libgcc_units.items()]
+    ends = [start for _, start in starts[1:]] + [MOD.TEXT[1]]
+    UNITS = [(src, start, end) for (src, start), end in zip(starts, ends)]
 
 R_MIPS_32, R_MIPS_26, R_MIPS_HI16, R_MIPS_LO16, R_MIPS_GPREL16 = 2, 4, 5, 6, 7
 
@@ -87,11 +95,11 @@ def asm_names(src):
 def compile_unit(src):
     obj = os.path.join(ROOT, 'build', os.path.splitext(src)[0].replace('/', '_') + '.o')
     os.makedirs(os.path.dirname(obj), exist_ok=True)
-    if src == EMOV_RUNTIME:
+    if src in libgcc_units:
         compiler = os.path.join(ROOT, '..', 'external', 'decomp', 'compilers',
                                 'ee-gcc2.9-991111', 'bin', 'ee-gcc.exe')
         if not os.path.isfile(compiler):
-            raise SystemExit('Missing ee-gcc2.9-991111 for emov startup (see decomp/README.md)')
+            raise SystemExit('Missing ee-gcc2.9-991111 for libgcc (see decomp/README.md)')
         subprocess.run([compiler, '-O2', '-G0', '-c', src, '-o', obj], cwd=ROOT, check=True)
         return obj
     asm = obj[:-2] + '.s'
@@ -471,9 +479,10 @@ def main():
         obj = compile_unit(src)
         lk = Linked(obj, start, syms, game, asm_names(src))
         text = bytes(lk.image[lk.text_idx])
-        if src == EMOV_RUNTIME:
-            # The overlay linker aligns the end of .text to 16 bytes.
-            text += bytes(-(start + len(text)) % 16)
+        if src in libgcc_units:
+            # The linker aligns the objects to 8 bytes and the end of .text to 16.
+            alignment = 16 if end == MOD.TEXT[1] else 8
+            text += bytes(-(start + len(text)) % alignment)
         orig = game.read(start, end - start)
         for e in sorted(set(lk.errors)):
             print('error:', e)

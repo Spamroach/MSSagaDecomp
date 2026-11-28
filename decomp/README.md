@@ -100,9 +100,12 @@ Rules:
 - Types: `long` is 64 bits and `long long` is 128 bits with this compiler; `s64`/`u64` are `long`.
 
 ## Overlay modules (`--module NAME`)
-The `emov` check builds the game routines in `ovl/emov/src/emov.c` with the SN compiler and the three
-startup routines in `ovl/emov/src/runtime.c` with EE-GCC 2.9-991111 and its GNU assembler (`-O2 -G0`).
-Both objects are verified against the relocated overlay, including the final alignment padding.
+The `title` and `emov` checks build the game routines with the SN compiler and their libgcc objects
+with EE-GCC 2.9-991111 and its GNU assembler (`-O2 -G0`). Both overlays use the same startup code.
+The title overlay also includes single- and double-precision software floating point and a 64-bit multiply.
+The floating-point wrappers compile the [EE toolchain's fp-bit.c](https://github.com/SSXModding/ps2-ee-toolchain/blob/b595ded606227e93b8c4a447446c1d2ac093827d/ee/gcc/config/fp-bit.c)
+with the settings from its `config/mips/t-r5900`. The checker verifies each linked object and the alignment
+padding against the relocated overlay.
 For a fresh checkout, unpack the [Windows compiler archive](https://github.com/decompme/compilers/releases/download/compilers/ee-gcc2.9-991111.tar.gz)
 under `../external/decomp/compilers/ee-gcc2.9-991111/` (SHA-256
 `9ebbb042eb1e5d33d772293c5e9286a54dbec29865a3d7fbb398c97436f33583`).
