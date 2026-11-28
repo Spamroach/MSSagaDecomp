@@ -278,7 +278,7 @@ extern void CALL_Test(s16 count, s16 texture, f32 aspect);
 extern s16 cameraMsModel(s16 index);
 typedef struct MsModelSlot { u16 msNo; s16 shownMsNo; s16 model; u8 pad6[2]; s32 anim; s16 readId; s16 animFile; B3dV3d pos; B3dV3d rot; s16 flags; s8 scene; s8 state; u8 pad2C[4]; } MsModelSlot;
 typedef struct B3dAnimModel { u8 pad0[0xE]; s16 unkE; u8 pad10[4]; B3dRwMatrix *matrix; u8 pad18[0x10]; s16 anim; s16 nextAnim; f32 animTime; f32 animDuration; s32 animBlend; f32 animSpeed; u8 pad3C[0x40]; } B3dAnimModel;
-extern void FMAP_DISC_ReadCancel(s16 readId, s16 fileId);
+extern void FMAP_DISC_ReadCancel(s16 readId, s16 fileNo);
 extern s32 FMAP_B3D_DelAnimation(s32 handle);
 extern void FMAP_LDMS_RemoveModel(u8 no);
 extern void func_00517538(MsModelSlot *slot);
