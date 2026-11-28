@@ -24,9 +24,9 @@ typedef struct GlbRec6 { u8 unk0; u8 unk1; u8 unk2; u8 unk3; u8 unk4; u8 unk5; }
 extern void func_694CE0(s32 itemNo, s32 num);
 /* code */
 /* Removes the sold items from the item box and adds the money (capped at 999999). */
-void TownNaibu_SellItem(u16 itemNo, s8 num, s32 price)
+void TownNaibu_SellItem(s16 itemNo, s8 num, s32 price)
 {
-    func_694CE0(itemNo, -num);
+    func_694CE0((u16)itemNo, -num);
     GLB_DATA->unk0 += price;
     if (GLB_DATA->unk0 >= 999999) {
         GLB_DATA->unk0 = 999999;

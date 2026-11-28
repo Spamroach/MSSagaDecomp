@@ -479,7 +479,7 @@ void func_00543588(Task *task)
         if (sys_padTrig[0] & 0x20) {
             func_00547440(work->floor);
             func_00541390(0);
-            if (work->unk2B == 1) {
+            if ((s8)work->unk2B == 1) {
                 work->state = 6;
             } else {
                 work->state = 7;
@@ -712,7 +712,7 @@ void func_00543588(Task *task)
     case 7:
         func_00547440(work->floor);
         if (func_00541558() == 1) {
-            if (work->unk2B == 1) {
+            if ((s8)work->unk2B == 1) {
                 func_00547EC8(work->floor);
                 work->state = 8;
             } else {

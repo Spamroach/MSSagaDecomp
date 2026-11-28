@@ -69,7 +69,7 @@ s32 func_0056ABE0(MnmfMapMenuWork *work)
         }
         break;
     case 2:
-        if (func_0056CAF8(work)) {
+        if (func_0056CAF8((BmapPartsShopWork *)work)) {
             Kakunin2_Close();
             if (work->unk20 == 1) {
                 work->unk42 |= 2;

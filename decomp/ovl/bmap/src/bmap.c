@@ -992,7 +992,7 @@ s32 TownNaibu_TopMenuSelectChk(s8 kind, s8 shopNo, u8 *exist, u8 *enable)
 
 /* from ovl/bmap/work/n002/TownNaibu_GetSellPrice.c */
 /* Returns the price a shop pays for an item (half its value), or -1 when it cannot be sold. */
-s32 TownNaibu_GetSellPrice(s16 itemNo)
+s32 TownNaibu_GetSellPrice(s16 itemNo, s16 shopNo)
 {
     s32 price = GLB_DATA->unk22FC[itemNo].unk24;
 
@@ -1050,9 +1050,9 @@ void TownNaibu_BuyItem(s32 item, s8 num, s32 price)
 
 /* from ovl/bmap/work/n002/TownNaibu_SellItem.c */
 /* Removes the sold items from the item box and adds the money (capped at 999999). */
-void TownNaibu_SellItem(u16 itemNo, s8 num, s32 price)
+void TownNaibu_SellItem(s16 itemNo, s8 num, s32 price)
 {
-    func_694CE0(itemNo, -num);
+    func_694CE0((u16)itemNo, -num);
     GLB_DATA->unk0 += price;
     if (GLB_DATA->unk0 >= 999999) {
         GLB_DATA->unk0 = 999999;
@@ -10548,7 +10548,710 @@ void func_00543518(BigFGMapWork *work)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00543588);
+/* from ovl/bmap/work/n077/func_00543588.c */
+/* Task of the big dungeon map window: loads the floor, places the room, door, object and player markers, then runs the zoom/scroll/close states. */
+void func_00543588(Task *task)
+{
+    B3dV3d gridFarX = { 2.0f, 1.0f, 5.0f };
+    B3dV3d gridMidX = { 1.0f, 1.0f, 5.0f };
+    B3dV3d gridNearX = { 0.5f, 1.0f, 5.0f };
+    B3dV3d gridFarZ = { 5.0f, 1.0f, 2.0f };
+    B3dV3d gridMidZ = { 5.0f, 1.0f, 1.0f };
+    B3dV3d gridNearZ = { 5.0f, 1.0f, 0.5f };
+    s16 fmapNo;
+    s16 areaNo;
+    f32 rotX;
+    f32 rotY;
+    f32 rotZ;
+    f32 entX;
+    f32 entY;
+    f32 entZ;
+    BigDGMapWork *work;
+    FmapPlayerWork *player;
+    B3dCameraParam *camera;
+    B3dModel *model;
+    B3dV3d *pos;
+    B3dV3d *src;
+    f32 height;
+    f32 step;
+    f32 rate;
+    f32 angle;
+    s32 handle;
+    s32 fifo;
+    s32 ret;
+    s32 count;
+    s32 i;
+    s32 j;
+
+    work = (BigDGMapWork *)task->state;
+    switch (work->state) {
+    case 0:
+        work->readId = _DISC_RegistReadFile(work->unk4, 4, 0xFFFFFFFF);
+        if (work->readId != -1) {
+            work->state = 1;
+        }
+        break;
+    case 1:
+        ret = DISC_ReadEndChk(work->readId);
+        if (ret != 1) {
+            break;
+        }
+        GM_EndDGMap();
+        fifo = FIFO_GetHandle(DISC_GetFifoId(work->unk4));
+        FIFO_LockMemory(fifo);
+        func_00547518(FIFO_GetAddress(fifo), work->floor, work->mapNo);
+        FIFO_UnLockMemory(fifo);
+        FIFO_OpenMemory(fifo);
+        work->unk2B = ret;
+        work->state = 2;
+    case 2:
+        work->texture = B3D_MakeSubRaster(5, 5, 0x1F6, 0x1B6, 0xAF);
+        D_00593368.x = 1.0f;
+        D_00593368.y = 1.0f;
+        D_00593368.z = 1.0f;
+        work->xMin = D_00590D98[work->floor].xMin;
+        work->xMax = D_00590D98[work->floor].xMax;
+        work->zMin = D_00590D98[work->floor].zMin;
+        work->zMax = D_00590D98[work->floor].zMax;
+        player = FMAP_PlayerWorkGet();
+
+        /* rooms already visited */
+        for (i = 0; i < 36 && D_0058F328[work->floor][i] != -1; i++) {
+            FMAP_getMapAreaNo(D_0058F328[work->floor][i], &fmapNo, &areaNo, NULL);
+            fmapNo--;
+            areaNo--;
+            /* visited-area bits of the save data (three words per field map at 0x01FFFB34) */
+            if ((*(s32 *)(0x01FFFB34 + (areaNo / 32) * 4 + fmapNo * 12) >> areaNo) & 1) {
+                handle = i + 0xAC;
+                model = B3D_GetModel(handle);
+                model->unkE |= 1;
+                B3D_QuatConvertToMatrix((B3dMatrix *)model->matrix, D_00630F68[i].unk8, D_00630F68[i].unkC,
+                                        D_00630F68[i].unk10, D_00630F68[i].unk14);
+                pos = &model->matrix->pos;
+                pos->x = D_00630F68[i].unk0;
+                pos->y = 0.0f;
+                pos->z = D_00630F68[i].unk4;
+                B3D_ModelSetNodeZMask(handle, -1, 3);
+                B3D_ModelSetNodeBlend(handle, -1, 3);
+                B3D_ModelSetMaterialAlpha(0x50, handle, -1);
+            }
+        }
+
+        /* player marker */
+        for (i = 0; i < 36 && D_0058F328[work->floor][i] != -1; i++) {
+            if (D_0058F328[work->floor][i] == work->mapNo) {
+                model = B3D_GetModel(0x9C);
+                model->unkE |= 1;
+                sceVu0UnitMatrix((f32 (*)[4])model->matrix);
+                if (player->rot[1] > 0.0f) {
+                    angle = player->rot[1] - 3.14;
+                } else {
+                    angle = player->rot[1] + 3.14;
+                }
+                sceVu0RotMatrixY((f32 (*)[4])model->matrix, (f32 (*)[4])model->matrix, angle);
+                B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                pos = &model->matrix->pos;
+                pos->x = player->pos[0];
+                pos->y = 0.0f;
+                pos->z = player->pos[2];
+                func_00540E20(&rotX, &rotY, &rotZ, D_00630F68[i].unk14, D_00630F68[i].unk8, D_00630F68[i].unkC,
+                              D_00630F68[i].unk10);
+                rotY = -rotY;
+                sceVu0RotMatrixY((f32 (*)[4])model->matrix, (f32 (*)[4])model->matrix, rotY);
+                pos->x += D_00630F68[i].unk0;
+                pos->z += D_00630F68[i].unk4;
+                B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                break;
+            }
+        }
+
+        /* map camera: centred on the player, zoomed in to the starting height */
+        camera = B3D_GetCamera(0x13);
+        camera->texture = work->texture;
+        camera->flags |= 7;
+        src = &B3D_GetModel(0x9C)->matrix->pos;
+        pos = &camera->matrix->pos;
+        pos->x = src->x;
+        if (pos->x < work->xMin) {
+            pos->x = work->xMin;
+        } else if (pos->x > work->xMax) {
+            pos->x = work->xMax;
+        }
+        step = (D_00590D98[work->floor].yMax - D_00590D98[work->floor].yMin) * 0.25f;
+        pos->y = D_00590D98[work->floor].yMin;
+        pos->z = src->z;
+        if (pos->z < work->zMin) {
+            pos->z = work->zMin;
+        } else if (pos->z > work->zMax) {
+            pos->z = work->zMax;
+        }
+        while (pos->y < D_00590D98[work->floor].yMax - step) {
+            pos->y += 5.0f;
+            if (pos->y > D_00590D98[work->floor].yMax) {
+                pos->y = D_00590D98[work->floor].yMax;
+            } else {
+                D_00593368.x += 0.1;
+                D_00593368.z += 0.1;
+            }
+            if (pos->y == D_00590D98[work->floor].yMax) {
+                work->xMin = D_00590D98[work->floor].xNear;
+                work->xMax = D_00590D98[work->floor].xNear;
+                work->zMin = D_00590D98[work->floor].zNear;
+                work->zMax = D_00590D98[work->floor].zNear;
+            } else {
+                rate = (pos->y - D_00590D98[work->floor].yMin) /
+                       (D_00590D98[work->floor].yMax - D_00590D98[work->floor].yMin) * 100.0f;
+                work->xMin = D_00590D98[work->floor].xMin +
+                             (D_00590D98[work->floor].xNear - D_00590D98[work->floor].xMin) * rate / 100.0f;
+                work->xMax = D_00590D98[work->floor].xMax -
+                             (D_00590D98[work->floor].xMax - D_00590D98[work->floor].xNear) * rate / 100.0f;
+                work->zMin = D_00590D98[work->floor].zMin +
+                             (D_00590D98[work->floor].zNear - D_00590D98[work->floor].zMin) * rate / 100.0f;
+                work->zMax = D_00590D98[work->floor].zMax -
+                             (D_00590D98[work->floor].zMax - D_00590D98[work->floor].zNear) * rate / 100.0f;
+            }
+            if (pos->x < work->xMin) {
+                pos->x = work->xMin;
+            } else if (pos->x > work->xMax) {
+                pos->x = work->xMax;
+            }
+            if (pos->z < work->zMin) {
+                pos->z = work->zMin;
+            } else if (pos->z > work->zMax) {
+                pos->z = work->zMax;
+            }
+        }
+        camera->viewWindow.x = tan(170.0 * 3.1415927f / 180.0 * 0.5);
+        camera->viewWindow.y = camera->viewWindow.x / 1.3333334f;
+        B3D_ScaleObject((B3dMatrix *)B3D_GetModel(0x9C)->matrix, &D_00593368, 0);
+        for (i = 0; i < 2; i++) {
+            camera = B3D_GetCamera(i + 0x14);
+            camera->texture = work->texture;
+            camera->flags |= 3;
+        }
+        func_00540CF8(0x6B9, 0x13, 0, 0, 0x200, 0x1C0);
+        for (i = 0; i < 2; i++) {
+            model = B3D_GetModel(i + 0x4E);
+            model->unkE |= 1;
+            B3D_ModelSetNodeBlend(i + 0x4E, -1, 3);
+            B3D_ModelSetMaterialAlpha(0xFA, i + 0x4E, -1);
+        }
+
+        /* grid lines */
+        for (i = 0; i < D_00591378[work->floor].countX; i++) {
+            model = B3D_GetModel(i + 0x50);
+            model->unkE |= 1;
+            B3D_ModelSetNodeBlend(i + 0x50, -1, 3);
+            B3D_ModelSetMaterialAlpha(0x20, i + 0x50, -1);
+            model->matrix->right = D_0058EF60;
+            model->matrix->up = D_0058EF70;
+            model->matrix->at = D_0058EF80;
+            B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+            pos = &((B3dCameraParam *)B3D_GetCamera(0x13))->matrix->pos;
+            if (pos->y < 100.0f) {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridNearX, 0);
+            } else if (pos->y < 200.0f) {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridMidX, 0);
+            } else {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridFarX, 0);
+            }
+        }
+        for (i = 0; i < D_00591378[work->floor].countZ; i++) {
+            model = B3D_GetModel(i + 0x7D);
+            model->unkE |= 1;
+            B3D_ModelSetNodeBlend(i + 0x7D, -1, 3);
+            B3D_ModelSetMaterialAlpha(0x20, i + 0x7D, -1);
+            model->matrix->right = D_0058EF60;
+            model->matrix->up = D_0058EF70;
+            model->matrix->at = D_0058EF80;
+            B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+            pos = &((B3dCameraParam *)B3D_GetCamera(0x13))->matrix->pos;
+            if (pos->y < 100.0f) {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridNearX, 0);
+            } else if (pos->y < 200.0f) {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridMidX, 0);
+            } else {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridFarX, 0);
+            }
+        }
+        for (i = 0; i < 2; i++) {
+            model = B3D_GetModel(i + 0x9E);
+            B3D_ModelSetMaterialAlpha(0x80, i + 0x9E, -1);
+        }
+
+        /* doors of the visited rooms */
+        if (D_00591B38[work->floor].door[0].mapNo != -1) {
+            for (i = 0; i < 36 && D_0058F328[work->floor][i] != -1; i++) {
+                if (D_0058F328[work->floor][i] == D_00591B38[work->floor].door[0].mapNo) {
+                    if (B3D_GetModel(i + 0xAC)->unkE & 1) {
+                        model = B3D_GetModel(0x9E);
+                        model->unkE |= 1;
+                        B3D_QuatConvertToMatrix((B3dMatrix *)model->matrix, D_00591B38[work->floor].door[0].quat[0], D_00591B38[work->floor].door[0].quat[1],
+                                                D_00591B38[work->floor].door[0].quat[2], D_00591B38[work->floor].door[0].quat[3]);
+                        pos = &model->matrix->pos;
+                        pos->x = D_00591B38[work->floor].door[0].x;
+                        pos->y = 0.0f;
+                        pos->z = D_00591B38[work->floor].door[0].z;
+                    }
+                    break;
+                }
+            }
+        }
+        if (D_00591B38[work->floor].door[1].mapNo != -1) {
+            for (i = 0; i < 36 && D_0058F328[work->floor][i] != -1; i++) {
+                if (D_0058F328[work->floor][i] == D_00591B38[work->floor].door[1].mapNo) {
+                    if (B3D_GetModel(i + 0xAC)->unkE & 1) {
+                        model = B3D_GetModel(0x9F);
+                        model->unkE |= 1;
+                        B3D_QuatConvertToMatrix((B3dMatrix *)model->matrix, D_00591B38[work->floor].door[1].quat[0], D_00591B38[work->floor].door[1].quat[1],
+                                                D_00591B38[work->floor].door[1].quat[2], D_00591B38[work->floor].door[1].quat[3]);
+                        pos = &model->matrix->pos;
+                        pos->x = D_00591B38[work->floor].door[1].x;
+                        pos->y = 0.0f;
+                        pos->z = D_00591B38[work->floor].door[1].z;
+                    }
+                    break;
+                }
+            }
+        }
+
+        /* stairs of the visited rooms */
+        if (D_00592580[work->floor].door[0].mapNo != -1) {
+            for (i = 0; i < 36 && D_0058F328[work->floor][i] != -1; i++) {
+                if (D_0058F328[work->floor][i] == D_00592580[work->floor].door[0].mapNo) {
+                    if (B3D_GetModel(i + 0xAC)->unkE & 1) {
+                        model = B3D_GetModel(0xA5);
+                        model->unkE |= 1;
+                        B3D_QuatConvertToMatrix((B3dMatrix *)model->matrix, D_00592580[work->floor].door[0].quat[0], D_00592580[work->floor].door[0].quat[1],
+                                                D_00592580[work->floor].door[0].quat[2], D_00592580[work->floor].door[0].quat[3]);
+                        pos = &model->matrix->pos;
+                        pos->x = D_00592580[work->floor].door[0].x;
+                        pos->y = 0.0f;
+                        pos->z = D_00592580[work->floor].door[0].z;
+                        B3D_ScaleObject((B3dMatrix *)model->matrix, &D_00593368, 0);
+                    }
+                    break;
+                }
+            }
+        }
+        if (D_00592580[work->floor].door[1].mapNo != -1) {
+            for (i = 0; i < 36 && D_0058F328[work->floor][i] != -1; i++) {
+                if (D_0058F328[work->floor][i] == D_00592580[work->floor].door[1].mapNo) {
+                    if (B3D_GetModel(i + 0xAC)->unkE & 1) {
+                        model = B3D_GetModel(0xA6);
+                        model->unkE |= 1;
+                        B3D_QuatConvertToMatrix((B3dMatrix *)model->matrix, D_00592580[work->floor].door[1].quat[0], D_00592580[work->floor].door[1].quat[1],
+                                                D_00592580[work->floor].door[1].quat[2], D_00592580[work->floor].door[1].quat[3]);
+                        pos = &model->matrix->pos;
+                        pos->x = D_00592580[work->floor].door[1].x;
+                        pos->y = 0.0f;
+                        pos->z = D_00592580[work->floor].door[1].z;
+                        B3D_ScaleObject((B3dMatrix *)model->matrix, &D_00593368, 0);
+                    }
+                    break;
+                }
+            }
+        }
+
+        /* objects in the visited rooms */
+        count = 0;
+        for (i = 0; i < 36 && D_0058F328[work->floor][i] != -1; i++) {
+            for (j = 0; D_00593140[j].mapNo != -1; j++) {
+                if (D_0058F328[work->floor][i] == D_00593140[j].mapNo && (B3D_GetModel(i + 0xAC)->unkE & 1)) {
+                    model = B3D_GetModel(count + 0xA0);
+                    count++;
+                    model->unkE |= 1;
+                    pos = &model->matrix->pos;
+                    pos->x = D_00593140[j].x;
+                    pos->y = 0.0f;
+                    pos->z = D_00593140[j].z;
+                    func_00540E20(&rotX, &rotY, &rotZ, D_00630F68[i].unk14, D_00630F68[i].unk8, D_00630F68[i].unkC,
+                                  D_00630F68[i].unk10);
+                    rotY = -rotY;
+                    sceVu0RotMatrixY((f32 (*)[4])model->matrix, (f32 (*)[4])model->matrix, rotY);
+                    pos->x += D_00630F68[i].unk0;
+                    pos->z += D_00630F68[i].unk4;
+                    B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                    model->matrix->right = D_0058EF60;
+                    model->matrix->up = D_0058EF70;
+                    model->matrix->at = D_0058EF80;
+                    B3D_ScaleObject((B3dMatrix *)model->matrix, &D_00593368, 0);
+                }
+            }
+        }
+
+        /* entrance marker */
+        for (i = 0; i < 36 && D_0058F328[work->floor][i] != -1; i++) {
+            if (D_0058F328[work->floor][i] == work->mapNo) {
+                model = B3D_GetModel(0x9D);
+                model->unkE |= 1;
+                if (D_006312CC == 0x305C || D_006312CC == 0x305E) {
+                    if (D_00592580[work->floor].door[0].mapNo == work->mapNo) {
+                        B3D_QuatConvertToMatrix((B3dMatrix *)model->matrix, D_00592580[work->floor].door[0].quat[0], D_00592580[work->floor].door[0].quat[1],
+                                                D_00592580[work->floor].door[0].quat[2], D_00592580[work->floor].door[0].quat[3]);
+                        pos = &model->matrix->pos;
+                        pos->x = D_00592580[work->floor].door[0].x;
+                        pos->y = 0.0f;
+                        pos->z = D_00592580[work->floor].door[0].z;
+                    } else {
+                        B3D_QuatConvertToMatrix((B3dMatrix *)model->matrix, D_00592580[work->floor].door[1].quat[0], D_00592580[work->floor].door[1].quat[1],
+                                                D_00592580[work->floor].door[1].quat[2], D_00592580[work->floor].door[1].quat[3]);
+                        pos = &model->matrix->pos;
+                        pos->x = D_00592580[work->floor].door[1].x;
+                        pos->y = 0.0f;
+                        pos->z = D_00592580[work->floor].door[1].z;
+                    }
+                } else {
+                    FMAP_GetPlayerIriguchiPosition(D_006312CC, &entX, &entY, &entZ);
+                    pos = &model->matrix->pos;
+                    pos->x = entX;
+                    pos->y = 0.0f;
+                    pos->z = entZ;
+                    func_00540E20(&rotX, &rotY, &rotZ, D_00630F68[i].unk14, D_00630F68[i].unk8, D_00630F68[i].unkC,
+                                  D_00630F68[i].unk10);
+                    rotY = -rotY;
+                    sceVu0RotMatrixY((f32 (*)[4])model->matrix, (f32 (*)[4])model->matrix, rotY);
+                    pos->x += D_00630F68[i].unk0;
+                    pos->z += D_00630F68[i].unk4;
+                    B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                }
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &D_00593368, 0);
+                break;
+            }
+        }
+
+        for (i = 0; i < 2; i++) {
+            model = B3D_GetModel(i + 0x4A);
+            model->unkE |= 1;
+            B3D_ModelSetNodeBlend(i + 0x4A, -1, 0);
+            B3D_ModelSetMaterialAlpha(0xFF, i + 0x4A, -1);
+        }
+        for (i = 0; i < 3; i++) {
+            if (B3D_GetModel(i + 0xA0)->unkE & 1) {
+                model = B3D_GetModel(0x4C);
+                model->unkE |= 1;
+                B3D_ModelSetNodeBlend(i + 0x4E, -1, 3);
+                B3D_ModelSetMaterialAlpha(0xFA, i + 0x4E, -1);
+                break;
+            }
+        }
+        for (i = 0; i < 3; i++) {
+            if (B3D_GetModel(i + 0xA5)->unkE & 1) {
+                model = B3D_GetModel(0x4D);
+                model->unkE |= 1;
+                break;
+            }
+        }
+        func_00541390(1);
+        work->jotai = 1;
+        work->state = 3;
+        break;
+    case 3:
+        func_00547440(work->floor);
+        for (i = 0; i < D_00591378[work->floor].countX; i++) {
+            model = B3D_GetModel(i + 0x50);
+            model->matrix->right = D_0058EF60;
+            model->matrix->up = D_0058EF70;
+            model->matrix->at = D_0058EF80;
+            B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+            height = ((B3dCameraParam *)B3D_GetCamera(0x13))->matrix->pos.y;
+            if (height < 100.0f) {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridNearX, 0);
+            } else if (height < 200.0f) {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridMidX, 0);
+            } else {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridFarX, 0);
+            }
+        }
+        for (i = 0; i < D_00591378[work->floor].countZ; i++) {
+            model = B3D_GetModel(i + 0x7D);
+            model->matrix->right = D_0058EF60;
+            model->matrix->up = D_0058EF70;
+            model->matrix->at = D_0058EF80;
+            B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+            height = ((B3dCameraParam *)B3D_GetCamera(0x13))->matrix->pos.y;
+            if (height < 100.0f) {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridNearZ, 0);
+            } else if (height < 200.0f) {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridMidZ, 0);
+            } else {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridFarZ, 0);
+            }
+        }
+        if (func_00541558() == 1) {
+            func_005415A0();
+            work->state = 4;
+        }
+        break;
+    case 4:
+        func_00547440(work->floor);
+        if (work->jotai == 2) {
+            work->state = 5;
+        }
+        break;
+    case 5:
+        if (sys_padTrig[0] & 0x20) {
+            func_00547440(work->floor);
+            func_00541390(0);
+            if ((s8)work->unk2B == 1) {
+                work->state = 6;
+            } else {
+                work->state = 7;
+            }
+            break;
+        }
+        pos = &((B3dCameraParam *)B3D_GetCamera(0x13))->matrix->pos;
+
+        /* scroll */
+        if (sys_pad[0] & 0x1000) {
+            if (pos->y < 100.0f) {
+                pos->z -= 30.0f;
+            } else if (pos->y < 200.0f) {
+                pos->z -= 20.0f;
+            } else {
+                pos->z -= 10.0f;
+            }
+            if (pos->z < work->zMin) {
+                pos->z = work->zMin;
+            }
+        } else if (sys_pad[0] & 0x4000) {
+            if (pos->y < 100.0f) {
+                pos->z += 30.0f;
+            } else if (pos->y < 200.0f) {
+                pos->z += 20.0f;
+            } else {
+                pos->z += 10.0f;
+            }
+            if (pos->z > work->zMax) {
+                pos->z = work->zMax;
+            }
+        }
+        if (sys_pad[0] & 0x8000) {
+            if (pos->y < 100.0f) {
+                pos->x -= 30.0f;
+            } else if (pos->y < 200.0f) {
+                pos->x -= 20.0f;
+            } else {
+                pos->x -= 10.0f;
+            }
+            if (pos->x < work->xMin) {
+                pos->x = work->xMin;
+            }
+        } else if (sys_pad[0] & 0x2000) {
+            if (pos->y < 100.0f) {
+                pos->x += 30.0f;
+            } else if (pos->y < 200.0f) {
+                pos->x += 20.0f;
+            } else {
+                pos->x += 10.0f;
+            }
+            if (pos->x > work->xMax) {
+                pos->x = work->xMax;
+            }
+        }
+
+        /* zoom */
+        if (sys_pad[0] & 8) {
+            pos->y -= 5.0f;
+            if (pos->y < D_00590D98[work->floor].yMin) {
+                pos->y = D_00590D98[work->floor].yMin;
+            } else {
+                D_00593368.x -= 0.1;
+                D_00593368.z -= 0.1;
+            }
+            if (pos->y == D_00590D98[work->floor].yMin) {
+                work->xMin = D_00590D98[work->floor].xMin;
+                work->xMax = D_00590D98[work->floor].xMax;
+                work->zMin = D_00590D98[work->floor].zMin;
+                work->zMax = D_00590D98[work->floor].zMax;
+            } else {
+                rate = (pos->y - D_00590D98[work->floor].yMin) /
+                       (D_00590D98[work->floor].yMax - D_00590D98[work->floor].yMin) * 100.0f;
+                work->xMin = D_00590D98[work->floor].xMin +
+                             (D_00590D98[work->floor].xNear - D_00590D98[work->floor].xMin) * rate / 100.0f;
+                work->xMax = D_00590D98[work->floor].xMax -
+                             (D_00590D98[work->floor].xMax - D_00590D98[work->floor].xNear) * rate / 100.0f;
+                work->zMin = D_00590D98[work->floor].zMin +
+                             (D_00590D98[work->floor].zNear - D_00590D98[work->floor].zMin) * rate / 100.0f;
+                work->zMax = D_00590D98[work->floor].zMax -
+                             (D_00590D98[work->floor].zMax - D_00590D98[work->floor].zNear) * rate / 100.0f;
+            }
+            if (pos->x < work->xMin) {
+                pos->x = work->xMin;
+            } else if (pos->x > work->xMax) {
+                pos->x = work->xMax;
+            }
+            if (pos->z < work->zMin) {
+                pos->z = work->zMin;
+            } else if (pos->z > work->zMax) {
+                pos->z = work->zMax;
+            }
+        } else if (sys_pad[0] & 4) {
+            pos->y += 5.0f;
+            if (pos->y > D_00590D98[work->floor].yMax) {
+                pos->y = D_00590D98[work->floor].yMax;
+            } else {
+                D_00593368.x += 0.1;
+                D_00593368.z += 0.1;
+            }
+            if (pos->y == D_00590D98[work->floor].yMax) {
+                work->xMin = D_00590D98[work->floor].xNear;
+                work->xMax = D_00590D98[work->floor].xNear;
+                work->zMin = D_00590D98[work->floor].zNear;
+                work->zMax = D_00590D98[work->floor].zNear;
+            } else {
+                rate = (pos->y - D_00590D98[work->floor].yMin) /
+                       (D_00590D98[work->floor].yMax - D_00590D98[work->floor].yMin) * 100.0f;
+                work->xMin = D_00590D98[work->floor].xMin +
+                             (D_00590D98[work->floor].xNear - D_00590D98[work->floor].xMin) * rate / 100.0f;
+                work->xMax = D_00590D98[work->floor].xMax -
+                             (D_00590D98[work->floor].xMax - D_00590D98[work->floor].xNear) * rate / 100.0f;
+                work->zMin = D_00590D98[work->floor].zMin +
+                             (D_00590D98[work->floor].zNear - D_00590D98[work->floor].zMin) * rate / 100.0f;
+                work->zMax = D_00590D98[work->floor].zMax -
+                             (D_00590D98[work->floor].zMax - D_00590D98[work->floor].zNear) * rate / 100.0f;
+            }
+            if (pos->x < work->xMin) {
+                pos->x = work->xMin;
+            } else if (pos->x > work->xMax) {
+                pos->x = work->xMax;
+            }
+            if (pos->z < work->zMin) {
+                pos->z = work->zMin;
+            } else if (pos->z > work->zMax) {
+                pos->z = work->zMax;
+            }
+        }
+
+        for (i = 0; i < D_00591378[work->floor].countX; i++) {
+            model = B3D_GetModel(i + 0x50);
+            model->matrix->right = D_0058EF60;
+            model->matrix->up = D_0058EF70;
+            model->matrix->at = D_0058EF80;
+            B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+            if (pos->y < 100.0f) {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridNearX, 0);
+            } else if (pos->y < 200.0f) {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridMidX, 0);
+            } else {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridFarX, 0);
+            }
+        }
+        for (i = 0; i < D_00591378[work->floor].countZ; i++) {
+            model = B3D_GetModel(i + 0x7D);
+            model->matrix->right = D_0058EF60;
+            model->matrix->up = D_0058EF70;
+            model->matrix->at = D_0058EF80;
+            B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+            if (pos->y < 100.0f) {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridNearZ, 0);
+            } else if (pos->y < 200.0f) {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridMidZ, 0);
+            } else {
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &gridFarZ, 0);
+            }
+        }
+
+        for (i = 0; i < 36 && D_0058F328[work->floor][i] != -1; i++) {
+            if (D_0058F328[work->floor][i] == work->mapNo) {
+                player = FMAP_PlayerWorkGet();
+                model = B3D_GetModel(0x9C);
+                sceVu0UnitMatrix((f32 (*)[4])model->matrix);
+                if (player->rot[1] > 0.0f) {
+                    angle = player->rot[1] - 3.14;
+                } else {
+                    angle = player->rot[1] + 3.14;
+                }
+                sceVu0RotMatrixY((f32 (*)[4])model->matrix, (f32 (*)[4])model->matrix, angle);
+                B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                pos = &model->matrix->pos;
+                pos->x = player->pos[0];
+                pos->y = 0.0f;
+                pos->z = player->pos[2];
+                func_00540E20(&rotX, &rotY, &rotZ, D_00630F68[i].unk14, D_00630F68[i].unk8, D_00630F68[i].unkC,
+                              D_00630F68[i].unk10);
+                rotY = -rotY;
+                sceVu0RotMatrixY((f32 (*)[4])model->matrix, (f32 (*)[4])model->matrix, rotY);
+                pos->x += D_00630F68[i].unk0;
+                pos->z += D_00630F68[i].unk4;
+                B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &D_00593368, 0);
+                break;
+            }
+        }
+        for (i = 0; i < 2; i++) {
+            model = B3D_GetModel(i + 0xA5);
+            if (model->unkE & 1) {
+                model->matrix->right = D_0058EF60;
+                model->matrix->up = D_0058EF70;
+                model->matrix->at = D_0058EF80;
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &D_00593368, 0);
+            }
+        }
+        for (i = 0; i < 3; i++) {
+            model = B3D_GetModel(i + 0xA0);
+            if (model->unkE & 1) {
+                model->matrix->right = D_0058EF60;
+                model->matrix->up = D_0058EF70;
+                model->matrix->at = D_0058EF80;
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &D_00593368, 0);
+            }
+        }
+        model = B3D_GetModel(0x9D);
+        model->matrix->right = D_0058EF60;
+        model->matrix->up = D_0058EF70;
+        model->matrix->at = D_0058EF80;
+        B3D_ScaleObject((B3dMatrix *)model->matrix, &D_00593368, 0);
+
+        /* scrolling background */
+        pos = &B3D_GetModel(0x4E)->matrix->pos;
+        pos->z -= 10.0f;
+        if (pos->z <= -1400.0f) {
+            pos->z = 5000.0f;
+        }
+        pos = &B3D_GetModel(0x4F)->matrix->pos;
+        pos->z -= 4.0f;
+        if (pos->z <= -1400.0f) {
+            pos->z = 5000.0f;
+        }
+        func_00547440(work->floor);
+        break;
+    case 6:
+        func_00547440(work->floor);
+        work->readId = _DISC_RegistReadFile(work->unk8, 4, 0xFFFFFFFF);
+        if (work->readId != -1) {
+            work->state = 7;
+        }
+        break;
+    case 7:
+        func_00547440(work->floor);
+        if (func_00541558() == 1) {
+            if ((s8)work->unk2B == 1) {
+                func_00547EC8(work->floor);
+                work->state = 8;
+            } else {
+                work->jotai = 4;
+                work->state = 9;
+            }
+        }
+        break;
+    case 8:
+        if (DISC_ReadEndChk(work->readId) == 1) {
+            work->floor = work->unk28;
+            fifo = FIFO_GetHandle(DISC_GetFifoId(work->unk8));
+            FIFO_LockMemory(fifo);
+            func_00547518(FIFO_GetAddress(fifo), work->floor, work->mapNo);
+            FIFO_UnLockMemory(fifo);
+            FIFO_OpenMemory(fifo);
+            work->jotai = 4;
+            work->state = 9;
+        }
+        break;
+    case 9:
+        func_00547440(work->floor);
+        break;
+    }
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00545EC0);
 
@@ -10589,7 +11292,7 @@ void func_00547440(s16 floor)
 
 /* from ovl/bmap/work/n079/func_00547518.c */
 /* Sets up the dungeon map display for a given floor index: scene spaces, map cameras 0x13-0x16, markers and models. */
-void func_00547518(f32 *src, s16 floor)
+void func_00547518(f32 *src, s16 floor, s16 mapNo)
 {
     B3dV3d planeScale = { 1585.0f, 1.0f, 1460.0f };
     B3dV3d lineXScale = { 0.5f, 1.0f, 5.0f };
@@ -16997,7 +17700,175 @@ void CPT_EndShindoCockpit(s32 id)
     FMAP_setLocateModelXYZ(work->slot[id].subModel, 0.0f, 0.0f, 0.0f);
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00557670);
+/* from ovl/bmap/work/n096/func_00557670.c */
+/* Cockpit task: runs each camera's model shake and opens/holds/closes its monitor window (sub raster, frame quad and border lines). */
+void func_00557670(Task *task)
+{
+    u8 lineX0[4] = { 0x01, 0xAD, 0x01, 0x01 };
+    u8 lineY0[4] = { 0x01, 0x02, 0x93, 0x02 };
+    u8 lineX1[4] = { 0xAE, 0xAD, 0xAE, 0x01 };
+    u8 lineY1[4] = { 0x01, 0x93, 0x93, 0x93 };
+    CptWork *work;
+    CptCamera *camera;
+    CptQuadPrim *quad;
+    CptLinePrim *line;
+    s32 i;
+    s32 k;
+    s32 kind;
+    u8 id;
+
+    work = (CptWork *)task->state;
+    for (i = 0; i < 8; i++) {
+        if (work->cameraOwner[i] == 0xFF) {
+            continue;
+        }
+        id = work->cameraOwner[i];
+        if ((s8)work->slot[id].unk5 != 0) {
+            switch (work->slot[id].unk3) {
+            case 0:
+                func_00557DE0(id);
+                break;
+            case 1:
+                func_00558000(id);
+                break;
+            case 2:
+                func_00558110(id);
+                break;
+            case 3:
+                func_005585B0(id);
+                break;
+            case 4:
+                func_00558868(id);
+                break;
+            }
+        }
+        if (work->slot[id].cameraKind < 0xD || work->slot[id].cameraKind >= 0x16) {
+            continue;
+        }
+        func_005596D8(&work->slot[id].part[0]);
+        func_005596D8(&work->slot[id].part[1]);
+        func_005596D8(&work->slot[id].part[2]);
+        func_005596D8(&work->slot[id].part[3]);
+        kind = work->slot[id].cameraKind - 0xD;
+        switch (work->slot[id].state) {
+        case 0:
+            B3D_MakeSubRaster(D_00596790[kind] + 2, D_005967A8[kind] + 2, 0xAB, 0x91, id * 2 + 0x40);
+            B3D_MakeSubRaster(D_00596790[kind], D_005967A8[kind], 0xAF, 0x95, id * 2 + 0x41);
+            quad = (CptQuadPrim *)B3D_Get2DDrawPrim(id + 0x261);
+            quad->unk8 = 0x4904;
+            quad->unkC = D_005967C0[i];
+            quad->unk98 = -1;
+            quad->v[0] = quad->u[0] = 0;
+            quad->v[1] = quad->u[1] = 0;
+            quad->v[2] = quad->u[2] = 0;
+            quad->v[3] = quad->u[3] = 0;
+            quad->colors[0].r = quad->colors[1].r = quad->colors[2].r = quad->colors[3].r = 0;
+            quad->colors[0].g = quad->colors[1].g = quad->colors[2].g = quad->colors[3].g = 0;
+            quad->colors[0].b = quad->colors[1].b = quad->colors[2].b = quad->colors[3].b = 0;
+            quad->colors[2].a = quad->colors[1].a = quad->colors[0].a = 0;
+            quad->colors[3].a = 0xFF;
+            quad->unkD = 3;
+            quad->unkF = 3;
+            quad->z[0] = 65535.0f;
+            quad->z[1] = 65535.0f;
+            quad->z[2] = 65535.0f;
+            quad->z[3] = 65535.0f;
+            quad->unkE = 0xFF;
+            B3D_Link2DDrawPrim(id + 0x261);
+            for (k = 0; k < 4; k++) {
+                line = (CptLinePrim *)B3D_Get2DDrawPrim(id * 4 + 0x266 + k);
+                line->unk8 = 0x8900;
+                line->unkC = D_005967E0[i];
+                line->colors[1].r = 0;
+                line->colors[1].g = 0x40;
+                line->colors[0].g = 0x40;
+                line->colors[1].b = 0x38;
+                line->colors[0].b = 0x38;
+                line->colors[1].a = 0xE0;
+                line->colors[0].a = 0xE0;
+                line->colors[0].r = 0;
+                line->unkD = 1;
+                line->unkF = 3;
+                line->x[0] = lineX0[k];
+                line->y[0] = lineY0[k];
+                line->x[1] = lineX1[k];
+                line->y[1] = lineY1[k];
+                line->z[0] = 65535.0f;
+                line->z[1] = 65535.0f;
+                line->unkE = 1;
+                B3D_Link2DDrawPrim(id * 4 + 0x266 + k);
+            }
+            CPT_StartEffectModelAnime(id, D_0063E280[id].model, &D_0063E280[id]);
+            work->slot[id].state = 1;
+            if (work->slot[id].unk6 == 0) {
+                SNDDRV_StartSound(0x13A);
+            }
+            /* fallthrough */
+        case 1:
+            if (work->slot[id].part[0].unk0 != 3) {
+                break;
+            }
+            if (work->slot[id].unk6 < 8) {
+                work->slot[id].unk6++;
+            }
+            func_00558F48(id + 0x261, work->slot[id].unk6, kind);
+            camera = B3D_GetCamera(D_005967C0[i]);
+            func_00558DB0(D_005967C0[i], work->slot[id].model, work->slot[id].camParam0, work->slot[id].camParam1);
+            camera->raster = id + 8;
+            camera->rasterId = id * 2 + 0x40;
+            camera->flags = (camera->flags & ~4) | 3;
+            camera->viewX = camera->viewX * 76608.0f / 74240.0f;
+            camera = B3D_GetCamera(D_005967E0[i]);
+            camera->raster = -1;
+            camera->rasterId = id * 2 + 0x41;
+            camera->flags = (camera->flags & ~4) | 3;
+            for (k = 0; k < 4; k++) {
+                line = (CptLinePrim *)B3D_Get2DDrawPrim(id * 4 + 0x266 + k);
+                line->unk8 |= 1;
+            }
+            quad = (CptQuadPrim *)B3D_Get2DDrawPrim(id + 0x261);
+            quad->unk8 |= 1;
+            if (work->slot[id].unk6 == 8) {
+                work->slot[id].state = 2;
+            }
+            break;
+        case 2:
+            break;
+        case 3:
+            if (work->slot[id].unk6 == 8) {
+                SNDDRV_StartSound(0x13B);
+            }
+            for (k = 0; k < 4; k++) {
+                line = (CptLinePrim *)B3D_Get2DDrawPrim(id * 4 + 0x266 + k);
+                line->unk8 &= ~1;
+            }
+            if (work->slot[id].unk6 > 0) {
+                work->slot[id].unk6--;
+            }
+            func_00558F48(id + 0x261, work->slot[id].unk6, kind);
+            if (work->slot[id].unk6 != 0) {
+                break;
+            }
+            for (k = 0; k < 4; k++) {
+                B3D_UnLink2DDrawPrim(id * 4 + 0x266 + k);
+            }
+            B3D_DelTexture(id * 2 + 0x40);
+            B3D_UnLink2DDrawPrim(id + 0x261);
+            work->slot[id].state = 4;
+            CPT_StopEffectModelAnime(id);
+            /* fallthrough */
+        case 4:
+            if (work->slot[id].part[0].unk0 == 0) {
+                B3D_DelTexture(id * 2 + 0x41);
+                camera = B3D_GetCamera(D_005967E0[i]);
+                camera->flags &= ~1;
+                work->slot[id].state = 0;
+                work->cameraOwner[i] = 0xFF;
+            }
+            break;
+        }
+    }
+}
 
 /* from ovl/bmap/work/n096/func_00557DE0.c */
 /* Random cockpit shake of model slot `id`: moves both models to a random offset, flipping the vertical sign each frame. */
@@ -17234,7 +18105,7 @@ void func_00558DB0(s32 camera, s32 id, s32 preset, s32 dist)
 
 /* from ovl/bmap/work/n098/func_00558F48.c */
 /* Sets 2D prim `id` to a 171x145 greenish quad whose alpha fades with `level`. */
-void func_00558F48(s32 id, s32 level)
+void func_00558F48(s32 id, s32 level, s32 kind)
 {
     CptQuadPrim *prim;
 
@@ -21282,7 +22153,102 @@ void func_0056A7F8(MnmfMapMenuWork *work, s32 list)
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0056A8B0);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0056ABE0);
+/* from ovl/bmap/work/n121/func_0056ABE0.c */
+/* Shop sell mode: pick an item (or a stocked unit), pick the amount, confirm and sell it. */
+s32 func_0056ABE0(MnmfMapMenuWork *work)
+{
+    s32 stock;
+    s32 price;
+    s32 msg;
+    u8 exist;
+    u8 enable;
+
+    switch (work->step) {
+    case 0:
+        func_6A9B10(func_0056C968(func_0()), NULL);
+        if (func_0056D1F8(work)) {
+            if (work->unk20 == 1) {
+                work->unk12 = work->unk24;
+                MSF_MsgOn(work->unk44, work->unk48 + 7);
+                work->step = 1;
+            } else if (work->unk20 == 2) {
+                func_0();
+                ShopMenu_Disp(1);
+                ShopMenu_Refresh();
+                work->step = 0;
+                work->mode = 8;
+                return 0;
+            }
+        }
+        break;
+    case 1:
+        if (func_0056D2F8(work)) {
+            if (work->unk20 == 1) {
+                work->unk1C = work->unk24;
+                Kakunin2_Open(0, 0x186, 0x110, 3);
+                stock = func_0();
+                if (stock >= 0) {
+                    D_00598920[0] = TownNaibu_GetStockUnitSellPrice(stock);
+                } else {
+                    price = TownNaibu_GetSellPrice(work->unk12, work->unk8) * work->unk1C;
+                    D_00598920[0] = price;
+                }
+                MSF_MsgOn(work->unk44, work->unk48 + 9);
+                work->step = 2;
+            } else if (work->unk20 == 2) {
+                goto back;
+            }
+        }
+        break;
+    case 2:
+        if (func_0056CAF8((BmapPartsShopWork *)work)) {
+            Kakunin2_Close();
+            if (work->unk20 == 1) {
+                work->unk42 |= 2;
+                stock = func_0();
+                if (stock >= 0) {
+                    TownNaibu_SellStokcUnit(stock);
+                } else {
+                    TownNaibu_SellItem(work->unk12, work->unk1C, D_00598920[0]);
+                }
+                work->unk56 = 2;
+                work->unk58 = 0x102;
+                func_0();
+                func_0(0, func_0056D898());
+                MSF_MsgOn(work->unk44, work->unk48 + 10);
+                MSF_MsgSetFlag(work->unk44, 0x20600000, 1);
+                work->step = 3;
+            } else if (work->unk20 == 2) {
+                func_0(0);
+                MSF_MsgOn(work->unk44, work->unk48 + 7);
+                work->step = 1;
+            }
+        }
+        break;
+    case 3:
+        if (MSF_MsgGetStatus(work->unk44) == 0) {
+            MSF_MsgSetFlag(work->unk44, 0x20600000, 0);
+            TownNaibu_TopMenuSelectChk(work->menu == 2 ? 1 : 2, work->unk8, &exist, &enable);
+            if (enable & 2) {
+                func_0();
+            back:
+                func_0(0);
+                msg = (work->unk42 & 2) ? 5 : 4;
+                MSF_MsgOn(work->unk44, work->unk48 + msg);
+                work->step = 0;
+            } else {
+                func_0();
+                ShopMenu_Disp(1);
+                ShopMenu_Refresh();
+                work->step = 0;
+                work->mode = 8;
+                return 0;
+            }
+        }
+        break;
+    }
+    return 1;
+}
 
 /* from ovl/bmap/work/n121/func_0056AEE0.c */
 /* Inn (yadoya) mode: opens the inn menu, waits for a choice and runs it or leaves. */

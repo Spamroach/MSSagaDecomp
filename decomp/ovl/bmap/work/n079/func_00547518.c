@@ -17,7 +17,7 @@ extern BmapDgMarker D_00630F68[36];
 extern s32 D_006312CC;
 /* code */
 /* Sets up the dungeon map display for a given floor index: scene spaces, map cameras 0x13-0x16, markers and models. */
-void func_00547518(f32 *src, s16 floor)
+void func_00547518(f32 *src, s16 floor, s16 mapNo)
 {
     B3dV3d planeScale = { 1585.0f, 1.0f, 1460.0f };
     B3dV3d lineXScale = { 0.5f, 1.0f, 5.0f };

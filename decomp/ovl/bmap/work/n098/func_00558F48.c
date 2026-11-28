@@ -5,7 +5,7 @@
 typedef struct CptQuadPrim { u8 pad0[8]; u16 unk8; u8 padA[2]; u8 unkC; u8 unkD; u8 unkE; u8 unkF; u8 pad10[8]; B3dRGBA colors[4]; u8 pad28[0x30]; s16 u[4]; s16 v[4]; f32 x[4]; f32 y[4]; f32 z[4]; s16 unk98; } CptQuadPrim;
 /* code */
 /* Sets 2D prim `id` to a 171x145 greenish quad whose alpha fades with `level`. */
-void func_00558F48(s32 id, s32 level)
+void func_00558F48(s32 id, s32 level, s32 kind)
 {
     CptQuadPrim *prim;
 

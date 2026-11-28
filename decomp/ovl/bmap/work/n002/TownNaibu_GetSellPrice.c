@@ -23,7 +23,7 @@ typedef struct GlbData { s32 unk0; u16 unk4[983]; u8 unk7B2[983]; u8 unkB89[6]; 
 typedef struct GlbRec6 { u8 unk0; u8 unk1; u8 unk2; u8 unk3; u8 unk4; u8 unk5; } GlbRec6;
 /* code */
 /* Returns the price a shop pays for an item (half its value), or -1 when it cannot be sold. */
-s32 TownNaibu_GetSellPrice(s16 itemNo)
+s32 TownNaibu_GetSellPrice(s16 itemNo, s16 shopNo)
 {
     s32 price = GLB_DATA->unk22FC[itemNo].unk24;
 
