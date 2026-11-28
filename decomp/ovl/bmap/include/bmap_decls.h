@@ -1398,8 +1398,8 @@ extern void func_0056CFD0(BmapPartsShopWork *work);
 extern s32 func_0056D030(BmapPartsShopWork *work);
 extern s32 func_0056D0B0(BmapPartsShopWork *work);
 extern s32 func_0056D178(BmapPartsShopWork *work);
-extern s32 func_0056DEE8(s32 unitNo, s32 slot, s32 itemNo, u16 *out);
-extern s32 func_0056E1C8(BmapPartsShopWork *work, s32 chara, s32 slot, s32 itemNo, u16 *out, s32 redraw, s32 force, s32 checkOnly);
+extern s32 func_0056DEE8(s32 chara, s32 slot, s32 itemNo, u16 *buf);
+extern s32 func_0056E1C8(BmapPartsShopWork *work, s32 chara, s32 slot, s32 itemNo, u16 *buf, s32 arg5, s32 arg6, s32 arg7);
 extern void func_0056E680(BmapPartsShopWork *work);
 extern void func_0056ED10(s32 no, s32 slot, s32 value);
 extern s32 func_005699B0(BmapPartsShopWork *work);
@@ -1953,6 +1953,9 @@ extern s32 FMAP_setNpcMoveOFF(void *npc);
 extern s32 FMAP_setNpcLookAtNpc2(void *npc, s16 targetId, f32 rate);
 extern void FMAP_playKihonMotionModel(s16 model);
 extern s32 func_00552660(CmmvMainWork *work);
+extern s32 FMAP_EncountChk(FmapEncountTeam *team);
+typedef struct BmapAutoEquipBest { s32 score; s32 itemNo; s32 slot; s32 serial; } BmapAutoEquipBest;
+extern s32 func_0056EB58(s32 itemNo);
 /* END */
 
 #endif

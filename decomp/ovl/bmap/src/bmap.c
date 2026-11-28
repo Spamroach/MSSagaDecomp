@@ -16342,7 +16342,77 @@ void func_00552110(CmmvMainWork *work)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_005521A8);
+/* from ovl/bmap/work/recovered/func_005521A8.c */
+/* Checks for a pending map event, an encounter or a menu request; returns 1 when the main loop must switch state. */
+s32 func_005521A8(CmmvMainWork *work)
+{
+    s32 encount;
+    s16 map;
+    u32 flags;
+    u32 id;
+
+    if (work->flags & 0x2800000) {
+        work->step = 0;
+        work->unk0 = 7;
+        return 1;
+    }
+    if (FMAP_IventChk(&work->ivent) == 1) {
+        if (work->ivent.active & 1) {
+            func_00555348(&work->ivent);
+            map = work->ivent.kind;
+            if (map == D_00594DB8) {
+                work->step = 0;
+                work->unk0 = 7;
+                work->flags |= 0x200000;
+            } else {
+                if (map == 0) {
+                    work->mode = 1;
+                } else if (map == 1) {
+                    work->mode = 2;
+                } else {
+                    work->mode = 3;
+                }
+                work->step = 0;
+                work->unk0 = 7;
+                work->flags |= 0x400000;
+            }
+        } else if (work->ivent.active & 0xE) {
+            work->unk68 = 1;
+            work->unk0 = 7;
+            work->step = 0;
+        }
+        return 1;
+    }
+    encount = FMAP_EncountChk(&work->encount);
+    if (encount != 0) {
+        if (SWEF_FadeSync() != 0) {
+            return 0;
+        }
+        func_005553A8(&work->encount);
+        if (encount == 1) {
+            func_00555770();
+            flags = work->unk64 | 0xDF80;
+            __asm__ ("" : "+r"(flags));
+            id = *(u8 *)0x01FEFF52;
+            work->unk62 = 0;
+            work->unk60 = id;
+            work->unk64 = flags;
+            func_00555658(&work->unk60);
+            return 0;
+        }
+        work->unk0 = 1;
+        work->mode = 0;
+        work->step = 0;
+        return 1;
+    }
+    if (!(*(s8 *)0x01FFFD20 & 0x80)) {
+        return 0;
+    }
+    *(u8 *)0x01FFFD20 &= 0x7F;
+    work->unk0 = 9;
+    work->step = 0;
+    return 1;
+}
 
 /* from ovl/bmap/work/n084/func_00552360.c */
 /* Marks the map visited once, then opens the menu or the map screen on a button press; returns 1 when switching state. */
@@ -24718,7 +24788,140 @@ s32 func_0056E1C8(BmapPartsShopWork *work, s32 chara, s32 slot, s32 itemNo, u16 
     return result;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0056E680);
+/* from ovl/bmap/work/recovered/func_0056E680.c */
+/* Auto-equip: take off everything, then equip the best owned part for every slot of the unit. */
+void func_0056E680(BmapPartsShopWork *work)
+{
+    BmapAutoEquipBest best[6];
+    GlbRec1DA8 *unit;
+    GlbRecF6A8 *info;
+    GlbRecBFA8 *equip;
+    s32 i;
+    s32 slot;
+    s32 kind;
+    s32 score;
+    s32 newSlot;
+    s32 result;
+    u16 itemNo;
+    register s16 unitNo;
+    u8 flag;
+    register s32 chara;
+
+    chara = work->chara;
+    __asm__ volatile ("" : : : "memory");
+    unitNo = chara;
+    if (chara < 0) {
+        unitNo = ~chara;
+        __asm__ volatile ("" : : : "memory");
+        chara = work->chara;
+    }
+    __asm__ ("" : "+r"(chara));
+    if (chara < 0) {
+        unit = NULL;
+    } else {
+        unit = &GLB_DATA->unk1DA8[unitNo];
+    }
+    if (chara >= 0) {
+        for (i = 5; i >= 0; i--) {
+            itemNo = unit->unk22[i].part;
+            if (itemNo != 0xFFFF) {
+                equip = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[itemNo].unk20];
+                flag = equip->unkF;
+                if (equip->unkE != 5 && flag != 0 && itemNo != 0x264) {
+                    func_69B298(func_0056DB90(unitNo), i);
+                }
+            }
+        }
+    }
+    for (i = 8; i >= 0; i--) {
+        func_0056E1C8(work, work->chara, i, 0xFFFF, NULL, 0, 1, 0);
+    }
+    for (i = 0; i < 6; i++) {
+        best[i].score = 0x80000000;
+        best[i].itemNo = 0xFFFF;
+        best[i].serial = 0;
+    }
+    for (i = 0; i < 983; i++) {
+        itemNo = GLB_DATA->unk4[i];
+        if (itemNo == 0xFFFF) {
+            continue;
+        }
+        if (GLB_DATA->unk22FC[itemNo].unk1F != 2) {
+            continue;
+        }
+        info = &GLB_DATA->unkF6A8[GLB_DATA->unk22FC[itemNo].unk20];
+        kind = info->unk0;
+        if (kind < 1 || kind > 5) {
+            continue;
+        }
+        score = (s16)info->unk2 + (s16)info->unk6 + (s16)info->unk8 + (s16)info->unkA + (s16)info->unkC;
+        if (score < best[kind].score) {
+            continue;
+        }
+        if (best[kind].score == score && best[kind].serial >= GLB_DATA->unk22FC[itemNo].unk24) {
+            continue;
+        }
+        if ((s8)GLB_DATA->unk7B2[itemNo] <= func_0056EB58(itemNo)) {
+            continue;
+        }
+        switch (kind) {
+        case 1:
+            newSlot = 8;
+            break;
+        case 2:
+            newSlot = 6;
+            break;
+        case 3:
+            newSlot = 7;
+            break;
+        case 4:
+            newSlot = 4;
+            break;
+        case 5:
+            newSlot = 5;
+            break;
+        }
+        best[kind].score = score;
+        best[kind].itemNo = itemNo;
+        best[kind].slot = newSlot;
+        best[kind].serial = GLB_DATA->unk22FC[itemNo].unk24;
+    }
+    for (i = 1; i < 6; i++) {
+        if (best[i].itemNo != 0xFFFF) {
+            func_0056E1C8(work, work->chara, best[i].slot, best[i].itemNo, NULL, 0, 0, 0);
+        }
+    }
+    for (slot = 0; slot < 4; slot++) {
+        best[0].itemNo = 0xFFFF;
+        best[0].score = 0x80000000;
+        for (i = 0; i < 983; i++) {
+            itemNo = GLB_DATA->unk4[i];
+            if (itemNo == 0xFFFF) {
+                continue;
+            }
+            if (GLB_DATA->unk22FC[itemNo].unk1F != 2) {
+                continue;
+            }
+            info = &GLB_DATA->unkF6A8[GLB_DATA->unk22FC[itemNo].unk20];
+            if (info->unk0 < 6) {
+                continue;
+            }
+            if ((s8)GLB_DATA->unk7B2[itemNo] <= func_0056EB58(itemNo)) {
+                continue;
+            }
+            score = (s16)info->unk2 + (s16)info->unk6 + (s16)info->unk8 + (s16)info->unkA + (s16)info->unkC + (s8)info->unk4 * 50;
+            if (best[0].score >= score) {
+                continue;
+            }
+            result = func_0056DEE8(work->chara, slot, itemNo, NULL);
+            if (result == -1 && func_0056E1C8(work, work->chara, slot, itemNo, NULL, 0, 0, 0) == -1) {
+                best[0].score = score;
+                best[0].itemNo = itemNo;
+            }
+        }
+    }
+    MSDispWindow_Refresh();
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0056EB58);
 
