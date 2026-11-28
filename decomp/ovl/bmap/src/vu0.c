@@ -443,13 +443,158 @@ void sceVu0UnitMatrix(f32 out[4][4])
     if (enabled) EIntr();
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00585830);
+extern const f32 D_0059B6C0[4];
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0RotMatrixZ);
+/* Called by the VU rotation kernels with the reduced angle in vf6.x and
+ * the cosine sign in a3. Returns the signed cosine of the reduced angle
+ * in vf4.x and its sine in vf4.y. */
+void func_00585830(void)
+{
+    register const f32 *coefficients __asm__("$8") = D_0059B6C0;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0RotMatrixX);
+    /* Evaluate the odd sine polynomial, then take sqrt(1 - sine squared). */
+    __asm__ volatile(
+        ".set push\n\t"
+        ".set noreorder\n\t"
+        "lqc2 $vf5, 0(%0)\n\t"
+        "vmr32.w $vf6, $vf6\n\t"
+        "vaddx.x $vf4, $vf0, $vf6x\n\t"
+        "vmul.x $vf6, $vf6, $vf6\n\t"
+        "vmulx.yzw $vf4, $vf4, $vf0x\n\t"
+        "vmulw.xyzw $vf8, $vf5, $vf6w\n\t"
+        "vsub.xyzw $vf5, $vf0, $vf0\n\t"
+        "vmulx.xyzw $vf8, $vf8, $vf6x\n\t"
+        "vmulx.xyz $vf8, $vf8, $vf6x\n\t"
+        "vaddw.x $vf4, $vf4, $vf8w\n\t"
+        "vmulx.xy $vf8, $vf8, $vf6x\n\t"
+        "vaddz.x $vf4, $vf4, $vf8z\n\t"
+        "vmulx.x $vf8, $vf8, $vf6x\n\t"
+        "vaddy.x $vf4, $vf4, $vf8y\n\t"
+        "vaddx.x $vf4, $vf4, $vf8x\n\t"
+        "vaddx.xy $vf4, $vf5, $vf4x\n\t"
+        /* Recover the cosine magnitude from the sine in vf4.x. */
+        "vmul.x $vf7, $vf4, $vf4\n\t"
+        "vsubx.w $vf7, $vf0, $vf7x\n\t"
+        "vsqrt Q, $vf7w\n\t"
+        "vwaitq\n\t"
+        "bnez $7, 1f\n\t"
+        "vaddq.x $vf7, $vf0, Q\n\t"
+        "b 2f\n\t"
+        "vaddx.x $vf4, $vf5, $vf7x\n\t"
+        "1: vsubx.x $vf4, $vf5, $vf7x\n\t"
+        "2:\n\t"
+        ".set pop"
+        : : "r"(coefficients) : "memory");
+}
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0RotMatrixY);
+/* Reduce the angle about pi/2 and call the shared polynomial kernel.
+ * The helper preserves v0 (interrupt state) and uses a2 to save ra. */
+#define VU_ROTATION_ANGLE(join, angle) \
+    __asm__ volatile( \
+        ".set push\n\t.set noreorder\n\t.set noat\n\t" \
+        "mtc1 $0, $f0\n\tc.lt.s %0, $f0\n\t" \
+        "li $1, 0x3fc90fdb\n\tmtc1 $1, $f0\n\t" \
+        "bc1f 1f\n\tnop\n\t" \
+        "add.s %0, $f0, %0\n\tj " #join "\n\taddiu $7, $0, 1\n\t" \
+        "1: sub.s %0, $f0, %0\n\tdaddu $7, $0, $0\n\t" \
+        ".globl " #join "\n\t.type " #join ", @function\n\t" #join ":\n\t" \
+        "mfc1 $8, %0\n\tqmtc2 $8, $vf6\n\t" \
+        "daddu $6, $31, $0\n\tjal func_00585830\n\tnop\n\t" \
+        "daddu $31, $6, $0\n\t.set pop" \
+        : "+f"(angle) : : "$6", "$7", "$8", "$f0", "memory")
+
+/* Multiply four input columns by the rotation basis in vf6 through vf9. */
+#define VU_ROTATE_COLUMNS \
+        ".set push\n\t.set noreorder\n\t" \
+        "addiu $7, $0, 4\n\t" \
+        "1: lqc2 $vf4, 0(%1)\n\t" \
+        "vmulax.xyzw ACC, $vf6, $vf4x\n\t" \
+        "vmadday.xyzw ACC, $vf7, $vf4y\n\t" \
+        "vmaddaz.xyzw ACC, $vf8, $vf4z\n\t" \
+        "vmaddw.xyzw $vf5, $vf9, $vf4w\n\t" \
+        "sqc2 $vf5, 0(%0)\n\t" \
+        "addi $7, $7, -1\n\taddi %1, %1, 16\n\t" \
+        "bne $0, $7, 1b\n\taddi %0, %0, 16\n\t.set pop"
+
+void sceVu0RotMatrixZ(f32 out[4][4], f32 in[4][4], f32 angle)
+{
+    register f32 *dst __asm__("$17") = (f32 *)out;
+    register f32 *src __asm__("$16") = (f32 *)in;
+    s32 enabled = DIntr();
+
+    VU_ROTATION_ANGLE(func_005858FC, angle);
+    /* Set up the four columns of the Z rotation basis. */
+    __asm__ volatile(
+        "vmove.xyzw $vf6, $vf5\n\t"
+        "vmove.xyzw $vf7, $vf5\n\t"
+        "vmove.xyzw $vf9, $vf0\n\t"
+        "vsub.xyz $vf9, $vf9, $vf9\n\t"
+        "vmr32.xyzw $vf8, $vf9\n\t"
+        "vsub.zw $vf4, $vf4, $vf4\n\t"
+        "vaddx.y $vf6, $vf5, $vf4x\n\t"
+        "vaddy.x $vf6, $vf5, $vf4y\n\t"
+        "vsubx.x $vf7, $vf5, $vf4x\n\t"
+        "vaddy.y $vf7, $vf5, $vf4y\n\t"
+        VU_ROTATE_COLUMNS
+        : "+r"(dst), "+r"(src)
+        : : "$7", "memory");
+    if (enabled) EIntr();
+}
+
+void sceVu0RotMatrixX(f32 out[4][4], f32 in[4][4], f32 angle)
+{
+    register f32 *dst __asm__("$17") = (f32 *)out;
+    register f32 *src __asm__("$16") = (f32 *)in;
+    s32 enabled = DIntr();
+
+    VU_ROTATION_ANGLE(func_005859EC, angle);
+    /* Set up the four columns of the X rotation basis. */
+    __asm__ volatile(
+        "vmove.xyzw $vf6, $vf5\n\t"
+        "vmove.xyzw $vf7, $vf5\n\t"
+        "vmove.xyzw $vf8, $vf5\n\t"
+        "vmove.xyzw $vf9, $vf5\n\t"
+        "vaddw.x $vf6, $vf5, $vf0w\n\t"
+        "vaddw.w $vf9, $vf5, $vf0w\n\t"
+        "vsub.zw $vf4, $vf4, $vf4\n\t"
+        "vaddx.z $vf7, $vf5, $vf4x\n\t"
+        "vaddy.y $vf7, $vf5, $vf4y\n\t"
+        "vsubx.y $vf8, $vf5, $vf4x\n\t"
+        "vaddy.z $vf8, $vf5, $vf4y\n\t"
+        VU_ROTATE_COLUMNS
+        : "+r"(dst), "+r"(src)
+        : : "$7", "memory");
+    if (enabled) EIntr();
+}
+
+void sceVu0RotMatrixY(f32 out[4][4], f32 in[4][4], f32 angle)
+{
+    register f32 *dst __asm__("$17") = (f32 *)out;
+    register f32 *src __asm__("$16") = (f32 *)in;
+    s32 enabled = DIntr();
+
+    VU_ROTATION_ANGLE(func_00585AE4, angle);
+    /* Set up the four columns of the Y rotation basis. */
+    __asm__ volatile(
+        "vmove.xyzw $vf6, $vf5\n\t"
+        "vmove.xyzw $vf7, $vf5\n\t"
+        "vmove.xyzw $vf8, $vf5\n\t"
+        "vmove.xyzw $vf9, $vf5\n\t"
+        "vaddw.y $vf7, $vf5, $vf0w\n\t"
+        "vaddw.w $vf9, $vf5, $vf0w\n\t"
+        "vsub.zw $vf4, $vf4, $vf4\n\t"
+        "vsubx.z $vf6, $vf5, $vf4x\n\t"
+        "vaddy.x $vf6, $vf5, $vf4y\n\t"
+        "vaddx.x $vf8, $vf5, $vf4x\n\t"
+        "vaddy.z $vf8, $vf5, $vf4y\n\t"
+        VU_ROTATE_COLUMNS
+        : "+r"(dst), "+r"(src)
+        : : "$7", "memory");
+    if (enabled) EIntr();
+}
+
+#undef VU_ROTATION_ANGLE
+#undef VU_ROTATE_COLUMNS
 
 void sceVu0RotMatrix(f32 out[4][4], f32 in[4][4], f32 angles[4])
 {
