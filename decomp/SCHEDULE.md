@@ -10,8 +10,10 @@ Run every command from `decomp/` with `py -3`.
   executable and all 8 overlays (`staff title emov sub sento bmap fmap tmap`). Never weaken `tools/check.py`,
   `tools/merge.py` or `tools/shortloop.py` to make something pass. If a module that was OK no longer verifies
   and the cause is not obvious and local, stop and report; do not "repair" by reverting other people's work.
-- Do not commit, push, or otherwise use git to change history (read-only git is fine). The user decides
-  about commits.
+- Git: the user asked (2026-11-28) for each run to commit and push its verified progress to
+  `origin` (`github.com/Spamroach/MSSagaRecomp`, branch `main`). Do it only in step 6b, only after
+  `tools/cycle.py` exited 0 with every row `OK`, and only this way. Never force-push, rebase, amend or
+  reset; never `git add -f` an ignored file; never put the user's real name or email in a commit.
 - New code: plain C. No inline asm, no `register ... __asm__("$n")` pinning, no `__asm__("")` barriers.
   (Some functions in `ovl/bmap/src/bmap.c` written by another tool use them; leave those, do not add more.)
 - Never run two merges of the same module at the same time, and never run `tools/merge.py` while workflow
@@ -53,6 +55,14 @@ Run every command from `decomp/` with `py -3`.
    totals from `PROGRESS.md`, what the workflow returned (counts), and anything the agents reported under
    `problems` that needs a tool or declaration fix. Fix small tool problems yourself if the fix is safe and
    the checks stay OK; otherwise note them.
+6b. **Commit and push.** From the repository root (`..`): `git add -A` (the `.gitignore` keeps game data,
+   compilers, build output and regenerated files out; check `git status --short` shows only source,
+   scripts and documentation, and that nothing new is larger than about 1 MB), then
+   `git -c user.name="Spamroach" -c user.email="Spamroach@users.noreply.github.com" commit -m "<message>"`
+   with a message like `Decomp: 4808 -> 4950/6154 functions (sento 469 -> 590)` plus a short body (what the
+   run added, tool changes), then `git push origin main`. If there is nothing to commit, skip. If the push
+   is rejected because the remote has new commits, do not force anything: leave the local commit, say so in
+   the report, and let the user decide.
 7. **Unlock.** Delete `build/schedule.lock`. End with a short report: the progress table, what this run
    added, what is blocked.
 
