@@ -1979,6 +1979,9 @@ extern u8 D_005877C8[];
 extern u8 D_00626BE0[];
 extern u8 D_0062E3E0[];
 extern void func_00528180(s16 mapNo, FmapNpc *npc, s32 active);
+typedef struct FmapCokpitEntry { s16 msNo; s8 cokpit; u8 pad3; } FmapCokpitEntry;
+extern u8 D_0058DD20[];
+extern FmapCokpitEntry D_0058DD30[];
 /* END */
 
 #endif
