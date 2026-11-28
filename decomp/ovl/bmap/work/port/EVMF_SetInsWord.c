@@ -2,10 +2,9 @@
 #include "game_decls.h"
 #include "bmap_decls.h"
 /* decls */
-extern void EVMF_SetInsVal(void);
+extern s32 EVMF_SetInsVal(s32 value, u32 index);
 /* code */
-/* Removes the fade task and its resources. */
-void EVMF_SetInsWord(void)
+s32 EVMF_SetInsWord(s32 value, u32 index)
 {
-    EVMF_SetInsVal();
+    return EVMF_SetInsVal(value, index);
 }
