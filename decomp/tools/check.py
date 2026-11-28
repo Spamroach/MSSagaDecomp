@@ -103,12 +103,12 @@ def asm_names(src):
 def compile_unit(src):
     obj = os.path.join(ROOT, 'build', os.path.splitext(src)[0].replace('/', '_') + '.o')
     os.makedirs(os.path.dirname(obj), exist_ok=True)
-    if src in libgcc_units:
+    if src in libgcc_units or src == 'ovl/bmap/src/vu0.c':
         compiler = os.path.join(ROOT, '..', 'external', 'decomp', 'compilers',
                                 'ee-gcc2.9-991111', 'bin', 'ee-gcc.exe')
         if not os.path.isfile(compiler):
             raise SystemExit('Missing ee-gcc2.9-991111 for libgcc (see decomp/README.md)')
-        subprocess.run([compiler, '-O2', '-G0', '-c', src, '-o', obj], cwd=ROOT, check=True)
+        subprocess.run([compiler, '-O2', '-G0', '-Iinclude', '-c', src, '-o', obj], cwd=ROOT, check=True)
         return obj
     asm = obj[:-2] + '.s'
     r = subprocess.run([CC] + CFLAGS + [src, '-o', asm], cwd=ROOT, capture_output=True, text=True)
