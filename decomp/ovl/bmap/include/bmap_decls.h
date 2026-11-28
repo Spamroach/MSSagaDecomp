@@ -1597,7 +1597,7 @@ typedef struct TownKaizoParam { s16 msNo; s8 stock; s8 kind; } TownKaizoParam;
 extern void TownNaibu_GetMsKaizoParam(TownKaizoParam *param, s32 *out);
 extern u8 func_0056D8B0(s32 unitNo, s32 slot);
 extern void func_69EFB0(s32 no, s32 arg1, s32 *status, s32 stock);
-extern void func_0056DC78(s32 no, s32 kind, s32 preview, s32 *status);
+extern void func_0056DC78(s32 chara, s32 arg1, s32 itemNo, s32 *status);
 #define GLB_EQUIP_TBL ((GlbRecBFA8 *)0x01FE8FA8)
 typedef struct BmapRemovedPart { u16 type; u16 part; } BmapRemovedPart;
 extern void TownNaibu_MsPartsHenko(TownPartsHenkoParam *param);

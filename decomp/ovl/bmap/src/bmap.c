@@ -23089,7 +23089,40 @@ s32 func_00568BB8(BmapPartsShopWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00569140);
+/* from ovl/bmap/work/recovered/func_00569140.c */
+/* Shows the status values of the selected unit, or the values it would have with part itemNo in the current slot. */
+void func_00569140(BmapPartsShopWork *work, s32 arg1, s32 itemNo)
+{
+    s32 status[7];
+    TownPartsHenkoParam param;
+    s32 out[8];
+    u16 buf[16];
+    s32 chara;
+    register s16 msNo;
+
+    func_0056DC78(work->chara, arg1, itemNo, status);
+    if (itemNo >= 0 && func_0056DEE8(work->chara, work->slot, itemNo, NULL) == -1) {
+        func_0056E1C8(work, work->chara, work->slot, itemNo, buf, 0, 0, 1);
+        chara = (u16)work->chara;
+        __asm__ ("" : "+r"(chara));
+        msNo = ((s16)chara < 0) ? ~chara : chara;
+
+        param.msNo = msNo;
+        param.kind = (u32)(chara & 0xFFFF) >> 15;
+        param.slot = work->slot;
+        param.unk8 = (s32)&buf[1];
+        param.newItemNo = itemNo;
+        TownNaibu_GetPartsHenkaryo(&param, out);
+        status[0] = out[1];
+        status[1] = out[3];
+        status[2] = out[4];
+        status[3] = out[5];
+        status[4] = out[6];
+        status[5] = out[2];
+        status[6] = out[0];
+    }
+    func_6AD0B0((s16)status[6], (s16)status[0], (s16)status[5], (s16)status[1], (s16)status[3], (s16)status[2], (s16)status[4]);
+}
 
 /* from ovl/bmap/work/recovered/func_00569278.c */
 /* Parts shop state machine: pick a unit, open its parts list, try on and buy parts. */
