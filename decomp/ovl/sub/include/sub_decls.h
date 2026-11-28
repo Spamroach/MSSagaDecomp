@@ -959,6 +959,8 @@ extern void func_0069D778(u8 member);
 extern void func_0069D990(u8 oldPage, u8 newPage);
 extern u8 D_006C6678[];
 extern u8 D_006C6630[];
+extern u8 D_006C6760[];
+extern u8 D_006C67E0[];
 /* END */
 
 #endif
