@@ -1996,6 +1996,10 @@ extern s32 D_00598910;
 typedef struct BmapMsgParam32 { s32 no; s32 arg; } BmapMsgParam32;
 extern s32 D_00657078;
 extern s32 func_0056A098(MnmfMapMenuWork *work);
+typedef struct MsModelLightDef { u8 unk0; u8 kind; u8 pad2[0xE]; f32 rot[4]; u8 pad20[0x10]; s16 unk30; B3dRGBA color; u8 pad36[2]; f32 unk38; f32 unk3C; } MsModelLightDef;
+extern MsModelLightDef D_00586620[4];
+extern B3dV3d D_00586720;
+extern B3dV3d D_00586730;
 /* END */
 
 #endif
