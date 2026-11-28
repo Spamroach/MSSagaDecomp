@@ -78,7 +78,7 @@ extern s32 func_0067D330(s16 kind);
 extern s32 func_0067D398(u16 itemNo);
 extern void func_0067D3D8(GlbRec1DA8 **ms, s32 idx);
 extern void ComonNaibu_PutOnNaizoParts(s16 no, s32 pos);
-extern void Naibu_ItemZogen(s32 itemNo, s32 num);
+extern void Naibu_ItemZogen(u16 itemNo, s32 num);
 extern s32 ComonNaibu_AddPartyMember(s16 charNo, s8 flag0, s8 flag1, s8 flag2, s8 flag3);
 extern void ComonNaibu_DelPartyMemberMs(s16 msNo);
 extern void ComonNaibu_DelPartyMemberSobi(s16 msNo);
