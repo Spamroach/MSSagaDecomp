@@ -23897,7 +23897,17 @@ s32 func_0056D8A8(s32 value)
     return value;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0056D8B0);
+/* from ovl/bmap/work/recovered/func_0056D8B0.c */
+/* Returns byte `slot` (unk12..unk15) of a unit record: negative numbers are stock units (~no), others party units. */
+u8 func_0056D8B0(s32 unitNo, s32 slot)
+{
+    s32 index = unitNo;
+    if (unitNo < 0) index = -1 - unitNo;
+    if (unitNo < 0) {
+        return (&GLB_DATA->unkBD8[index].unk12)[slot];
+    }
+    return (&GLB_DATA->unk1DA8[index].unk12)[slot];
+}
 
 /* from ovl/bmap/work/n127/func_0056D8F8.c */
 /* Returns the type of equipment slot `slot` of party unit `unitNo`, or -1 for a negative unit number. */
