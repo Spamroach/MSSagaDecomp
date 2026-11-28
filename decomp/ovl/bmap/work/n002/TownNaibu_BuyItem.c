@@ -24,8 +24,9 @@ typedef struct GlbRec6 { u8 unk0; u8 unk1; u8 unk2; u8 unk3; u8 unk4; u8 unk5; }
 extern void func_694CE0(s32 itemNo, s32 num);
 /* code */
 /* Adds the bought items to the item box and pays for them. */
-void TownNaibu_BuyItem(u16 itemNo, s8 num, s32 price)
+void TownNaibu_BuyItem(s32 item, s8 num, s32 price)
 {
+    u16 itemNo = (u16)item;
     func_694CE0(itemNo, num);
     GLB_DATA->unk0 -= price;
     if (GLB_DATA->unk0 < 0) {

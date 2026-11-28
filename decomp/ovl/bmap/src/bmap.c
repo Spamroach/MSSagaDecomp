@@ -1031,8 +1031,9 @@ s32 TownNaibu_GetBuyPrice(s16 itemNo, s16 shopNo)
 
 /* from ovl/bmap/work/n002/TownNaibu_BuyItem.c */
 /* Adds the bought items to the item box and pays for them. */
-void TownNaibu_BuyItem(u16 itemNo, s8 num, s32 price)
+void TownNaibu_BuyItem(s32 item, s8 num, s32 price)
 {
+    u16 itemNo = (u16)item;
     func_694CE0(itemNo, num);
     GLB_DATA->unk0 -= price;
     if (GLB_DATA->unk0 < 0) {
@@ -6592,7 +6593,7 @@ void FMAP_setNomalCameraTarget(s16 bgNo)
 
 /* from ovl/bmap/work/n058/func_00537E60.c */
 /* Returns the message number for the current game mode in the save data (-1 for none). */
-s32 func_00537E60(void)
+s16 func_00537E60(void)
 {
     switch (GLB_DATA->unkB8F) {
     case 0:
@@ -6609,7 +6610,28 @@ s32 func_00537E60(void)
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_IventSetTyakuriku);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_IventStatTyakuriku);
+/* from ovl/bmap/work/recovered/FMAP_IventStatTyakuriku.c */
+/* Returns 1 once the landing event started by FMAP_IventSetTyakuriku has finished. */
+s32 FMAP_IventStatTyakuriku(s16 msNo)
+{
+    if (msNo == -1) {
+        msNo = func_00537E60();
+    }
+    switch (GLB_DATA->unkB8F) {
+    case 0:
+    case 1:
+    case 2:
+        if (func_0052FD20() == 0) {
+            return 0;
+        }
+        return FMAP_statMoveModel(msNo) == 0;
+    case 0x81:
+    case 0x82:
+        return D_00587F32 != 3;
+    default:
+        return 0;
+    }
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_IventSetOriru);
 
@@ -6664,11 +6686,46 @@ s32 FMAP_IventStatToujyo(s16 msNo)
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_IventSetRiriku);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_IventStatRiriku);
+/* from ovl/bmap/work/recovered/FMAP_IventStatRiriku.c */
+/* Returns 1 once the take-off of ship `msNo` (default: the current ship) has finished. */
+s32 FMAP_IventStatRiriku(s16 msNo)
+{
+    if (msNo == -1) {
+        msNo = func_00537E60();
+    }
+    switch (GLB_DATA->unkB8F) {
+    case 0:
+    case 1:
+    case 2:
+        return FMAP_statMoveModel(msNo) == 0;
+    case 0x81:
+    case 0x82:
+        return D_00587F32 != 1;
+    default:
+        return 1;
+    }
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_IventSetUtyuido);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_IventStatUtyuido);
+/* from ovl/bmap/work/recovered/FMAP_IventStatUtyuido.c */
+/* Event status check for the space-move event: returns 1 when the event may proceed. */
+s32 FMAP_IventStatUtyuido(s16 model)
+{
+    if (model == -1) {
+        model = func_00537E60();
+    }
+    switch (GLB_DATA->unkB8F) {
+    case 0:
+    case 1:
+    case 2:
+        return FMAP_statMoveModel(model) == 0;
+    case 0x81:
+    case 0x82:
+        return D_00587F32 != 5;
+    }
+    return 1;
+}
 
 /* from ovl/bmap/work/n060/FMAP_mapMsFree.c */
 /* Before a map change: removes the loaded MS models of slots 1-3 unless the target map keeps them. */

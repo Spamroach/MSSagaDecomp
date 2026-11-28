@@ -296,7 +296,7 @@ extern s32 setMsModel(s16 id, B3dV3d *pos, B3dV3d *rot);
 extern s32 waitMsModel(s16 id);
 typedef struct GlbRec6 { u8 unk0; u8 unk1; u8 unk2; u8 unk3; u8 unk4; u8 unk5; } GlbRec6;
 extern void func_694CE0(s32 itemNo, s32 num);
-extern void TownNaibu_BuyItem(u16 itemNo, s8 num, s32 price);
+extern void TownNaibu_BuyItem(s32 item, s8 num, s32 price);
 typedef struct GlbShop { s16 unk0; s16 priceRate; s16 unk4; s16 unk6; } GlbShop;
 extern GlbShop glb_shop[];
 extern s32 TownNaibu_GetBuyPrice(s16 itemNo, s16 shopNo);
@@ -668,8 +668,8 @@ extern s32 FMAP_getAnimeHandle(s16 id);
 extern void func_0052AD10(s16 id, s16 value);
 extern s32 func_0052AE28(s16 id, s16 npcId);
 extern void FMAP_setIdoScriptModel(s16 id, s16 script);
-extern s32 func_00537E60(void);
-extern s32 FMAP_statMoveModel(s16 id);
+extern s16 func_00537E60(void);
+extern s32 FMAP_statMoveModel(s16 model);
 extern s32 FMAP_IventStatOriru(s16 msNo);
 extern void FMAP_DeleteObj(s16 id);
 extern s32 FMAP_IventStatToujyo(s16 msNo);
@@ -1797,7 +1797,7 @@ extern void func_0055F758(Task *task);
 extern s32 FMAP_IventStatTyakuriku(s16 msNo);
 extern void func_0055F7D0(Task *task);
 extern void func_0055F848(Task *task);
-extern s32 FMAP_IventStatUtyuido(s16 msNo);
+extern s32 FMAP_IventStatUtyuido(s16 model);
 extern void func_0055F8C0(Task *task);
 extern s32 func_0055FFF0(void);
 extern s32 MSF_MsgSetFade(s32 msg, s32 fadeIn, f32 time);
@@ -1875,6 +1875,7 @@ extern u8 D_00632040;
 extern sceMcIconSys D_00632080;
 extern SlFileHead D_00632C00;
 extern s32 func_00577590(MsfMsgContext *ctx, u8 *src, u8 *dst, s32 x, s32 *len, s32 *blanks);
+extern s16 D_00587F32;
 /* END */
 
 #endif

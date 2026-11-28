@@ -4,7 +4,7 @@
 /* decls */
 /* code */
 /* Returns the message number for the current game mode in the save data (-1 for none). */
-s32 func_00537E60(void)
+s16 func_00537E60(void)
 {
     switch (GLB_DATA->unkB8F) {
     case 0:
