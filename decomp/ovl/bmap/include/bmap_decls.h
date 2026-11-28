@@ -1965,7 +1965,7 @@ typedef struct FmapHitBlock { u8 pad0[8]; s32 next; u8 pad0C[4]; u16 cond[4]; f3
 typedef struct FmapPoint { u16 type; u8 pad2[4]; u16 id; u8 pad8[0x10]; f32 pos[3]; } FmapPoint;
 typedef struct FmapPointBlock { u8 pad0[0x10]; u16 cond[4]; u8 pad18[0x18]; s16 pointNum; u8 pad32[2]; FmapPoint point[1]; } FmapPointBlock;
 extern s32 FMAP_GetSavePointPosition(s16 id, f32 *x, f32 *y, f32 *z);
-extern void MEFFECT_SozaiRegistCancel(s32 sozai);
+extern s32 MEFFECT_SozaiRegistCancel(s32 effectNo);
 extern s32 func_0052DDE0(void);
 extern s32 func_00569278(BmapPartsShopWork *work);
 typedef struct FmapNpcAnim { s16 flags; s16 cur; s16 no; s16 req; s16 next; u8 padA[6]; f32 time; f32 speed; f32 nextTime; f32 nextSpeed; f32 blend; f32 blendSpeed; void *se; s16 model; } FmapNpcAnim;
