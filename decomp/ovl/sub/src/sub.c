@@ -3997,7 +3997,122 @@ s32 func_0067FD00(SubMainWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00680678);
+/* from ovl/sub/work/recovered/func_00680678.c */
+/* Shows in the MS info window how the selected character's MS values would change if the part itemNo were equipped (trial equip; with two candidate slots the weaker part is the one replaced). */
+void func_00680678(SubMainWork *work, s32 itemNo)
+{
+    SbmEquipResult result;
+    SbmMSParam param;
+    s32 slots[4];
+    s32 part[2];
+    GlbRec1DA8 *ms;
+    GlbRecBFA8 *info;
+    GlbRecBFA8 *other;
+    s32 changed;
+    s32 flag;
+    s32 ret;
+    s32 kind;
+    s16 atk0;
+    s16 atk1;
+
+    changed = 0;
+    ms = &GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[work->unkA]].unk0];
+    SBMF_GlbGetMSParam(work->unkA, 1, &param, 0);
+    if (itemNo >= 0) {
+        flag = -1;
+        result.slot = 0xFF;
+        ret = SBMF_GlbQueryEquipment(work->unkA, itemNo, 0, slots);
+        if (ret != -1) {
+            if (slots[0] < 0) {
+                goto end;
+            }
+            result.slot = slots[0];
+            flag = 0;
+            if (slots[1] >= 0) {
+                part[0] = ms->unk22[slots[0]].part;
+                part[1] = ms->unk22[slots[1]].part;
+                info = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[part[0]].unk20];
+                switch (info->unkE) {
+                case 1: {
+                    GlbRecBFA8 *info1 = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[part[1]].unk20];
+
+                    if ((s16)info->unk2 > (s16)info1->unk2) {
+                        result.slot = slots[1];
+                    }
+                    break;
+                }
+                case 3:
+                    if (info->unk2 == 0 && (other = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[part[1]].unk20])->unk2 == 0) {
+                        if ((s16)info->unk8 + (s16)info->unkA > (s16)other->unk8 + (s16)other->unkA) {
+                            result.slot = slots[1];
+                        }
+                    } else {
+                        GlbRecBFA8 *info0 = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[part[0]].unk20];
+                        GlbRecBFA8 *info1;
+
+                        atk0 = info0->unk2;
+                        if (atk0 != 0 && (info1 = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[part[1]].unk20], atk1 = info1->unk2) != 0) {
+                            if (atk0 > atk1) {
+                                result.slot = slots[1];
+                            }
+                        } else {
+                            GlbRecBFA8 *newInfo = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[itemNo].unk20];
+
+                            if (newInfo->unk2 == 0) {
+                                GlbRecBFA8 *info1b = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[part[1]].unk20];
+
+                                if (info1b->unk2 == 0) {
+                                    result.slot = slots[1];
+                                }
+                            } else {
+                                GlbRecBFA8 *info1c = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[part[1]].unk20];
+
+                                if (info1c->unk2 != 0) {
+                                    result.slot = slots[1];
+                                }
+                            }
+                        }
+                    }
+                    break;
+                }
+                flag = ms->unk22[result.slot].type == 4;
+            }
+            changed = 1;
+        } else {
+            kind = func_00682858(itemNo);
+            if (kind == 1) {
+                if (SBMF_GlbAddEquipment(work->unkA, itemNo, 0, 0, 0, 0, &result, slots, 0) == ret) {
+                    flag = 0;
+                } else if (SBMF_GlbAddEquipment(work->unkA, itemNo, 0, 0, 1, 0, &result, slots, 0) == ret) {
+                    flag = 1;
+                } else {
+                    if (slots[0] < 0) {
+                        goto end;
+                    }
+                    result.slot = slots[0];
+#ifdef __mips__
+                    /* SN keeps the equipment kind live across both trial calls. */
+                    __asm__("" : "+r"(kind));
+#endif
+                    flag = kind;
+                    changed = 1;
+                    if (ms->unk22[result.slot].type != 4) {
+                        flag = 0;
+                    }
+                }
+            }
+        }
+        ret = SBMF_GlbAddEquipment(work->unkA, itemNo, 0, 0, flag, 0, &result, 0, 0);
+        if (ret == -1 || changed) {
+            param.val[0] = result.val[0];
+            param.val[1] = result.val[1];
+            param.val[2] = result.val[2];
+            param.val[3] = result.val[3];
+        }
+    }
+end:
+    SUBGAMEN_MSInfoWinSetDispVal(param.unk18, param.unk0, param.unk14, (s16)param.val[0], (s16)param.val[2], (s16)param.val[1], (s16)param.val[3]);
+}
 
 /* from ovl/sub/work/n015/func_00680A80.c */
 /* Sub-screen state 6 (status): picks a character on the character panel, then shows the status window until it is closed. */

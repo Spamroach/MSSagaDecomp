@@ -962,6 +962,7 @@ extern u8 D_006C6630[];
 extern u8 D_006C6760[];
 extern u8 D_006C67E0[];
 extern u16 glb_sobiJoken[][52];
+typedef struct SbmMSParam { s16 unk0; u8 pad2[2]; s32 val[4]; s16 unk14; u8 pad16[2]; s16 unk18; u8 pad1A[2]; } SbmMSParam;
 /* END */
 
 #endif
