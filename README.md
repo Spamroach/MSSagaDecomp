@@ -4,24 +4,24 @@ This project is recovering readable C source for the US PlayStation 2 release of
 
 ## Decompilation progress
 
-Function counts at [11b79860](https://github.com/Spamroach/MSSagaRecomp/tree/11b79860) cover the game-code segment of the main executable and all eight overlays used by the retail game. Each function counts once per module, even when several modules share its code.
+Function counts at [b566443f](https://github.com/Spamroach/MSSagaRecomp/tree/b566443f) cover the game-code segment of the main executable and all eight overlays used by the retail game. Each function counts once per module, even when several modules share its code.
 
 | Module | Total functions | Readable C | Verified matches | Left to recover | Left to verify |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | [Main executable](decomp/src/game.c) | 706 | 693 | 693 | 13 | 13 |
 | [title](decomp/ovl/title/src/) | 279 | 279 | 279 | 0 | 0 |
 | [staff](decomp/ovl/staff/src/) | 53 | 53 | 53 | 0 | 0 |
-| [bmap](decomp/ovl/bmap/src/) | 1,216 | 1,128 | 1,121 | 88 | 95 |
+| [bmap](decomp/ovl/bmap/src/) | 1,216 | 1,133 | 1,127 | 83 | 89 |
 | [fmap](decomp/ovl/fmap/src/) | 1,034 | 95 | 71 | 939 | 963 |
 | [sento](decomp/ovl/sento/src/) | 896 | 530 | 472 | 366 | 424 |
 | [sub](decomp/ovl/sub/src/) | 585 | 585 | 585 | 0 | 0 |
 | [tmap](decomp/ovl/tmap/src/) | 1,243 | 207 | 170 | 1,036 | 1,073 |
 | [emov](decomp/ovl/emov/src/) | 142 | 142 | 142 | 0 | 0 |
-| **Total** | **6,154** | **3,712** | **3,586** | **2,442** | **2,568** |
+| **Total** | **6,154** | **3,717** | **3,592** | **2,437** | **2,562** |
 
 **Readable C** includes merged definitions and committed staging files with a C implementation. **Verified matches** is the subset that passed the project's byte-for-byte check against the PS2 original, either in the merged module or as a standalone staging file. **Left to recover** counts functions still missing a C implementation. **Left to verify** counts all functions still missing a verified match, including those left to recover. See the [matching checker](decomp/tools/check.py).
 
-The combined `bmap` build matches 930 functions. Another 191 match when compiled individually, leaving 95 functions to verify. All 585 `sub` functions and all 53 `staff` functions match the retail binary.
+The combined `bmap` build matches 936 functions. Another 191 match when compiled individually, leaving 89 functions to verify. All 585 `sub` functions and all 53 `staff` functions match the retail binary.
 
 - **Title screen.** The last 34 routines in the title module have been matched. A match means the recovered C compiles to the same machine code as the original routine with the PS2 toolchain. [Title module source](decomp/ovl/title/src/)
 - **Main executable.** Recovered functions sit in their original order alongside assembly placeholders for unfinished routines. The font-loading code is one example where you can follow the original task setup in C. [Main game source](decomp/src/game.c)
