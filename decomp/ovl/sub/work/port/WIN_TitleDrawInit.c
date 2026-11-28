@@ -1,0 +1,33 @@
+#include "common.h"
+#include "game_decls.h"
+#include "sub_decls.h"
+/* decls */
+typedef struct WinDrawInitParam { s32 unk0; s32 unk4; s32 unk8; s32 unkC; s32 unk10; u8 *unk14; s32 unk18; u8 *unk1C; s32 unk20; s32 unk24; s32 unk28; } WinDrawInitParam;
+extern void WIN_DrawInit(WinDrawInitParam *param);
+extern u8 D_006A6BB8[];
+typedef struct WincmnLinkF4 { B3dRGBA color; s16 x; s16 y; u16 w; u16 h; s16 unkC; u16 unkE; u8 unk10; u8 unk11; } WincmnLinkF4;
+typedef struct WincmnLinkG4 { B3dRGBA color[4]; s16 x; s16 y; u16 w; u16 h; s16 unk18; u16 unk1A; u8 unk1C; u8 unk1D; } WincmnLinkG4;
+extern void func_00685930(WincmnLinkF4 *frame, WincmnLinkG4 *back, s32 width, s32 height);
+typedef struct WinNormalParam { s32 unk0; s32 unk4; s32 unk8; s32 unkC; s32 unk10; s32 unk14; s32 unk18; s32 unk1C; s32 unk20; s32 unk24; s32 unk28; s32 unk2C; s32 unk30; s32 unk34; u8 *unk38; u8 *unk3C; } WinNormalParam;
+extern void func_00685AE0(WincmnLinkG4 *bar, s32 width, s32 height);
+/* code */
+/* Creates the prims of a window with a title bar. */
+void WIN_TitleDrawInit(WinNormalParam *param)
+{
+    WinDrawInitParam init;
+
+    func_00685930(param->unk38, param->unk3C, param->unk10, param->unk14);
+    func_00685AE0(param->unk3C + 0x1E, param->unk10, param->unk14);
+    init.unk0 = param->unk0;
+    init.unk4 = param->unk4;
+    init.unk8 = param->unk10;
+    init.unkC = param->unk14;
+    init.unk10 = 8;
+    init.unk14 = D_006A6BB8;
+    init.unk1C = param->unk38;
+    init.unk20 = (s32)param->unk3C;
+    init.unk18 = 0;
+    init.unk24 = 0;
+    init.unk28 = 0;
+    WIN_DrawInit(&init);
+}

@@ -4795,127 +4795,1780 @@ void func_00682C18(SubMainWork *work)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", FADE_SetFlag);
+/* from ovl/sub/work/port/FADE_SetFlag.c */
+/* Sets the flag of the running fade task. */
+void FADE_SetFlag(s32 flag)
+{
+    ((TitleFadeWork *)D_006C3A00->state)->flag = flag;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", FADEIN_Start);
+/* from ovl/sub/work/port/FADEIN_Start.c */
+/* Starts the fade-in task. */
+void FADEIN_Start(s32 frames)
+{
+    D_006C3A00 = SYS_RgstTask(func_00682E58, 0x18, 0xFE);
+    func_00683068(0x261, 4, 0xA0, 0xFF, frames);
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", FADEOUT_Start);
+/* from ovl/sub/work/port/FADEOUT_Start.c */
+/* Starts the fade-out task. */
+void FADEOUT_Start(s32 frames)
+{
+    D_006C3A00 = SYS_RgstTask(func_00682F60, 0x18, 0xFE);
+    func_00683068(0x261, 4, 0xA0, 0, frames);
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", FADEIN_IsEnd);
+/* from ovl/sub/work/port/FADEIN_IsEnd.c */
+/* Returns 1 when the fade-in has finished (or no fade task exists). */
+s32 FADEIN_IsEnd(void)
+{
+    if (D_006C3A00 == NULL) {
+        return 1;
+    }
+    return ((TitleFadeWork *)D_006C3A00->state)->unk14;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", FADEOUT_IsEnd);
+/* from ovl/sub/work/port/FADEOUT_IsEnd.c */
+/* Returns 1 when the fade-in has finished (or no fade task exists). */
+s32 FADEOUT_IsEnd(void)
+{
+    if (D_006C3A00 == NULL) {
+        return 1;
+    }
+    return ((TitleFadeWork *)D_006C3A00->state)->unk14;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", FADE_Reset);
+/* from ovl/sub/work/port/FADE_Reset.c */
+/* Removes the fade task and its resources. */
+void FADE_Reset(void)
+{
+    func_006831D8();
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00682E58);
+/* from ovl/sub/work/port/func_00682E58.c */
+/* Fade task step: draws the full-screen panel and ramps its alpha down over work->unkC frames. */
+void func_00682E58(Task *task)
+{
+    WinDrawParam param;
+    TitleFadeWork *work;
+    B3d2DDrawPrim *prim;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00682F60);
+    work = (TitleFadeWork *)task->state;
+    param.unk0 = work->unk2;
+    param.unk4 = 1;
+    param.unk8 = 0;
+    param.unkC = 0;
+    param.unk10 = 0x200;
+    param.unk14 = 0x1C0;
+    param.unk18 = 0xFF;
+    param.unk1C = 0;
+    param.unk20 = 0xFF;
+    param.unk24 = D_006A66D0;
+    param.unk28 = 0;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = 0;
+    param.unk38 = D_006A66E8;
+    WIN_Draw(&param);
+    prim = B3D_Get2DDrawPrim(work->unk2);
+    prim->unk48 = 65535.0f;
+    if (work->unk0 < work->unkC) {
+        prim->color.a = ~(work->unk0 * 0xFF / (work->unkC - 1));
+        if (work->flag != 0) {
+            work->unk0++;
+        }
+    } else {
+        prim->color.a = 0;
+        work->unk14 = 1;
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00683068);
+/* from ovl/sub/work/port/func_00682F60.c */
+/* Fade task step: draws the full-screen panel and ramps its alpha up over work->unkC frames. */
+void func_00682F60(Task *task)
+{
+    WinDrawParam param;
+    TitleFadeWork *work;
+    B3d2DDrawPrim *prim;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006831D8);
+    work = (TitleFadeWork *)task->state;
+    param.unk0 = work->unk2;
+    param.unk4 = 1;
+    param.unk8 = 0;
+    param.unkC = 0;
+    param.unk10 = 0x200;
+    param.unk14 = 0x1C0;
+    param.unk18 = 0xFF;
+    param.unk1C = 0;
+    param.unk20 = 0xFF;
+    param.unk24 = D_006A66D0;
+    param.unk28 = 0;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = 0;
+    param.unk38 = D_006A66E8;
+    WIN_Draw(&param);
+    prim = B3D_Get2DDrawPrim(work->unk2);
+    prim->unk48 = 65535.0f;
+    if (work->unk0 < work->unkC) {
+        prim->color.a = work->unk0 * 0xFF / (work->unkC - 1);
+        if (work->flag != 0) {
+            work->unk0++;
+        }
+    } else {
+        prim->color.a = 0xFF;
+        work->unk14 = 1;
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_GetMergeFileAdr);
+/* from ovl/sub/work/port/func_00683068.c */
+/* Sets up the fade work: camera, sub raster, and the full-screen panel primitive. */
+void func_00683068(s32 prim, s32 cameraHandle, s32 textureHandle, s32 alpha, s32 frames)
+{
+    WinDrawInitParam init;
+    WinDrawParam param;
+    TitleFadeWork *work;
+    B3dCamera *camera;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00683258);
+    work = (TitleFadeWork *)D_006C3A00->state;
+    work->flag = 1;
+    work->unk2 = prim;
+    work->unk0 = 0;
+    work->unk14 = 0;
+    work->unkC = frames;
+    work->camera = B3D_CreateCamera(cameraHandle);
+    work->texture = B3D_MakeSubRaster(0, 0, 0x200, 0x1C0, textureHandle);
+    camera = B3D_GetCamera(work->camera);
+    camera->unk20 = 3;
+    camera->unk4C = 0;
+    camera->unk4D = 0;
+    camera->unk4E = 0;
+    camera->unk12 = work->texture;
+    init.unk0 = cameraHandle;
+    init.unk4 = prim;
+    init.unk8 = 0x200;
+    init.unkC = 0x1C0;
+    init.unk10 = 1;
+    init.unk14 = D_006A66E8;
+    init.unk18 = 0;
+    init.unk1C = D_006A66D0;
+    init.unk20 = 0;
+    init.unk24 = 0;
+    init.unk28 = 0;
+    WIN_DrawInit(&init);
+    param.unk0 = prim;
+    param.unk4 = 1;
+    param.unk8 = 0;
+    param.unkC = 0;
+    param.unk10 = 0x200;
+    param.unk14 = 0x1C0;
+    param.unk18 = 0xFF;
+    param.unk1C = alpha;
+    param.unk20 = 0xFF;
+    param.unk24 = D_006A66D0;
+    param.unk28 = 0;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = 0;
+    param.unk38 = D_006A66E8;
+    WIN_Draw(&param);
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_GetCharaName);
+/* from ovl/sub/work/port/func_006831D8.c */
+/* Frees the fade task: sub raster, camera, panel primitive and the task itself. */
+void func_006831D8(void)
+{
+    TitleFadeWork *work;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_GetZeneiNum);
+    if (D_006C3A00 != NULL) {
+        work = (TitleFadeWork *)D_006C3A00->state;
+        B3D_DelTexture(work->texture);
+        B3D_DelCamera(work->camera);
+        B3D_UnLink2DDrawPrim(work->unk2);
+        SYS_DelTask(D_006C3A00);
+        D_006C3A00 = NULL;
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_GetKoeiNum);
+/* from ovl/sub/work/port/WINCMN_GetMergeFileAdr.c */
+/* Returns the address of entry `index` inside a merged file. */
+void *WINCMN_GetMergeFileAdr(void *file, s32 index)
+{
+    return (u8 *)file + func_00683258(file, index);
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_GetTekiNum);
+/* from ovl/sub/work/port/func_00683258.c */
+/* Returns the offset of entry `index` from a merged file's header table. */
+s32 func_00683258(void *file, s32 index)
+{
+    return ((s32 *)file)[index + 3];
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_GetKetasu);
+/* from ovl/sub/work/port/WINCMN_GetCharaName.c */
+/* Copies the name of a character into `dst`. */
+void WINCMN_GetCharaName(u8 charaNo, char *dst)
+{
+    u8 *chara;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_DelTexture);
+    func_0(charaNo, &chara);
+    strcpy(dst, (char *)(0x01FDE880 + chara[0] * 0x78));
+}
+
+/* from ovl/sub/work/port/WINCMN_GetZeneiNum.c */
+/* Counts the occupied front-row (zenei) party slots. */
+s32 WINCMN_GetZeneiNum(void)
+{
+    s32 count = 0;
+    s32 i;
+
+    for (i = 0; i < 3; i++) {
+        u8 *slot = (u8 *)0x01FDDB89 + i;
+
+        if (*slot != 0xFF) {
+            count++;
+        }
+    }
+    return count;
+}
+
+/* from ovl/sub/work/port/WINCMN_GetKoeiNum.c */
+/* Counts the occupied back-row (koei) party slots. */
+s32 WINCMN_GetKoeiNum(void)
+{
+    s32 count = 0;
+    s32 i;
+    u8 *party = (u8 *)0x01FDDB8C;
+
+    for (i = 0; i < 3; party++, i++) {
+        if (*party != 0xFF) {
+            count++;
+        }
+    }
+    return count;
+}
+
+/* from ovl/sub/work/port/WINCMN_GetTekiNum.c */
+/* Counts the occupied enemy slots. */
+s32 WINCMN_GetTekiNum(void)
+{
+    s32 count = 0;
+    s32 i;
+
+    for (i = 0; i < 5; i++) {
+        if (((WincmnTekiEntry *)0x01FEFF60)[i].id != 0xFFFF) {
+            count++;
+        }
+    }
+    return count;
+}
+
+/* from ovl/sub/work/port/WINCMN_GetKetasu.c */
+/* Returns the number of decimal digits of a value. */
+s32 WINCMN_GetKetasu(s32 value)
+{
+    s32 digits = 1;
+
+    for (;;) {
+        value /= 10;
+        if (value == 0) {
+            break;
+        }
+        digits++;
+    }
+    return digits;
+}
+
+/* from ovl/sub/work/port/WINCMN_DelTexture.c */
+/* Deletes every window texture and clears the face character list. */
+void WINCMN_DelTexture(void)
+{
+    s32 i;
+    for (i = 0; i < 0x4F; i++) {
+        if (win_texHList[i] != -1) {
+            B3D_DelTexture(win_texHList[i]);
+            win_texHList[i] = -1;
+        }
+    }
+    for (i = 0; i < 6; i++) {
+        face_charaNo[i] = 0xFF;
+    }
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_GetCharaStatus);
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_GetMSStatus);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_GetTechnicSortList);
+/* from ovl/sub/work/port/WINCMN_GetTechnicSortList.c */
+/* Sorts a list of technique numbers into ascending order. */
+void WINCMN_GetTechnicSortList(u16 *list, s32 num)
+{
+    if (num >= 2) {
+        func_006836F8(list, 0, num - 1);
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_GetBstSortList);
+/* from ovl/sub/work/port/WINCMN_GetBstSortList.c */
+/* Sorts a list of character numbers by sort key, then by number among equal keys. */
+void WINCMN_GetBstSortList(u16 *list, s32 num)
+{
+    s32 i;
+    u16 a;
+    u16 b;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006836F8);
+    if (num >= 2) {
+        func_00683828(list, 0, num - 1);
+        for (i = 0; i <= num - 2; i++) {
+            a = list[i];
+            b = list[i + 1];
+            if (CHARA_SORT_KEY(a) == CHARA_SORT_KEY(b) && b < a) {
+                list[i] = b;
+                list[i + 1] = a;
+            }
+        }
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00683770);
+/* from ovl/sub/work/port/func_006836F8.c */
+/* Quicksorts list[left..right] (item numbers) by item name. */
+void func_006836F8(u16 *list, s32 left, s32 right)
+{
+    s32 mid;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00683828);
+    if (left < right) {
+        mid = func_00683770(list, left, right);
+        func_006836F8(list, left, mid - 1);
+        func_006836F8(list, mid + 1, right);
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006838A0);
+/* from ovl/sub/work/port/func_00683770.c */
+/* Quicksort partition of a u16 list in ascending order; returns the pivot's final index. */
+s32 func_00683770(u16 *list, s32 lo, s32 hi)
+{
+    s32 i = lo - 1;
+    s32 j = hi;
+    u16 tmp;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_drawLinkF4);
+    for (;;) {
+        while (list[++i] < list[hi]) {
+        }
+        while (i < --j && list[j] > list[hi]) {
+        }
+        if (i >= j) {
+            break;
+        }
+        tmp = list[i];
+        list[i] = list[j];
+        list[j] = tmp;
+    }
+    tmp = list[i];
+    list[i] = list[hi];
+    list[hi] = tmp;
+    return i;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_drawLinkG4);
+/* from ovl/sub/work/port/func_00683828.c */
+/* Quicksorts list[left..right] (item numbers) by item name. */
+void func_00683828(u16 *list, s32 left, s32 right)
+{
+    s32 mid;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_drawLinkFT4);
+    if (left < right) {
+        mid = func_006838A0(list, left, right);
+        func_00683828(list, left, mid - 1);
+        func_00683828(list, mid + 1, right);
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_drawLinkGT4);
+/* from ovl/sub/work/port/func_006838A0.c */
+/* Quicksort partition step by character sort key: pivot is list[hi], returns its final index. */
+s32 func_006838A0(u16 *list, s32 lo, s32 hi)
+{
+    s32 i = lo - 1;
+    s32 j = hi;
+    u16 tmp;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_DrawF4);
+    for (;;) {
+        do {
+            i++;
+        } while (CHARA_SORT_KEY(list[i]) < CHARA_SORT_KEY(list[hi]));
+        j--;
+        if (i < j) {
+            while (CHARA_SORT_KEY(list[hi]) < CHARA_SORT_KEY(list[j])) {
+                j--;
+                if (i >= j) {
+                    break;
+                }
+            }
+        }
+        if (i >= j) {
+            break;
+        }
+        tmp = list[i];
+        list[i] = list[j];
+        list[j] = tmp;
+    }
+    tmp = list[i];
+    list[i] = list[hi];
+    list[hi] = tmp;
+    return i;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_DrawG4);
+/* from ovl/sub/work/port/WINCMN_drawLinkF4.c */
+/* Sets up 2D draw primitive `id` as a flat untextured rectangle at an offset and links it. */
+void WINCMN_drawLinkF4(WincmnLinkF4 *param, s32 id, s32 offsetX, s32 offsetY)
+{
+    B3d2DDrawPrim *prim = B3D_Get2DDrawPrim(id);
+
+    prim->unk8 = param->unkE;
+    prim->unkC = win_camH;
+    prim->unk28 = -1;
+    prim->unk32 = -(param->x + offsetX);
+    prim->unk34 = -(param->y + offsetY);
+    prim->unk38 = 1.0f;
+    prim->unk3C = 0;
+    prim->unk2A = 0;
+    prim->unk2C = 0;
+    prim->unk2E = param->w;
+    prim->unk30 = param->h;
+    prim->unk3C = 0;
+    prim->color.r = param->color.r;
+    prim->color.g = param->color.g;
+    prim->color.b = param->color.b;
+    prim->color.a = param->color.a;
+    prim->unkD = param->unk10;
+    prim->unkF = param->unk11;
+    B3D_Link2DDrawPrim(id);
+}
+
+/* from ovl/sub/work/port/WINCMN_drawLinkG4.c */
+/* Sets up 2D draw primitive `id` as a gouraud untextured quad and links it. */
+void WINCMN_drawLinkG4(WincmnLinkG4 *param, s32 id)
+{
+    WinQuadPrim *prim = (WinQuadPrim *)B3D_Get2DDrawPrim(id);
+
+    prim->unk8 = param->unk1A;
+    prim->unkC = win_camH;
+    prim->unk98 = -1;
+    prim->color[0].r = param->color[0].r;
+    prim->color[1].r = param->color[3].r;
+    prim->color[2].r = param->color[2].r;
+    prim->color[3].r = param->color[1].r;
+    prim->color[0].g = param->color[0].g;
+    prim->color[1].g = param->color[3].g;
+    prim->color[2].g = param->color[2].g;
+    prim->color[3].g = param->color[1].g;
+    prim->color[0].b = param->color[0].b;
+    prim->color[1].b = param->color[3].b;
+    prim->color[2].b = param->color[2].b;
+    prim->color[3].b = param->color[1].b;
+    prim->color[0].a = param->color[0].a;
+    prim->color[1].a = param->color[3].a;
+    prim->color[2].a = param->color[2].a;
+    prim->color[3].a = param->color[1].a;
+    prim->unkD = param->unk1C;
+    prim->unkF = param->unk1D;
+    B3D_Link2DDrawPrim(id);
+}
+
+/* from ovl/sub/work/port/WINCMN_drawLinkFT4.c */
+/* Sets up 2D draw primitive `id` as a flat textured rectangle at an offset and links it. */
+void WINCMN_drawLinkFT4(WincmnTexRect *tex, WincmnLinkFT4 *param, s32 id, s32 offsetX, s32 offsetY)
+{
+    B3d2DDrawPrim *prim = B3D_Get2DDrawPrim(id);
+
+    prim->unk8 = param->unkC | 8;
+    prim->unkC = win_camH;
+    prim->unk28 = D_005167F0[tex->texNo].texture;
+    prim->unk2A = tex->u;
+    prim->unk2C = tex->v;
+    prim->unk2E = tex->w;
+    prim->unk30 = tex->h;
+    prim->unk32 = -(param->x + offsetX);
+    prim->unk34 = -(param->y + offsetY);
+    prim->unk38 = 1.0f;
+    prim->unk3C = 0;
+    prim->color.r = param->color.r;
+    prim->color.g = param->color.g;
+    prim->color.b = param->color.b;
+    prim->color.a = param->color.a;
+    prim->unkD = param->unkE;
+    prim->unkF = param->unkF;
+    B3D_Link2DDrawPrim(id);
+}
+
+/* from ovl/sub/work/port/WINCMN_drawLinkGT4.c */
+/* Sets up 2D draw primitive `id` as a gouraud textured quad and links it. */
+void WINCMN_drawLinkGT4(WincmnTexRect *tex, WincmnLinkGT4 *param, s32 id)
+{
+    WinQuadPrim *prim = (WinQuadPrim *)B3D_Get2DDrawPrim(id);
+
+    prim->unk8 = param->unk18;
+    prim->unkC = win_camH;
+    prim->unk98 = D_005167F0[tex->texNo].texture;
+    prim->u[0] = tex->u;
+    prim->v[0] = tex->v;
+    prim->u[1] = tex->u + tex->w;
+    prim->v[1] = tex->v;
+    prim->u[2] = prim->u[1];
+    prim->v[2] = tex->v + tex->h;
+    prim->u[3] = prim->u[0];
+    prim->v[3] = prim->v[2];
+    prim->color[0].r = param->color[0].r;
+    prim->color[1].r = param->color[3].r;
+    prim->color[2].r = param->color[2].r;
+    prim->color[3].r = param->color[1].r;
+    prim->color[0].g = param->color[0].g;
+    prim->color[1].g = param->color[3].g;
+    prim->color[2].g = param->color[2].g;
+    prim->color[3].g = param->color[1].g;
+    prim->color[0].b = param->color[0].b;
+    prim->color[1].b = param->color[3].b;
+    prim->color[2].b = param->color[2].b;
+    prim->color[3].b = param->color[1].b;
+    prim->color[0].a = param->color[0].a;
+    prim->color[1].a = param->color[3].a;
+    prim->color[2].a = param->color[2].a;
+    prim->color[3].a = param->color[1].a;
+    prim->unkD = param->unk1A;
+    prim->unkF = param->unk1B;
+    B3D_Link2DDrawPrim(id);
+}
+
+/* from ovl/sub/work/port/WINCMN_DrawF4.c */
+/* Sets up a flat-coloured window sprite prim: tinted colour, position and priority. */
+void WINCMN_DrawF4(WincmnF4Param *param)
+{
+    B3d2DDrawPrim *prim = B3D_Get2DDrawPrim(param->primId);
+
+    prim->unk8 |= 1;
+    prim->unk38 = param->unk1C;
+    prim->color.r = param->data->color.r * param->bright / 255;
+    prim->color.g = param->data->color.g * param->bright / 255;
+    prim->color.b = param->data->color.b * param->bright / 255;
+    prim->color.a = param->data->color.a * param->alpha / 255;
+    prim->x = param->x;
+    prim->y = param->y;
+    prim->unk48 = 65535.0f;
+    prim->unkE = (u8)param->prio - param->data->prio;
+}
+
+/* from ovl/sub/work/port/WINCMN_DrawG4.c */
+/* Sets up a gouraud-shaded window quad prim: tinted corner colours, scaled rectangle and priority. */
+void WINCMN_DrawG4(WincmnG4Param *param)
+{
+    WincmnG4Data *data = param->data;
+    B3d2DDrawQuad *quad = (B3d2DDrawQuad *)B3D_Get2DDrawPrim(param->primId);
+
+    f32 left;
+    f32 top;
+
+    ((B3d2DDrawPrim *)quad)->unk8 |= 1;
+    quad->colors[0].r = data->colors[0].r * param->bright / 255;
+    quad->colors[1].r = data->colors[3].r * param->bright / 255;
+    quad->colors[2].r = data->colors[2].r * param->bright / 255;
+    quad->colors[3].r = data->colors[1].r * param->bright / 255;
+    quad->colors[0].g = data->colors[0].g * param->bright / 255;
+    quad->colors[1].g = data->colors[3].g * param->bright / 255;
+    quad->colors[2].g = data->colors[2].g * param->bright / 255;
+    quad->colors[3].g = data->colors[1].g * param->bright / 255;
+    quad->colors[0].b = data->colors[0].b * param->bright / 255;
+    quad->colors[1].b = data->colors[3].b * param->bright / 255;
+    quad->colors[2].b = data->colors[2].b * param->bright / 255;
+    quad->colors[3].b = data->colors[1].b * param->bright / 255;
+    quad->colors[0].a = data->colors[0].a * param->alpha / 255;
+    quad->colors[1].a = data->colors[3].a * param->alpha / 255;
+    quad->colors[2].a = data->colors[2].a * param->alpha / 255;
+    quad->colors[3].a = data->colors[1].a * param->alpha / 255;
+    quad->x[0] = left = (param->offX + data->x) * param->scale + param->x;
+    quad->y[0] = top = (param->offY + data->y) * param->scale + param->y;
+    quad->z[0] = 65535.0f;
+    quad->x[2] = quad->x[1] = left + data->w * param->scale;
+    quad->y[1] = top;
+    quad->z[1] = 65535.0f;
+    quad->y[3] = quad->y[2] = top + data->h * param->scale;
+    quad->x[3] = left;
+    quad->z[3] = quad->z[2] = 65535.0f;
+    ((B3d2DDrawPrim *)quad)->unkE = (u8)param->prio - data->prio;
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_DrawFT4);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_DrawGT4);
+/* from ovl/sub/work/port/WINCMN_DrawGT4.c */
+/* Sets up a textured gouraud window quad prim: tinted corner colours, texture-sized rectangle (upside down when the prim is flipped) and priority. */
+void WINCMN_DrawGT4(WincmnGT4Param *param)
+{
+    WincmnGT4Data *data = param->data;
+    B3d2DDrawQuad *quad = (B3d2DDrawQuad *)B3D_Get2DDrawPrim(param->primId);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_SetUVWH_NO);
+    ((B3d2DDrawPrim *)quad)->unk8 |= 1;
+    quad->colors[0].r = data->colors[0].r * param->bright / 255;
+    quad->colors[1].r = data->colors[3].r * param->bright / 255;
+    quad->colors[2].r = data->colors[2].r * param->bright / 255;
+    quad->colors[3].r = data->colors[1].r * param->bright / 255;
+    quad->colors[0].g = data->colors[0].g * param->bright / 255;
+    quad->colors[1].g = data->colors[3].g * param->bright / 255;
+    quad->colors[2].g = data->colors[2].g * param->bright / 255;
+    quad->colors[3].g = data->colors[1].g * param->bright / 255;
+    quad->colors[0].b = data->colors[0].b * param->bright / 255;
+    quad->colors[1].b = data->colors[3].b * param->bright / 255;
+    quad->colors[2].b = data->colors[2].b * param->bright / 255;
+    quad->colors[3].b = data->colors[1].b * param->bright / 255;
+    quad->colors[0].a = data->colors[0].a * param->alpha / 255;
+    quad->colors[1].a = data->colors[3].a * param->alpha / 255;
+    quad->colors[2].a = data->colors[2].a * param->alpha / 255;
+    quad->colors[3].a = data->colors[1].a * param->alpha / 255;
+    if (((B3d2DDrawPrim *)quad)->unk8 & 0x20) {
+        f32 left;
+        f32 top;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_SetUVWH_NO_LeftShift);
+        quad->x[0] = left = (param->offX + data->x) * param->scale + param->x;
+        quad->y[0] = top = (param->offY + data->y) * param->scale + param->y + param->tex->h * param->scale;
+        quad->z[0] = 65535.0f;
+        quad->x[2] = quad->x[1] = left + param->tex->w * param->scale;
+        quad->y[1] = top;
+        quad->z[1] = 65535.0f;
+        quad->y[3] = quad->y[2] = (param->offY + data->y) * param->scale + param->y;
+        quad->x[3] = left;
+        quad->z[3] = quad->z[2] = 65535.0f;
+        ((B3d2DDrawPrim *)quad)->unkE = (u8)param->prio - data->prio;
+    } else {
+        f32 left;
+        f32 top;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_CursorPosShusei1);
+        quad->x[0] = left = (param->offX + data->x) * param->scale + param->x;
+        quad->y[0] = top = (param->offY + data->y) * param->scale + param->y;
+        quad->z[0] = 65535.0f;
+        quad->x[2] = quad->x[1] = left + param->tex->w * param->scale;
+        quad->y[1] = top;
+        quad->z[1] = 65535.0f;
+        quad->y[3] = quad->y[2] = top + param->tex->h * param->scale;
+        quad->x[3] = left;
+        quad->z[3] = quad->z[2] = 65535.0f;
+        ((B3d2DDrawPrim *)quad)->unkE = (u8)param->prio - data->prio;
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_CursorPosShusei2);
+/* from ovl/sub/work/port/WINCMN_SetUVWH_NO.c */
+/* Shows a number in a row of digit prims, lowest digit first; the unused prims are hidden. */
+void WINCMN_SetUVWH_NO(WinNoUvwh *table, s32 prim, s32 value, s32 digits)
+{
+    B3d2DDrawPrim *p;
+    WinNoUvwh *uv;
+    s32 ketasu;
+    s32 i;
+    s32 digit;
+    s32 rest;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_SetMSStatus);
+    ketasu = WINCMN_GetKetasu(value);
+    for (i = 0, rest = value; i < ketasu; i++, rest /= 10) {
+        digit = rest % 10;
+        p = B3D_Get2DDrawPrim(prim + i);
+        uv = &table[digit];
+        p->unk28 = win_texHList[uv->tex];
+        p->unk2A = uv->u;
+        p->unk2C = uv->v;
+        p->unk2E = uv->w;
+        p->unk30 = uv->h;
+    }
+    for (i = ketasu; i < digits; i++) {
+        p = B3D_Get2DDrawPrim(prim + i);
+        p->unk8 &= ~1;
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_SetCharaStatus);
+/* from ovl/sub/work/port/WINCMN_SetUVWH_NO_LeftShift.c */
+/* Shows a number in a row of digit prims, right-aligned in the field; the leading prims are hidden. */
+void WINCMN_SetUVWH_NO_LeftShift(WinNoUvwh *table, s32 prim, s32 value, s32 digits)
+{
+    B3d2DDrawPrim *p;
+    WinNoUvwh *uv;
+    s32 ketasu;
+    s32 i;
+    s32 digit;
+    s32 rest;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_TitleScrollDrawInit);
+    ketasu = WINCMN_GetKetasu(value);
+    for (i = 0, rest = value; i < ketasu; i++, rest /= 10) {
+        digit = rest % 10;
+        p = B3D_Get2DDrawPrim(prim + (digits - ketasu) + i);
+        uv = &table[digit];
+        p->unk28 = win_texHList[uv->tex];
+        p->unk2A = uv->u;
+        p->unk2C = uv->v;
+        p->unk2E = uv->w;
+        p->unk30 = uv->h;
+    }
+    for (i = 0; i < digits - ketasu; i++) {
+        p = B3D_Get2DDrawPrim(prim + i);
+        p->unk8 &= ~1;
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_TitleDrawInit);
+/* from ovl/sub/work/port/WINCMN_CursorPosShusei1.c */
+/* Clamps a list's scroll top and cursor line after the item count changed (one item per line). */
+void WINCMN_CursorPosShusei1(s32 *top, s32 *cursor, s32 lines, s32 count)
+{
+    s32 pos = *top + *cursor;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_ScrollDrawInit);
+    if (count == lines) {
+        *top = 0;
+        if (lines - 1 < pos) {
+            *cursor = lines - 1;
+        }
+    } else if (count < *top + lines) {
+        *top = count - lines;
+        if (pos - *top < lines) {
+            *cursor = pos - *top;
+        } else {
+            *cursor = lines - 1;
+        }
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_NormalDrawInit);
+/* from ovl/sub/work/port/WINCMN_CursorPosShusei2.c */
+/* Clamps a list's scroll top and cursor after the item count changed (two items per line). */
+void WINCMN_CursorPosShusei2(s32 *top, s32 *cursor, s32 lines, s32 count)
+{
+    s32 pos = *top + *cursor;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_TitleScrollDraw);
+    if (count == lines) {
+        *top = 0;
+        if (count * 2 - 1 < pos) {
+            *cursor = count * 2 - 1;
+        }
+    } else if (count * 2 < *top + lines * 2) {
+        *top = (count - lines) * 2;
+        if (pos - *top < lines * 2) {
+            *cursor = pos - *top;
+        } else {
+            *cursor = lines * 2 - 1;
+        }
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_TitleDraw);
+/* from ovl/sub/work/port/WINCMN_SetMSStatus.c */
+/* Reorders the 6 mobile suit slots: entries still present in the new list keep their order, new ones are appended. */
+void WINCMN_SetMSStatus(s8 *slots, s8 *list)
+{
+    s8 result[6];
+    s8 rest[6];
+    s32 count;
+    s32 i;
+    s32 j;
+
+    for (i = 0; i < 6; i++) {
+        result[i] = -1;
+        rest[i] = -1;
+    }
+    for (i = 0; i < 6; i++) {
+        if (list[i] == -1) {
+            break;
+        }
+        rest[i] = list[i];
+    }
+    count = 0;
+    for (i = 0; i < 6; i++) {
+        for (j = 0; j < 6; j++) {
+            if (rest[j] != -1 && rest[j] == slots[i]) {
+                result[count++] = slots[i];
+                rest[j] = -1;
+            }
+        }
+    }
+    for (i = 0; i < 6; i++) {
+        if (rest[i] != -1) {
+            result[count++] = rest[i];
+        }
+    }
+    for (i = 0; i < 6; i++) {
+        slots[i] = result[i];
+    }
+}
+
+/* from ovl/sub/work/port/WINCMN_SetCharaStatus.c */
+/* Reorders the 4 character slots: entries still present in the new list keep their order, new ones are appended. */
+void WINCMN_SetCharaStatus(s8 *slots, s8 *list)
+{
+    s8 result[4];
+    s8 rest[4];
+    s32 count;
+    s32 i;
+    s32 j;
+
+    for (i = 0; i < 4; i++) {
+        result[i] = -1;
+        rest[i] = -1;
+    }
+    for (i = 0; i < 4; i++) {
+        if (list[i] == -1) {
+            break;
+        }
+        rest[i] = list[i];
+    }
+    count = 0;
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 4; j++) {
+            if (rest[j] != -1 && rest[j] == slots[i]) {
+                result[count++] = slots[i];
+                rest[j] = -1;
+            }
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        if (rest[i] != -1) {
+            result[count++] = rest[i];
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        slots[i] = result[i];
+    }
+}
+
+/* from ovl/sub/work/port/WIN_TitleScrollDrawInit.c */
+/* Creates the prims of a window with a title bar and a scroll bar. */
+void WIN_TitleScrollDrawInit(WinNormalParam *param)
+{
+    WinDrawInitParam init;
+
+    func_00685930(param->unk38, param->unk3C, param->unk10, param->unk14);
+    func_00685AE0(param->unk3C + 0x1E, param->unk10, param->unk14);
+    func_00685CB8(param->unk38 + 0x48, param->unk24, param->unk28, param->unk2C, param->unk30, param->unk10);
+    init.unk0 = param->unk0;
+    init.unk4 = param->unk4;
+    init.unk8 = param->unk10;
+    init.unkC = param->unk14;
+    init.unk10 = 11;
+    init.unk14 = D_006A6BA8;
+    init.unk1C = param->unk38;
+    init.unk20 = (s32)param->unk3C;
+    init.unk18 = 0;
+    init.unk24 = 0;
+    init.unk28 = 0;
+    WIN_DrawInit(&init);
+}
+
+/* from ovl/sub/work/port/WIN_TitleDrawInit.c */
+/* Creates the prims of a window with a title bar. */
+void WIN_TitleDrawInit(WinNormalParam *param)
+{
+    WinDrawInitParam init;
+
+    func_00685930(param->unk38, param->unk3C, param->unk10, param->unk14);
+    func_00685AE0(param->unk3C + 0x1E, param->unk10, param->unk14);
+    init.unk0 = param->unk0;
+    init.unk4 = param->unk4;
+    init.unk8 = param->unk10;
+    init.unkC = param->unk14;
+    init.unk10 = 8;
+    init.unk14 = D_006A6BB8;
+    init.unk1C = param->unk38;
+    init.unk20 = (s32)param->unk3C;
+    init.unk18 = 0;
+    init.unk24 = 0;
+    init.unk28 = 0;
+    WIN_DrawInit(&init);
+}
+
+/* from ovl/sub/work/port/WIN_ScrollDrawInit.c */
+/* Creates the prims of a window with a scroll bar. */
+void WIN_ScrollDrawInit(WinNormalParam *param)
+{
+    WinDrawInitParam init;
+
+    func_00685930(param->unk38, param->unk3C, param->unk10, param->unk14);
+    func_00685CB8(param->unk38 + 0x48, param->unk24, param->unk28, param->unk2C, param->unk30, param->unk10);
+    init.unk0 = param->unk0;
+    init.unk4 = param->unk4;
+    init.unk8 = param->unk10;
+    init.unkC = param->unk14;
+    init.unk10 = 8;
+    init.unk14 = D_006A6BC8;
+    init.unk1C = param->unk38;
+    init.unk20 = (s32)param->unk3C;
+    init.unk18 = 0;
+    init.unk24 = 0;
+    init.unk28 = 0;
+    WIN_DrawInit(&init);
+}
+
+/* from ovl/sub/work/port/WIN_NormalDrawInit.c */
+/* Creates the prims of a plain window frame. */
+void WIN_NormalDrawInit(WinNormalParam *param)
+{
+    WinDrawInitParam init;
+
+    func_00685930(param->unk38, param->unk3C, param->unk10, param->unk14);
+    init.unk0 = param->unk0;
+    init.unk4 = param->unk4;
+    init.unk8 = param->unk10;
+    init.unkC = param->unk14;
+    init.unk10 = 5;
+    init.unk14 = D_006A6BC0;
+    init.unk1C = param->unk38;
+    init.unk20 = (s32)param->unk3C;
+    init.unk18 = 0;
+    init.unk24 = 0;
+    init.unk28 = 0;
+    WIN_DrawInit(&init);
+}
+
+/* from ovl/sub/work/port/WIN_TitleScrollDraw.c */
+/* Updates the eleven prims of a title window with scroll bar and places (or hides) the scroll bar knob. */
+void WIN_TitleScrollDraw(WinNormalParam *param)
+{
+    WincmnF4Param f4;
+    WincmnG4Param g4;
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    s32 g4Count;
+    s32 f4Count;
+    B3d2DDrawPrim *prim;
+    s32 knobHeight;
+
+    typeNo = 0;
+    g4Count = 0;
+    f4Count = 0;
+    i = 0;
+    id = param->unk4;
+    f4.bright = g4.bright = param->unk18;
+    f4.unk1C = g4.scale = 1.0f;
+    f4.alpha = g4.alpha = param->unk1C;
+    f4.x = g4.x = param->unk8 + param->unk10 / 2;
+    f4.y = g4.y = param->unkC + param->unk14 / 2;
+    f4.prio = g4.prio = param->unk20;
+    g4.offX = -param->unk10 / 2;
+    g4.offY = -param->unk14 / 2;
+    for (; i < 11; typeNo++, i++, id++) {
+        switch (D_006A6BA8[typeNo]) {
+        case 0:
+            f4.primId = id;
+            f4.data = (WincmnF4Data *)param->unk38 + f4Count;
+            WINCMN_DrawF4(&f4);
+            f4Count++;
+            break;
+        case 1:
+            g4.primId = id;
+            g4.data = (WincmnG4Data *)param->unk3C + g4Count;
+            WINCMN_DrawG4(&g4);
+            g4Count++;
+            break;
+        }
+    }
+    if (param->unk30 == param->unk2C) {
+        prim = B3D_Get2DDrawPrim(param->unk4 + 5);
+        prim->unk8 &= ~1;
+        prim = B3D_Get2DDrawPrim(param->unk4 + 6);
+        prim->unk8 &= ~1;
+        prim = B3D_Get2DDrawPrim(param->unk4 + 7);
+        prim->unk8 &= ~1;
+    } else {
+        prim = B3D_Get2DDrawPrim(param->unk4 + 7);
+        knobHeight = (s16)((WincmnLinkF4 *)param->unk38)[6].h + 8;
+        prim->unk34 = -((u16)((WincmnLinkF4 *)param->unk38)[6].y + -param->unk14 / 2 + (param->unk28 - knobHeight) * param->unk34 / (param->unk30 - param->unk2C));
+    }
+}
+
+/* from ovl/sub/work/port/WIN_TitleDraw.c */
+/* Updates the eight prims of a title window: position (centre of the window), brightness, alpha and priority. */
+void WIN_TitleDraw(WinNormalParam *param)
+{
+    WincmnF4Param f4;
+    WincmnG4Param g4;
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    s32 g4Count;
+    s32 f4Count;
+
+    typeNo = 0;
+    g4Count = 0;
+    f4Count = 0;
+    i = 0;
+    id = param->unk4;
+    f4.bright = g4.bright = param->unk18;
+    f4.unk1C = g4.scale = 1.0f;
+    f4.alpha = g4.alpha = param->unk1C;
+    f4.x = g4.x = param->unk8 + param->unk10 / 2;
+    f4.y = g4.y = param->unkC + param->unk14 / 2;
+    f4.prio = g4.prio = param->unk20;
+    g4.offX = -param->unk10 / 2;
+    g4.offY = -param->unk14 / 2;
+    for (; i < 8; typeNo++, i++, id++) {
+        switch (D_006A6BB8[typeNo]) {
+        case 0:
+            f4.primId = id;
+            f4.data = (WincmnF4Data *)param->unk38 + f4Count;
+            WINCMN_DrawF4(&f4);
+            f4Count++;
+            break;
+        case 1:
+            g4.primId = id;
+            g4.data = (WincmnG4Data *)param->unk3C + g4Count;
+            WINCMN_DrawG4(&g4);
+            g4Count++;
+            break;
+        }
+    }
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_ScrollDraw);
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_NormalDraw);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_TitleScrollDispON_OFF);
+/* from ovl/sub/work/port/WIN_TitleScrollDispON_OFF.c */
+/* Shows or hides the eleven draw prims of a title window with scroll bar. */
+void WIN_TitleScrollDispON_OFF(WinNormalParam *param, s32 on)
+{
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    B3d2DDrawPrim *prim;
+
+    typeNo = 0;
+    i = 0;
+    id = param->unk4;
+    for (; i < 11; typeNo++, i++, id++) {
+        switch (D_006A6BA8[typeNo]) {
+        case 0:
+            prim = B3D_Get2DDrawPrim(id);
+            if (on) {
+                prim->unk8 |= 1;
+            } else {
+                prim->unk8 &= ~1;
+            }
+            break;
+        case 1:
+            prim = B3D_Get2DDrawPrim(id);
+            if (on) {
+                prim->unk8 |= 1;
+            } else {
+                prim->unk8 &= ~1;
+            }
+            break;
+        }
+    }
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_NormalDispON_OFF);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_NormalDrawEnd);
+/* from ovl/sub/work/port/WIN_NormalDrawEnd.c */
+/* Unlinks the five draw prims of a normal window. */
+void WIN_NormalDrawEnd(WinNormalParam *param)
+{
+    s32 i;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00685930);
+    for (i = 0; i < 5; i++) {
+        B3D_UnLink2DDrawPrim(param->unk4 + i);
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00685AE0);
+/* from ovl/sub/work/port/func_00685930.c */
+/* Fills the prim definitions of a plain window: gradient background and the four frame edges. */
+void func_00685930(WincmnLinkF4 *frame, WincmnLinkG4 *back, s32 width, s32 height)
+{
+    back->color[0].r = 0;
+    back->color[0].g = 0x13;
+    back->color[0].b = 0x2F;
+    back->color[0].a = 0xCC;
+    back->color[1].r = 0;
+    back->color[1].g = 0x13;
+    back->color[1].b = 0x2F;
+    back->color[1].a = 0xCC;
+    back->color[2].r = 0;
+    back->color[2].g = 0x1B;
+    back->color[2].b = 0x42;
+    back->color[2].a = 0xCC;
+    back->color[3].r = 0;
+    back->color[3].g = 0x1B;
+    back->color[3].b = 0x42;
+    back->color[3].a = 0xCC;
+    back->x = 0;
+    back->y = 0;
+    back->w = width;
+    back->h = height;
+    back->unk18 = 0;
+    back->unk1A = 0x4904;
+    back->unk1C = 1;
+    back->unk1D = 3;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00685CB8);
+    frame->color.r = 0xC;
+    frame->color.g = 0x21;
+    frame->color.b = 0x59;
+    frame->color.a = 0xE6;
+    frame->x = 0;
+    frame->y = 0;
+    frame->w = 2;
+    frame->h = height;
+    frame->unkC = -1;
+    frame->unkE = 0x900;
+    frame->unk10 = 1;
+    frame->unk11 = 3;
+    frame++;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_DrawInit);
+    frame->color.r = 0xC;
+    frame->color.g = 0x21;
+    frame->color.b = 0x59;
+    frame->color.a = 0xE6;
+    frame->x = width - 2;
+    frame->y = 0;
+    frame->w = 2;
+    frame->h = height;
+    frame->unkC = -1;
+    frame->unkE = 0x900;
+    frame->unk10 = 1;
+    frame->unk11 = 3;
+    frame++;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_Draw);
+    frame->color.r = 0xC;
+    frame->color.g = 0x21;
+    frame->color.b = 0x59;
+    frame->color.a = 0xE6;
+    frame->x = 2;
+    frame->y = 0;
+    frame->w = width - 4;
+    frame->h = 2;
+    frame->unkC = -1;
+    frame->unkE = 0x900;
+    frame->unk10 = 1;
+    frame->unk11 = 3;
+    frame++;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_PadNyuryoku1);
+    frame->color.r = 0xC;
+    frame->color.g = 0x21;
+    frame->color.b = 0x59;
+    frame->color.a = 0xE6;
+    frame->x = 2;
+    frame->y = height - 2;
+    frame->w = width - 4;
+    frame->h = 2;
+    frame->unkC = -1;
+    frame->unkE = 0x900;
+    frame->unk10 = 1;
+    frame->unk11 = 3;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_PadNyuryoku2);
+/* from ovl/sub/work/port/func_00685AE0.c */
+/* Fills the prim definitions of a window title bar: the gradient bar and its upper and lower trim. */
+void func_00685AE0(WincmnLinkG4 *bar, s32 width, s32 height)
+{
+    bar->color[0].r = 0x27;
+    bar->color[0].g = 0x44;
+    bar->color[0].b = 0xA3;
+    bar->color[0].a = 0xFF;
+    bar->color[1].r = 0x27;
+    bar->color[1].g = 0x44;
+    bar->color[1].b = 0xA3;
+    bar->color[1].a = 0xFF;
+    bar->color[2].r = 0x4A;
+    bar->color[2].g = 0x94;
+    bar->color[2].b = 0xC6;
+    bar->color[2].a = 0xFF;
+    bar->color[3].r = 0x4A;
+    bar->color[3].g = 0x94;
+    bar->color[3].b = 0xC6;
+    bar->color[3].a = 0xFF;
+    bar->x = 6;
+    bar->y = 6;
+    bar->w = width - 12;
+    bar->h = 0x16;
+    bar->unk18 = -1;
+    bar->unk1A = 0x4904;
+    bar->unk1C = 1;
+    bar->unk1D = 3;
+    bar++;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_DrawCursor1);
+    bar->color[0].r = 5;
+    bar->color[0].g = 0x3D;
+    bar->color[0].b = 0x86;
+    bar->color[0].a = 0xFF;
+    bar->color[1].r = 5;
+    bar->color[1].g = 0x3D;
+    bar->color[1].b = 0x86;
+    bar->color[1].a = 0xFF;
+    bar->color[2].r = 6;
+    bar->color[2].g = 0x73;
+    bar->color[2].b = 0xC1;
+    bar->color[2].a = 0xFF;
+    bar->color[3].r = 6;
+    bar->color[3].g = 0x73;
+    bar->color[3].b = 0xC1;
+    bar->color[3].a = 0xFF;
+    bar->x = 6;
+    bar->y = 8;
+    bar->w = width - 12;
+    bar->h = 0x12;
+    bar->unk18 = -2;
+    bar->unk1A = 0x4904;
+    bar->unk1C = 1;
+    bar->unk1D = 3;
+    bar++;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_DrawCursor2);
+    bar->color[0].r = 5;
+    bar->color[0].g = 0x3D;
+    bar->color[0].b = 0x86;
+    bar->color[0].a = 0xFF;
+    bar->color[1].r = 5;
+    bar->color[1].g = 0x3D;
+    bar->color[1].b = 0x86;
+    bar->color[1].a = 0xFF;
+    bar->color[2].r = 6;
+    bar->color[2].g = 0x73;
+    bar->color[2].b = 0xC1;
+    bar->color[2].a = 0xFF;
+    bar->color[3].r = 6;
+    bar->color[3].g = 0x73;
+    bar->color[3].b = 0xC1;
+    bar->color[3].a = 0xFF;
+    bar->x = 6;
+    bar->y = height - 10;
+    bar->w = width - 12;
+    bar->h = 4;
+    bar->unk18 = -2;
+    bar->unk1A = 0x4904;
+    bar->unk1C = 1;
+    bar->unk1D = 3;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_CursorAnim);
+/* from ovl/sub/work/port/func_00685CB8.c */
+/* Fills the prim definitions of a window scroll bar: frame, trough and the thumb sized by shown/total. */
+void func_00685CB8(WincmnLinkF4 *part, s32 y, s32 height, s32 shown, s32 total, s32 width)
+{
+    part->color.r = 0x82;
+    part->color.g = 0x8C;
+    part->color.b = 0x91;
+    part->color.a = 0xFF;
+    part->x = width - 16;
+    part->y = y;
+    part->w = 12;
+    part->h = height;
+    part->unkC = -1;
+    part->unkE = 0x100;
+    part->unk10 = 1;
+    part->unk11 = 3;
+    part++;
+
+    part->color.r = 5;
+    part->color.g = 5;
+    part->color.b = 5;
+    part->color.a = 0xFF;
+    part->x = width - 14;
+    part->y = y + 2;
+    part->w = 8;
+    part->h = height - 4;
+    part->unkC = -2;
+    part->unkE = 0x900;
+    part->unk10 = 1;
+    part->unk11 = 3;
+    part++;
+
+    part->color.r = 0x82;
+    part->color.g = 0x8C;
+    part->color.b = 0x91;
+    part->color.a = 0xFF;
+    part->x = width - 12;
+    part->y = y + 4;
+    part->w = 4;
+    part->h = (height - 8) * shown / total;
+    part->unkC = -3;
+    part->unkE = 0x900;
+    part->unk10 = 1;
+    part->unk11 = 3;
+}
+
+/* from ovl/sub/work/port/WIN_DrawInit.c */
+/* Creates the 2D prims of a window from its part list (flat, gouraud, textured, gouraud textured), on the window's camera. */
+void WIN_DrawInit(WinDrawInitParam *param)
+{
+    s32 oldCamera;
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    s32 gt4Count;
+    s32 ft4Count;
+    s32 g4Count;
+    s32 f4Count;
+    WincmnLinkFT4 *ft4;
+    WincmnLinkGT4 *gt4;
+
+    typeNo = 0;
+    gt4Count = 0;
+    ft4Count = 0;
+    g4Count = 0;
+    f4Count = 0;
+    i = 0;
+    oldCamera = win_camH;
+    win_camH = param->unk0;
+    id = param->unk4;
+    for (; i < param->unk10; i++, typeNo++, id++) {
+        switch (param->unk14[typeNo]) {
+        case 0:
+            WINCMN_drawLinkF4((WincmnLinkF4 *)param->unk1C + f4Count, id, -param->unk8 / 2, -param->unkC / 2);
+            f4Count++;
+            break;
+        case 1:
+            WINCMN_drawLinkG4((WincmnLinkG4 *)param->unk20 + g4Count, id);
+            g4Count++;
+            break;
+        case 2:
+            ft4 = (WincmnLinkFT4 *)param->unk24 + ft4Count;
+            WINCMN_drawLinkFT4((WincmnTexRect *)param->unk18 + ft4->unk4, ft4, id, -param->unk8 / 2, -param->unkC / 2);
+            ft4Count++;
+            break;
+        case 3:
+            gt4 = (WincmnLinkGT4 *)param->unk28 + gt4Count;
+            WINCMN_drawLinkGT4((WincmnTexRect *)param->unk18 + *(s16 *)&gt4->pad10[0], gt4, id);
+            gt4Count++;
+            break;
+        }
+    }
+    win_camH = oldCamera;
+}
+
+/* from ovl/sub/work/port/WIN_Draw.c */
+/* Updates the 2D prims of a window from its part list: position (centre of the window), brightness, alpha and priority. */
+void WIN_Draw(WinDrawParam *param)
+{
+    WincmnF4Param f4;
+    WincmnG4Param g4;
+    WincmnFT4Param ft4;
+    WincmnGT4Param gt4;
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    s32 gt4Count;
+    s32 ft4Count;
+    s32 g4Count;
+    s32 f4Count;
+
+    typeNo = 0;
+    gt4Count = 0;
+    ft4Count = 0;
+    g4Count = 0;
+    f4Count = 0;
+    i = 0;
+    f4.unk1C = ft4.unk1C = g4.scale = gt4.scale = 1.0f;
+    f4.bright = ft4.bright = g4.bright = gt4.bright = param->unk18;
+    f4.alpha = ft4.alpha = g4.alpha = gt4.alpha = param->unk1C;
+    f4.prio = ft4.prio = g4.prio = gt4.prio = param->unk20;
+    f4.x = ft4.x = g4.x = gt4.x = param->unk8 + param->unk10 / 2;
+    f4.y = ft4.y = g4.y = gt4.y = param->unkC + param->unk14 / 2;
+    g4.offX = gt4.offX = -param->unk10 / 2;
+    g4.offY = gt4.offY = -param->unk14 / 2;
+    id = param->unk0;
+    for (; i < param->unk4; i++, typeNo++, id++) {
+        switch (param->unk38[typeNo]) {
+        case 0:
+            f4.primId = id;
+            f4.data = (WincmnF4Data *)param->unk24 + f4Count;
+            WINCMN_DrawF4(&f4);
+            f4Count++;
+            break;
+        case 1:
+            g4.primId = id;
+            g4.data = (WincmnG4Data *)param->unk28 + g4Count;
+            WINCMN_DrawG4(&g4);
+            g4Count++;
+            break;
+        case 2:
+            ft4.primId = id;
+            ft4.data = (WincmnFT4Data *)param->unk2C + ft4Count;
+            WINCMN_DrawFT4(&ft4);
+            ft4Count++;
+            break;
+        case 3:
+            gt4.primId = id;
+            gt4.data = (WincmnGT4Data *)param->unk30 + gt4Count;
+            gt4.tex = (WincmnGT4Tex *)param->unk34 + gt4.data->texNo;
+            WINCMN_DrawGT4(&gt4);
+            gt4Count++;
+            break;
+        }
+    }
+}
+
+/* from ovl/sub/work/port/WIN_PadNyuryoku1.c */
+/* Pad input of a one-column scrolling menu: moves the cursor/scroll position (up/down, page keys), plays the move sound and returns the pressed button code (-1 = none). */
+s32 WIN_PadNyuryoku1(WinPadWork *pad)
+{
+    s32 ret;
+    s32 maxScroll;
+
+    ret = -1;
+    if (sys_padRepeat[0] & 0x1000) {
+        if (pad->cursor == 1) {
+            if (pad->unk6 == 0) {
+                pad->cursor--;
+            } else {
+                pad->unk6--;
+            }
+        } else if (pad->cursor == 0) {
+            if (pad->unk6 == 0) {
+                if (sys_padTrig[0] & 0x1000) {
+                    pad->cursor = pad->unk0 - 1;
+                    pad->unk6 = pad->unk2 - pad->unk0;
+                    if (pad->unk6 < 0) {
+                        pad->unk6 = 0;
+                    }
+                }
+            } else {
+                pad->unk6--;
+            }
+        } else {
+            pad->cursor--;
+        }
+    } else if (sys_padRepeat[0] & 0x4000) {
+        if (pad->unk0 - 2 == pad->cursor) {
+            maxScroll = pad->unk2 - pad->unk0;
+            if (maxScroll < 0) {
+                maxScroll = 0;
+            }
+            if (maxScroll != pad->unk6) {
+                pad->unk6++;
+            } else {
+                pad->cursor++;
+            }
+        } else if (pad->unk0 - 1 == pad->cursor) {
+            maxScroll = pad->unk2 - pad->unk0;
+            if (maxScroll < 0) {
+                maxScroll = 0;
+            }
+            if (maxScroll == pad->unk6) {
+                if (sys_padTrig[0] & 0x4000) {
+                    pad->cursor = 0;
+                    pad->unk6 = 0;
+                }
+            } else {
+                pad->unk6++;
+            }
+        } else {
+            pad->cursor++;
+        }
+    } else if (sys_padTrig[0] & 1) {
+        if (pad->unk2 >= pad->unk0) {
+            if (pad->unk6 == 0) {
+                pad->cursor = 0;
+            } else {
+                pad->unk6 -= pad->unk0;
+                if (pad->unk6 < 0) {
+                    pad->unk6 = 0;
+                }
+            }
+        }
+    } else if (sys_padTrig[0] & 2) {
+        if (pad->unk2 >= pad->unk0) {
+            if (pad->unk6 == pad->unk2 - pad->unk0) {
+                pad->cursor = pad->unk0 - 1;
+            } else {
+                pad->unk6 += pad->unk0;
+                if (pad->unk6 > pad->unk2 - pad->unk0) {
+                    pad->unk6 = pad->unk2 - pad->unk0;
+                }
+            }
+        }
+    }
+    if (sys_padTrig[0] & 0x20) {
+        ret = 2;
+    } else if (sys_padTrig[0] & 0x40) {
+        ret = 1;
+    } else if (sys_padTrig[0] & 0x10) {
+        ret = 3;
+    } else if (sys_padTrig[0] & 8) {
+        ret = 6;
+    } else if (sys_padTrig[0] & 4) {
+        ret = 5;
+    } else if (sys_padTrig[0] & 2) {
+        ret = 8;
+    } else if (sys_padTrig[0] & 1) {
+        ret = 7;
+    }
+    if (pad->unk8 != pad->cursor || pad->unk4 != pad->unk6) {
+        SNDDRV_StartSound(0xFC);
+    }
+    pad->unk8 = pad->cursor;
+    pad->unk4 = pad->unk6;
+    return ret;
+}
+
+/* from ovl/sub/work/port/WIN_PadNyuryoku2.c */
+/* Pad input of a two-column scrolling menu: moves the cursor/scroll position (d-pad, page keys), plays the move sound and returns the pressed button code (-1 = none). */
+s32 WIN_PadNyuryoku2(WinPadWork *pad)
+{
+    s32 ret;
+    s32 maxScroll;
+    s32 lastPage;
+
+    ret = -1;
+    if (sys_padRepeat[0] & 0x1000) {
+        if (pad->cursor == 2 || pad->cursor == 3) {
+            if (pad->unk6 == 0) {
+                pad->cursor -= 2;
+            } else {
+                pad->unk6 -= 2;
+            }
+        } else if (pad->cursor < 2) {
+            if (pad->unk6 == 0) {
+                if (sys_padTrig[0] & 0x1000) {
+                    pad->unk6 = (pad->unk2 - pad->unk0) * 2;
+                    if (pad->unk6 < 0) {
+                        pad->unk6 = 0;
+                    }
+                    pad->cursor = (pad->cursor + pad->unk0 * 2 - 2) % (pad->unk0 * 2);
+                }
+            } else {
+                pad->unk6 -= 2;
+            }
+        } else {
+            pad->cursor -= 2;
+        }
+    } else if (sys_padRepeat[0] & 0x4000) {
+        if ((pad->unk0 - 2) * 2 == pad->cursor || (pad->unk0 - 2) * 2 + 1 == pad->cursor) {
+            maxScroll = pad->unk2 - pad->unk0;
+            if (maxScroll < 0) {
+                maxScroll = 0;
+            }
+            if (maxScroll * 2 == pad->unk6) {
+                pad->cursor += 2;
+            } else {
+                pad->unk6 += 2;
+            }
+        } else if ((pad->unk0 - 1) * 2 == pad->cursor || (pad->unk0 - 1) * 2 + 1 == pad->cursor) {
+            maxScroll = pad->unk2 - pad->unk0;
+            if (maxScroll < 0) {
+                maxScroll = 0;
+            }
+            if (maxScroll * 2 == pad->unk6) {
+                if (sys_padTrig[0] & 0x4000) {
+                    pad->unk6 = 0;
+                    pad->cursor &= 1;
+                }
+            } else {
+                pad->unk6 += 2;
+            }
+        } else {
+            pad->cursor += 2;
+        }
+    } else if (sys_padRepeat[0] & 0x8000) {
+        if (pad->cursor == 0) {
+            if (pad->unk6 == 0) {
+                if (sys_padTrig[0] & 0x8000) {
+                    pad->unk6 = (pad->unk2 - pad->unk0) * 2;
+                    if (pad->unk6 < 0) {
+                        pad->unk6 = 0;
+                    }
+                    pad->cursor = pad->unk0 * 2 - 1;
+                }
+            } else {
+                pad->cursor = 1;
+                pad->unk6 -= 2;
+            }
+        } else if (pad->cursor == 2) {
+            if (pad->unk6 != 0) {
+                pad->unk6 -= 2;
+                pad->cursor++;
+            } else {
+                pad->cursor--;
+            }
+        } else {
+            pad->cursor--;
+        }
+    } else if (sys_padRepeat[0] & 0x2000) {
+        if (pad->unk0 * 2 - 1 == pad->cursor) {
+            maxScroll = pad->unk2 - pad->unk0;
+            if (maxScroll < 0) {
+                maxScroll = 0;
+            }
+            if (maxScroll * 2 == pad->unk6) {
+                if (sys_padTrig[0] & 0x2000) {
+                    pad->unk6 = 0;
+                    pad->cursor = 0;
+                }
+            } else {
+                pad->unk6 += 2;
+                pad->cursor--;
+            }
+        } else if (pad->unk0 * 2 - 3 == pad->cursor) {
+            maxScroll = pad->unk2 - pad->unk0;
+            if (maxScroll < 0) {
+                maxScroll = 0;
+            }
+            if (maxScroll * 2 != pad->unk6) {
+                pad->unk6 += 2;
+                pad->cursor--;
+            } else {
+                pad->cursor++;
+            }
+        } else {
+            pad->cursor++;
+        }
+    } else if (sys_padTrig[0] & 1) {
+        if (pad->unk2 >= pad->unk0) {
+            if (pad->unk6 == 0) {
+                pad->cursor = 0;
+            } else {
+                pad->unk6 -= pad->unk0 * 2;
+                if (pad->unk6 < 0) {
+                    pad->unk6 = 0;
+                }
+            }
+        }
+    } else if (sys_padTrig[0] & 2) {
+        if (pad->unk2 >= pad->unk0) {
+            lastPage = (pad->unk2 - pad->unk0) * 2;
+            if (pad->unk6 == lastPage) {
+                pad->cursor = pad->unk0 * 2 - 1;
+            } else {
+                pad->unk6 += pad->unk0 * 2;
+                if (pad->unk6 > lastPage) {
+                    pad->unk6 = lastPage;
+                }
+            }
+        }
+    } else if (sys_padTrig[0] & 0x20) {
+        ret = 2;
+    } else if (sys_padTrig[0] & 0x40) {
+        ret = 1;
+    } else if (sys_padTrig[0] & 0x10) {
+        ret = 3;
+    } else if (sys_padTrig[0] & 8) {
+        ret = 6;
+    } else if (sys_padTrig[0] & 4) {
+        ret = 5;
+    } else if (sys_padTrig[0] & 2) {
+        ret = 8;
+    } else if (sys_padTrig[0] & 1) {
+        ret = 7;
+    }
+    if (pad->unk8 != pad->cursor || pad->unk4 != pad->unk6) {
+        SNDDRV_StartSound(0xFC);
+    }
+    pad->unk8 = pad->cursor;
+    pad->unk4 = pad->unk6;
+    return ret;
+}
+
+/* from ovl/sub/work/port/WIN_DrawCursor1.c */
+/* Places the list cursor bar on the selected line and pulses its corner colours with the 64-frame cursor animation. */
+void WIN_DrawCursor1(WinCursorParam *param)
+{
+    WinG4Def *def = (WinG4Def *)param->unk24;
+    u8 alpha = param->alpha;
+    s32 top = param->y + def->y + param->cursor * param->lineHeight;
+    B3d2DDrawQuad *quad = (B3d2DDrawQuad *)B3D_Get2DDrawPrim(param->prim);
+
+    quad->y[1] = quad->y[0] = top;
+    quad->y[3] = quad->y[2] = top + def->h;
+    if (param->anim < 32) {
+        quad->colors[0].r = def->colors[0].r * param->anim / 32 * alpha / 255;
+        quad->colors[1].r = def->colors[3].r * param->anim / 32 * alpha / 255;
+        quad->colors[2].r = def->colors[2].r * param->anim / 32 * alpha / 255;
+        quad->colors[3].r = def->colors[1].r * param->anim / 32 * alpha / 255;
+        quad->colors[0].g = def->colors[0].g * param->anim / 32 * alpha / 255;
+        quad->colors[1].g = def->colors[3].g * param->anim / 32 * alpha / 255;
+        quad->colors[2].g = def->colors[2].g * param->anim / 32 * alpha / 255;
+        quad->colors[3].g = def->colors[1].g * param->anim / 32 * alpha / 255;
+        quad->colors[0].b = def->colors[0].b * param->anim / 32 * alpha / 255;
+        quad->colors[1].b = def->colors[3].b * param->anim / 32 * alpha / 255;
+        quad->colors[2].b = def->colors[2].b * param->anim / 32 * alpha / 255;
+        quad->colors[3].b = def->colors[1].b * param->anim / 32 * alpha / 255;
+    } else {
+        quad->colors[0].r = def->colors[0].r * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[1].r = def->colors[3].r * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[2].r = def->colors[2].r * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[3].r = def->colors[1].r * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[0].g = def->colors[0].g * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[1].g = def->colors[3].g * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[2].g = def->colors[2].g * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[3].g = def->colors[1].g * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[0].b = def->colors[0].b * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[1].b = def->colors[3].b * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[2].b = def->colors[2].b * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[3].b = def->colors[1].b * (64 - param->anim) / 32 * alpha / 255;
+    }
+}
+
+/* from ovl/sub/work/port/WIN_DrawCursor2.c */
+/* Places the cursor of a two-column list on the selected cell and pulses its corner colours with the 64-frame cursor animation. */
+void WIN_DrawCursor2(WinCursorParam *param)
+{
+    WinG4Def *def = (WinG4Def *)param->unk24;
+    s32 left = param->x + def->x + (param->cursor & 1) * (def->w + 8);
+    s32 top = param->y + def->y + param->cursor / 2 * param->lineHeight;
+    u8 alpha = param->alpha;
+    B3d2DDrawQuad *quad = (B3d2DDrawQuad *)B3D_Get2DDrawPrim(param->prim);
+
+    quad->x[0] = left;
+    quad->y[0] = top;
+    quad->x[1] = left + def->w;
+    quad->y[1] = top;
+    quad->x[2] = quad->x[1];
+    quad->y[2] = top + def->h;
+    quad->x[3] = left;
+    quad->y[3] = quad->y[2];
+    if (param->anim < 32) {
+        quad->colors[0].r = def->colors[0].r * param->anim / 32 * alpha / 255;
+        quad->colors[1].r = def->colors[3].r * param->anim / 32 * alpha / 255;
+        quad->colors[2].r = def->colors[2].r * param->anim / 32 * alpha / 255;
+        quad->colors[3].r = def->colors[1].r * param->anim / 32 * alpha / 255;
+        quad->colors[0].g = def->colors[0].g * param->anim / 32 * alpha / 255;
+        quad->colors[1].g = def->colors[3].g * param->anim / 32 * alpha / 255;
+        quad->colors[2].g = def->colors[2].g * param->anim / 32 * alpha / 255;
+        quad->colors[3].g = def->colors[1].g * param->anim / 32 * alpha / 255;
+        quad->colors[0].b = def->colors[0].b * param->anim / 32 * alpha / 255;
+        quad->colors[1].b = def->colors[3].b * param->anim / 32 * alpha / 255;
+        quad->colors[2].b = def->colors[2].b * param->anim / 32 * alpha / 255;
+        quad->colors[3].b = def->colors[1].b * param->anim / 32 * alpha / 255;
+    } else {
+        quad->colors[0].r = def->colors[0].r * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[1].r = def->colors[3].r * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[2].r = def->colors[2].r * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[3].r = def->colors[1].r * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[0].g = def->colors[0].g * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[1].g = def->colors[3].g * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[2].g = def->colors[2].g * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[3].g = def->colors[1].g * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[0].b = def->colors[0].b * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[1].b = def->colors[3].b * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[2].b = def->colors[2].b * (64 - param->anim) / 32 * alpha / 255;
+        quad->colors[3].b = def->colors[1].b * (64 - param->anim) / 32 * alpha / 255;
+    }
+}
+
+/* from ovl/sub/work/port/WIN_CursorAnim.c */
+/* Fades the cursor quad's four corner colours in and out over a 64-frame cycle, scaled by alpha. */
+void WIN_CursorAnim(s32 primId, B3dRGBA *colors, s32 frame, s32 alpha)
+{
+    WinQuadPrim *quad = (WinQuadPrim *)B3D_Get2DDrawPrim(primId);
+
+    if (frame < 0x20) {
+        quad->color[0].r = colors[0].r * frame / 32 * alpha / 255;
+        quad->color[1].r = colors[3].r * frame / 32 * alpha / 255;
+        quad->color[2].r = colors[2].r * frame / 32 * alpha / 255;
+        quad->color[3].r = colors[1].r * frame / 32 * alpha / 255;
+        quad->color[0].g = colors[0].g * frame / 32 * alpha / 255;
+        quad->color[1].g = colors[3].g * frame / 32 * alpha / 255;
+        quad->color[2].g = colors[2].g * frame / 32 * alpha / 255;
+        quad->color[3].g = colors[1].g * frame / 32 * alpha / 255;
+        quad->color[0].b = colors[0].b * frame / 32 * alpha / 255;
+        quad->color[1].b = colors[3].b * frame / 32 * alpha / 255;
+        quad->color[2].b = colors[2].b * frame / 32 * alpha / 255;
+        quad->color[3].b = colors[1].b * frame / 32 * alpha / 255;
+    } else {
+        quad->color[0].r = colors[0].r * (0x40 - frame) / 32 * alpha / 255;
+        quad->color[1].r = colors[3].r * (0x40 - frame) / 32 * alpha / 255;
+        quad->color[2].r = colors[2].r * (0x40 - frame) / 32 * alpha / 255;
+        quad->color[3].r = colors[1].r * (0x40 - frame) / 32 * alpha / 255;
+        quad->color[0].g = colors[0].g * (0x40 - frame) / 32 * alpha / 255;
+        quad->color[1].g = colors[3].g * (0x40 - frame) / 32 * alpha / 255;
+        quad->color[2].g = colors[2].g * (0x40 - frame) / 32 * alpha / 255;
+        quad->color[3].g = colors[1].g * (0x40 - frame) / 32 * alpha / 255;
+        quad->color[0].b = colors[0].b * (0x40 - frame) / 32 * alpha / 255;
+        quad->color[1].b = colors[3].b * (0x40 - frame) / 32 * alpha / 255;
+        quad->color[2].b = colors[2].b * (0x40 - frame) / 32 * alpha / 255;
+        quad->color[3].b = colors[1].b * (0x40 - frame) / 32 * alpha / 255;
+    }
+}
 
 /* from ovl/sub/work/n019/BaseWindowOpen.c */
 /* Registers the base window task with the given priority and marks its work as freshly opened. */
@@ -5555,7 +7208,12 @@ void func_00688568(Task *task)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_PilotInfoWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_PilotInfoWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_PilotInfoWinInit(void)
+{
+    D_006C3AB0 = NULL;
+}
 
 /* from ovl/sub/work/n023/SUBGAMEN_PilotInfoWinOpen.c */
 /* Opens the pilot info window for a character: registers its task and clears the work. */
@@ -5607,9 +7265,20 @@ void SUBGAMEN_PilotInfoWinChangeChara(u8 chara)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_PilotInfoWinClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_PilotInfoWinClose.c */
+void SUBGAMEN_PilotInfoWinClose(void)
+{
+    PilotInfoWinWork *work = (PilotInfoWinWork *)D_006C3AB0->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_PilotInfoWinIsEnd);
+    work->state = 4;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_PilotInfoWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_PilotInfoWinIsEnd(void)
+{
+    return D_006C3AB0 == NULL;
+}
 
 /* from ovl/sub/work/n023/SUBGAMEN_PilotInfoWinReset.c */
 /* Closes the pilot info window: cancels the pending read, frees the textures and deletes the task. */
@@ -5921,7 +7590,12 @@ void CHARFACE_LoadStart(void)
     work->readId = -1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", CHARFACE_IsEndLoad);
+/* from ovl/sub/work/port/CHARFACE_IsEndLoad.c */
+/* Returns 1 when the info window task is gone. */
+s32 CHARFACE_IsEndLoad(void)
+{
+    return D_006A6F60 == NULL;
+}
 
 /* from ovl/sub/work/n025/func_0068A698.c */
 /* Task: loads the two face textures of every party slot that has a character and no texture yet. */
@@ -6002,7 +7676,12 @@ void CHARFACE_DelTexture(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CharaPanelInit);
+/* from ovl/sub/work/port/SUBGAMEN_CharaPanelInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_CharaPanelInit(void)
+{
+    D_006C3AB8 = NULL;
+}
 
 /* from ovl/sub/work/n025/SUBGAMEN_CharaPanelOpen.c */
 /* Starts the party panel task and assigns the first draw prim of every front-row and back-row entry. */
@@ -6041,11 +7720,23 @@ void SUBGAMEN_CharaPanelSelectChara(s32 chara)
     ((CharaPanelWork *)D_006C3AB8->state)->selChara = chara;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CharaPanelSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_CharaPanelSuspendON.c */
+void SUBGAMEN_CharaPanelSuspendON(void)
+{
+    CharaPanelWork *work = (CharaPanelWork *)D_006C3AB8->state;
+
+    work->unk14 = 1;
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CharaPanelSuspendOFF);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CharaPanelSetChangeMode);
+/* from ovl/sub/work/recovered/SUBGAMEN_CharaPanelSetChangeMode.c */
+void SUBGAMEN_CharaPanelSetChangeMode(void)
+{
+    CharaPanelWork *work = (CharaPanelWork *)D_006C3AB8->state;
+
+    work->changeMode = 1;
+}
 
 /* from ovl/sub/work/n025/SUBGAMEN_CharaPanelResetChangeMode.c */
 /* Leaves the member-swap mode of the party panel. */
@@ -6054,7 +7745,13 @@ void SUBGAMEN_CharaPanelResetChangeMode(void)
     ((CharaPanelWork *)D_006C3AB8->state)->changeMode = 0;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CharaPanelClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_CharaPanelClose.c */
+void SUBGAMEN_CharaPanelClose(void)
+{
+    CharaPanelWork *work = (CharaPanelWork *)D_006C3AB8->state;
+
+    work->state = 5;
+}
 
 /* from ovl/sub/work/n025/SUBGAMEN_CharaPanelGetInfo.c */
 /* Reports the result of the party panel: decided slot, selected character, and whether it is done (1) or waiting (0). */
@@ -6071,9 +7768,25 @@ void SUBGAMEN_CharaPanelGetInfo(s32 *info)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CharaPanelIsEnd);
+/* from ovl/sub/work/port/SUBGAMEN_CharaPanelIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_CharaPanelIsEnd(void)
+{
+    return D_006C3AB8 == NULL;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CharaPanelReset);
+/* from ovl/sub/work/port/SUBGAMEN_CharaPanelReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_CharaPanelReset(void)
+{
+    if (D_006C3AB8 != NULL) {
+        if (((InfowWork *)D_006C3AB8->state)->state != 0) {
+            func_0068C130();
+        }
+        SYS_DelTask(D_006C3AB8);
+        D_006C3AB8 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n025/SUBGAMEN_CharaPanelDrawInit.c */
 /* Creates the draw prims of one party panel entry (type 0 = front row, 1 = back row) and sets its number and face texture. */
@@ -6706,11 +8419,23 @@ void SUBGAMEN_CmdPanelOpen(s32 selCmd)
     D_006C3AC0 = 1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CmdPanelSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_CmdPanelSuspendON.c */
+void SUBGAMEN_CmdPanelSuspendON(void)
+{
+    CmdPanelWork *work = (CmdPanelWork *)D_006C3ABC->state;
+
+    work->unk1C = 1;
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CmdPanelSuspendOFF);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CmdPanelClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_CmdPanelClose.c */
+void SUBGAMEN_CmdPanelClose(void)
+{
+    CmdPanelWork *work = (CmdPanelWork *)D_006C3ABC->state;
+
+    work->state = 4;
+}
 
 /* from ovl/sub/work/n027/SUBGAMEN_CmdPanelGetInfo.c */
 /* Reports the result of the command panel: decision (-1 while open) and the selected command. */
@@ -6722,9 +8447,25 @@ void SUBGAMEN_CmdPanelGetInfo(s32 *info)
     info[1] = work->selCmd;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CmdPanelIsEnd);
+/* from ovl/sub/work/port/SUBGAMEN_CmdPanelIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_CmdPanelIsEnd(void)
+{
+    return D_006C3ABC == NULL;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CmdPanelReset);
+/* from ovl/sub/work/port/SUBGAMEN_CmdPanelReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_CmdPanelReset(void)
+{
+    if (D_006C3ABC != NULL) {
+        if (((InfowWork *)D_006C3ABC->state)->state != 0) {
+            func_0068D258();
+        }
+        SYS_DelTask(D_006C3ABC);
+        D_006C3ABC = NULL;
+    }
+}
 
 /* from ovl/sub/work/n028/func_0068CB08.c */
 /* Command panel task: moves the cursor, handles decide/cancel, slides the command plates in and draws the panel, the command names and the blinking cursor. */
@@ -6880,71 +8621,821 @@ void func_0068D258(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", INFOW_Init);
+/* from ovl/sub/work/port/INFOW_Init.c */
+/* Clears the info window task pointer. */
+void INFOW_Init(void)
+{
+    D_006C3EC8 = NULL;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", INFOW_Open);
+/* from ovl/sub/work/port/INFOW_Open.c */
+/* Opens the info window with message msgNo (or just changes the message when it is already open). */
+void INFOW_Open(s32 msgNo, s32 *args)
+{
+    InfowWork *work;
+    Task *task;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", INFOW_SetDamageMessage);
+    if (D_006C3EC8 != NULL) {
+        work = (InfowWork *)D_006C3EC8->state;
+        INFOW_ChangeMessage(msgNo, args);
+        work->state = 1;
+    } else {
+        task = SYS_RgstTask(func_0068DBF8, 0x20, 0xFE);
+        work = (InfowWork *)task->state;
+        D_006C3EC8 = task;
+        work->state = 0;
+        work->suspend = 0;
+        work->fade = 0;
+        work->slide = 4;
+        work->msgNo = -1;
+        work->camera = 3;
+        INFOW_ChangeMessage(msgNo, args);
+        func_0068DB80();
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", INFOW_ChangeMessage);
+/* from ovl/sub/work/port/INFOW_SetDamageMessage.c */
+/* Sets the info window text to "Total <n> Damage" / "Average <n> Damage" (n in full-width digits, at most 4). */
+void INFOW_SetDamageMessage(s32 kind, s32 damage)
+{
+    u8 digits[16];
+    char prefix[2][9] = { "Total ", "Average " };
+    char num[16];
+    char buf[0x200];
+    f32 size[4];
+    InfowWork *work;
+    s32 value;
+    s32 rest;
+    s32 count;
+    s32 i;
+    s32 j;
+    s32 pos;
+    s32 len;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", INFOW_SuspendON);
+    work = (InfowWork *)D_006C3EC8->state;
+    value = -damage;
+    strcpy(buf, prefix[kind]);
+    count = 0;
+    pos = 0;
+    for (i = 1; i < 5; i++) {
+        digits[pos++] = value % 10;
+        count++;
+        rest = value / 10;
+        if (rest == 0) {
+            break;
+        }
+        value = rest;
+    }
+    pos = 0;
+    for (i = count - 1; i >= 0; i--) {
+        num[pos++] = 0x82;
+        num[pos++] = digits[i] + 0x4F;
+    }
+    num[pos] = 0;
+    strcat(buf, num);
+    strcat(buf, " Damage");
+    strcpy(D_006C3AC8[0], buf);
+    FSF_SetDispArea(0, 0xB, 0x200, 0x22, 0);
+    FSF_SetFont(0);
+    FSF_CalDispSize(&size[0], NULL, NULL, D_006C3AC8[0]);
+    if (size[0] + 16.0f > 496.0f) {
+        work->wait = 60;
+        len = strlen(D_006C3AC8[0]);
+        for (j = 11; j >= 0; j--) {
+            D_006C3AC8[0][len++] = ' ';
+        }
+        D_006C3AC8[0][len] = 0;
+        FSF_CalDispSize(&size[0], NULL, NULL, D_006C3AC8[0]);
+        strcpy(D_006C3AC8[1], D_006C3AC8[0]);
+        work->width = size[0];
+        work->scrollX[0] = 16;
+        work->lineCount = 2;
+        work->scrollX[1] = size[0] + work->scrollX[0];
+    } else {
+        work->wait = -1;
+        work->lineCount = 1;
+        work->scrollX[0] = 16;
+    }
+    work->regionPrint = 1;
+    work->hasMessage = 1;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", INFOW_SuspendOFF);
+/* from ovl/sub/work/port/INFOW_ChangeMessage.c */
+/* Sets the info window text to message msgNo; with args, Shift-JIS "(yen)insert(name)" tags are replaced by names looked up from args. */
+void INFOW_ChangeMessage(s32 msgNo, s32 *args)
+{
+    char name[0x80];
+    char buf[0x200];
+    f32 width;
+    InfowWork *work;
+    char *src;
+    s32 len;
+    s32 i;
+    s32 pos;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", INFOW_Close);
+    work = (InfowWork *)D_006C3EC8->state;
+    if ((u32)msgNo >= 0x355) {
+        msgNo = -1;
+    }
+    if (msgNo == -1) {
+        work->msgNo = msgNo;
+        work->hasMessage = 0;
+        return;
+    }
+    if (work->msgNo == msgNo && args == NULL) {
+        return;
+    }
+    if ((u32)(msgNo - 0x59) < 0xC || (u32)(msgNo - 0x66) < 0xB) {
+        work->regionPrint = 1;
+    } else {
+        work->regionPrint = 0;
+    }
+    if (args != NULL) {
+        src = infow_msgTbl[msgNo];
+        len = 0;
+        while (*src != 0) {
+            if (strncmp(src, "\201\217\221\175\223\374\201\151", 8) == 0) { /* SJIS "(yen)insert(" opens a tag */
+                src += 8;
+                for (i = 0; strncmp(src, "\201\152", 2) != 0; i++, src++) { /* SJIS ")" closes it */
+                    name[i] = *src;
+                }
+                name[i] = 0;
+                src += 2;
+                if (strcmp(name, "\203\134\201\133\203\147\203\201\203\152\203\205\201\133") == 0) { /* "sort menu" */
+                    strncpy(buf + len, D_006A7AC0[*args], strlen(D_006A7AC0[*args]));
+                    len += strlen(D_006A7AC0[*args++]);
+                } else if (strcmp(name, "\216\300\215\163\225\220\212\355") == 0) { /* "weapon used" */
+                    strncpy(buf + len, (char *)0x1FDF2FC + *args * 0x28, strlen((char *)0x1FDF2FC + *args * 0x28));
+                    len += strlen((char *)0x1FDF2FC + *args++ * 0x28);
+                } else if (strcmp(name, "\216\300\215\163\203\165\201\133\203\130\203\147\213\132") == 0) { /* "boost attack used" */
+                    strncpy(buf + len, (char *)0x1FEF024 + *args * 0x23, strlen((char *)0x1FEF024 + *args * 0x23));
+                    len += strlen((char *)0x1FEF024 + *args++ * 0x23);
+                } else if (strcmp(name, "\216\300\215\163\203\145\203\116\203\152\203\142\203\116") == 0) { /* "technique used" */
+                    strncpy(buf + len, (char *)0x1FEE6D8 + *args * 0x22, strlen((char *)0x1FEE6D8 + *args * 0x22));
+                    len += strlen((char *)0x1FEE6D8 + *args++ * 0x22);
+                } else if (strcmp(name, "\216\300\215\163\203\101\203\103\203\145\203\200") == 0) { /* "item used" */
+                    strncpy(buf + len, (char *)0x1FDF2FC + *args * 0x28, strlen((char *)0x1FDF2FC + *args * 0x28));
+                    len += strlen((char *)0x1FDF2FC + *args++ * 0x28);
+                }
+            } else {
+                buf[len++] = *src++;
+            }
+        }
+        buf[len] = 0;
+    } else {
+        strcpy(buf, infow_msgTbl[msgNo]);
+    }
+    strcpy(D_006C3AC8[0], buf);
+    FSF_SetDispArea(0, 0xB, 0x200, 0x22, 0);
+    FSF_SetFont(0);
+    FSF_CalDispSize(&width, NULL, NULL, D_006C3AC8[0]);
+    if (width + 16.0f > 496.0f) {
+        work->wait = 60;
+        pos = strlen(D_006C3AC8[0]);
+        for (i = 11; i >= 0; i--) {
+            D_006C3AC8[0][pos++] = ' ';
+        }
+        D_006C3AC8[0][pos] = 0;
+        FSF_CalDispSize(&width, NULL, NULL, D_006C3AC8[0]);
+        strcpy(D_006C3AC8[1], D_006C3AC8[0]);
+        work->width = width;
+        work->scrollX[0] = 16;
+        work->lineCount = 2;
+        work->scrollX[1] = width + work->scrollX[0];
+    } else {
+        work->wait = -1;
+        work->lineCount = 1;
+        work->scrollX[0] = 16;
+    }
+    work->hasMessage = 1;
+    work->msgNo = msgNo;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", INFOW_IsEnd);
+/* from ovl/sub/work/port/INFOW_SuspendON.c */
+/* Makes the info window slide away while something else is shown. */
+void INFOW_SuspendON(void)
+{
+    ((InfowWork *)D_006C3EC8->state)->suspend = 1;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", INFOW_Reset);
+/* from ovl/sub/work/port/INFOW_SuspendOFF.c */
+/* Lets the info window slide back in. */
+void INFOW_SuspendOFF(void)
+{
+    ((InfowWork *)D_006C3EC8->state)->suspend = 0;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068DB80);
+/* from ovl/sub/work/recovered/INFOW_Close.c */
+void INFOW_Close(void)
+{
+    InfowWork *work = (InfowWork *)D_006C3EC8->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068DBF8);
+    work->state = 2;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068DCD8);
+/* from ovl/sub/work/port/INFOW_IsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 INFOW_IsEnd(void)
+{
+    return D_006C3EC8 == NULL;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068DF60);
+/* from ovl/sub/work/port/INFOW_Reset.c */
+/* Removes the info window task and its draw prims. */
+void INFOW_Reset(void)
+{
+    if (D_006C3EC8 != NULL) {
+        if (((InfowWork *)D_006C3EC8->state)->state != 0) {
+            func_0068DF60();
+        }
+        SYS_DelTask(D_006C3EC8);
+        D_006C3EC8 = NULL;
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_ItemSortWinInit);
+/* from ovl/sub/work/port/func_0068DB80.c */
+/* Creates the draw prims of the info window frame. */
+void func_0068DB80(void)
+{
+    WinDrawInitParam param;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_ItemSortWinOpen);
+    param.unk0 = ((InfowWork *)D_006C3EC8->state)->camera;
+    param.unk4 = 0x262;
+    param.unk8 = 0x200;
+    param.unkC = 0x22;
+    param.unk10 = 5;
+    param.unk14 = D_006A7AB8;
+    param.unk18 = 0;
+    param.unk1C = NULL;
+    param.unk20 = (s32)D_006A7A20;
+    param.unk24 = 0;
+    param.unk28 = 0;
+    WIN_DrawInit(&param);
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_ItemSortWinSuspendON);
+/* from ovl/sub/work/port/func_0068DBF8.c */
+/* Info window task: runs the open/close fade and the suspend slide, then draws. */
+void func_0068DBF8(Task *task)
+{
+    InfowWork *work = (InfowWork *)D_006C3EC8->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_ItemSortWinSuspendOFF);
+    if (work->state == 0) {
+        work->state = 1;
+    }
+    if (work->suspend == 1) {
+        if (work->slide > 0) {
+            work->slide--;
+        }
+    } else if (work->slide < 4) {
+        work->slide++;
+    }
+    if (work->state < 2) {
+        if (work->fade < 8) {
+            work->fade = 8;
+        }
+    } else if (work->state == 2) {
+        if (work->fade > 0) {
+            work->fade = 0;
+        }
+        if (work->fade == 0) {
+            work->state = 3;
+        }
+    }
+    if (work->state == 3) {
+        INFOW_Reset();
+    } else {
+        func_0068DCD8(work);
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_ItemSortWinClose);
+/* from ovl/sub/work/port/func_0068DCD8.c */
+/* Draws the info window frame and its (scrolling) message. */
+void func_0068DCD8(InfowWork *work)
+{
+    WinDrawParam param;
+    u8 alpha = work->fade * 255 / 8; /* open/close fade */
+    u8 color = work->slide * 127 / 4 - 0x80; /* dimmed while suspended */
+    s32 oldCamera;
+    s32 i;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_ItemSortWinGetInfo);
+    param.unk0 = 0x262;
+    param.unk4 = 5;
+    param.unk8 = 0;
+    param.unkC = 0xB;
+    param.unk10 = 0x200;
+    param.unk14 = 0x22;
+    param.unk18 = color;
+    param.unk1C = alpha;
+    param.unk20 = 0x8A;
+    param.unk24 = NULL;
+    param.unk28 = (s32)D_006A7A20;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = 0;
+    param.unk38 = D_006A7AB8;
+    WIN_Draw(&param);
+    if (work->hasMessage) {
+        if (work->wait > 0) {
+            work->wait--;
+        }
+        if (work->wait == 0) {
+            work->scrollX[0] -= 2;
+            work->scrollX[1] -= 2;
+            if (work->scrollX[0] + work->width < 0) {
+                work->scrollX[0] = work->scrollX[1] + work->width;
+            }
+            if (work->scrollX[1] + work->width < 0) {
+                work->scrollX[1] = work->scrollX[0] + work->width;
+            }
+        }
+        FSF_SetDispArea(0, 0xB, 0x200, 0x22, 0);
+        FSF_SetFont(0);
+        FSF_SetPriority(0x8C);
+        FSF_SetFontColor(color, color, color, alpha);
+        oldCamera = FSF_ChangeCamera(work->camera);
+        if (!work->regionPrint) {
+            for (i = 0; i < work->lineCount; i++) {
+                if (work->scrollX[i] <= 0x200) {
+                    FSF_MoveFocus(1, work->scrollX[i], 6.0f);
+                    FSF_Print("%s", D_006C3AC8[i]);
+                }
+            }
+        } else {
+            FSF_SetRegion(0, 0x200, 2);
+            FSF_MoveFocus(1, 0.0f, 6.0f);
+            FSF_PrintRegion("%s", D_006C3AC8[0]);
+            FSF_SetRegion(0, 0, 0);
+        }
+        FSF_ChangeCamera(oldCamera);
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_ItemSortWinIsEnd);
+/* from ovl/sub/work/port/func_0068DF60.c */
+/* Unlinks the five 2D draw prims of the info window frame. */
+void func_0068DF60(void)
+{
+    s32 id;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_ItemSortWinReset);
+    for (id = 0x262; id < 0x267; id++) {
+        B3D_UnLink2DDrawPrim(id);
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068E138);
+/* from ovl/sub/work/port/SUBGAMEN_ItemSortWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_ItemSortWinInit(void)
+{
+    D_006C3F78 = NULL;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068E248);
+/* from ovl/sub/work/port/SUBGAMEN_ItemSortWinOpen.c */
+/* Opens the item sort window: re-opens the existing task or registers a new one and resets its work. */
+void SUBGAMEN_ItemSortWinOpen(void)
+{
+    ItemSortWinWork *work;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_ItemSortWinSort);
+    if (D_006C3F78 != NULL) {
+        work = (ItemSortWinWork *)D_006C3F78->state;
+        work->state = 2;
+        work->result = -1;
+        return;
+    }
+    D_006C3F78 = SYS_RgstTask(func_0068E248, sizeof(ItemSortWinWork), 0x9E);
+    if (D_006C3F78 == NULL) {
+        PS2_SysError2("SUBGAMEN_ITEMSORTWIN_OPEN::RGST TASK FAILED\n");
+    }
+    work = (ItemSortWinWork *)D_006C3F78->state;
+    work->state = 0;
+    work->closing = 0;
+    work->cursorAnim = 0;
+    work->pad.unk6 = 0;
+    work->pad.unk4 = 0;
+    work->pad.cursor = 0;
+    work->pad.unk8 = 0;
+    work->fade = 4;
+    work->result = -1;
+    work->pad.unk0 = 9;
+    work->pad.unk2 = 9;
+    work->camera = 3;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", sortItem_Aiueo);
+/* from ovl/sub/work/port/SUBGAMEN_ItemSortWinSuspendON.c */
+/* Suspends the item sort window (sets the flag at 0x10, named closing in the shared struct). */
+void SUBGAMEN_ItemSortWinSuspendON(void)
+{
+    ((ItemSortWinWork *)D_006C3F78->state)->closing = 1;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068E930);
+/* from ovl/sub/work/port/SUBGAMEN_ItemSortWinSuspendOFF.c */
+/* Resumes the item sort window and clears its result. */
+void SUBGAMEN_ItemSortWinSuspendOFF(void)
+{
+    ItemSortWinWork *work = (ItemSortWinWork *)D_006C3F78->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068EAA0);
+    work->state = 1;
+    work->closing = 0;
+    work->result = -1;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068EB18);
+/* from ovl/sub/work/recovered/SUBGAMEN_ItemSortWinClose.c */
+void SUBGAMEN_ItemSortWinClose(void)
+{
+    ItemSortWinWork *work = (ItemSortWinWork *)D_006C3F78->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068EC00);
+    work->state = 4;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068EC78);
+/* from ovl/sub/work/port/SUBGAMEN_ItemSortWinGetInfo.c */
+/* Returns the result of the item sort window and the selected entry (pad.unk6 + pad.cursor). */
+void SUBGAMEN_ItemSortWinGetInfo(s32 *info)
+{
+    ItemSortWinWork *work = (ItemSortWinWork *)D_006C3F78->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068ED30);
+    info[0] = work->result;
+    info[1] = work->pad.unk6 + work->pad.cursor;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068ED68);
+/* from ovl/sub/work/port/SUBGAMEN_ItemSortWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_ItemSortWinIsEnd(void)
+{
+    return D_006C3F78 == NULL;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KaizoLvInfoWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_ItemSortWinReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_ItemSortWinReset(void)
+{
+    if (D_006C3F78 != NULL) {
+        if (((InfowWork *)D_006C3F78->state)->state != 0) {
+            func_0068ED68();
+        }
+        SYS_DelTask(D_006C3F78);
+        D_006C3F78 = NULL;
+    }
+}
+
+/* from ovl/sub/work/port/func_0068E138.c */
+/* Creates the frame and the inner panel of the item sort window. */
+void func_0068E138(void)
+{
+    WinDrawInitParam init;
+    ItemSortWinWork *work;
+
+    work = (ItemSortWinWork *)D_006C3F78->state;
+    D_006C3F38.unk0 = work->camera;
+    D_006C3F38.unk4 = 0x53A;
+    D_006C3F38.unk8 = 0xE;
+    D_006C3F38.unkC = 0x3E;
+    D_006C3F38.unk10 = 0xED;
+    D_006C3F38.unk14 = 0xE9;
+    D_006C3F38.unk1C = 0xFF;
+    D_006C3F38.unk18 = 0xFF;
+    D_006C3F38.unk20 = 0x9E;
+    D_006C3F38.unk24 = 0;
+    D_006C3F38.unk28 = 0;
+    D_006C3F38.unk2C = 9;
+    D_006C3F38.unk30 = 9;
+    D_006C3F38.unk34 = 0;
+    D_006C3F38.unk38 = D_006C3ED0;
+    D_006C3F38.unk3C = D_006C3F18;
+    WIN_NormalDrawInit(&D_006C3F38);
+    init.unk0 = work->camera;
+    init.unk4 = 0x53F;
+    init.unk8 = 0xED;
+    init.unkC = 0xE9;
+    init.unk10 = 1;
+    init.unk14 = D_006A7B08;
+    init.unk18 = 0;
+    init.unk1C = 0;
+    init.unk20 = (s32)D_006A7AE8;
+    init.unk24 = 0;
+    init.unk28 = 0;
+    WIN_DrawInit(&init);
+}
+
+/* from ovl/sub/work/port/func_0068E248.c */
+/* Task of the item sort window: handles the menu input, fades the window in/out and draws the nine sort modes. */
+void func_0068E248(Task *task)
+{
+    WinCursorParam cursor;
+    WinDrawParam param;
+    ItemSortWinWork *work;
+    s32 ret;
+    s32 alpha;
+    s32 prevCamera;
+    s32 i;
+    s32 y;
+
+    work = (ItemSortWinWork *)task->state;
+    switch (work->state) {
+    case 0:
+        func_0068E138();
+        work->state = 1;
+        break;
+    case 1:
+        ret = WIN_PadNyuryoku1(&work->pad);
+        if (ret == 2) {
+            work->result = 2;
+            work->state = 2;
+            SNDDRV_StartSound(0xFE);
+        } else if (ret == 1) {
+            work->result = 1;
+            work->state = 2;
+            SUBGAMEN_ItemSortWinSort(work->pad.cursor);
+            SNDDRV_StartSound(0xFD);
+        }
+        break;
+    case 2:
+        break;
+    }
+    if (work->state == 4) {
+        SUBGAMEN_ItemSortWinReset();
+        return;
+    }
+    if (work->closing == 1) {
+        if (work->fade > 0) {
+            work->fade--;
+        }
+        work->cursorAnim = 0x20;
+    } else {
+        if (work->fade < 4) {
+            work->fade++;
+        }
+        work->cursorAnim = (work->cursorAnim + 1) % 64;
+    }
+    alpha = work->fade * 127 / 4 + 0x80;
+    D_006C3F38.unk18 = alpha;
+    WIN_NormalDraw(&D_006C3F38);
+    param.unk0 = 0x53F;
+    param.unk4 = 1;
+    param.unk8 = 0xE;
+    param.unkC = 0x3E;
+    param.unk10 = 0xED;
+    param.unk14 = 0xE9;
+    param.unk18 = alpha;
+    param.unk1C = 0xFF;
+    param.unk20 = 0x9E;
+    param.unk24 = 0;
+    param.unk28 = (s32)D_006A7AE8;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = 0;
+    param.unk38 = D_006A7B08;
+    WIN_Draw(&param);
+    cursor.prim = 0x53F;
+    cursor.x = 0xE;
+    cursor.y = 0x3E;
+    cursor.w = 0xED;
+    cursor.h = 0xE9;
+    cursor.alpha = alpha;
+    cursor.cursor = work->pad.cursor;
+    cursor.lineHeight = 0x18;
+    cursor.anim = work->cursorAnim;
+    cursor.unk24 = D_006A7AE8;
+    WIN_DrawCursor1(&cursor);
+    FSF_SetDispArea(0xE, 0x3E, 0xED, 0xE9, 0);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0xA0);
+    FSF_SetFontColor(alpha, alpha, alpha, 0xFF);
+    prevCamera = FSF_ChangeCamera(work->camera);
+    y = 0xD;
+    for (i = 0; i < 9; i++) {
+        FSF_MoveFocus(1, 19.0f, y);
+        FSF_Print("%s", D_006A7B10[i]);
+        y += 0x18;
+    }
+    FSF_ChangeCamera(prevCamera);
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_ItemSortWinSort.c */
+/* Sorts the item list of the save data: modes 7/8 by name, modes 0-6 put that item group first. */
+void SUBGAMEN_ItemSortWinSort(s32 mode)
+{
+    u16 list[0x3D7];
+    u16 bucket[7][0x3D7];
+    s32 count[7];
+    s32 num;
+    s32 i;
+    s32 j;
+    s32 group;
+    s32 out;
+
+    /* compact the list: drop the empty (0xFFFF) entries */
+    out = 0;
+    for (i = 0; i < 0x3D7; i++) {
+        if (ITEMSORT_FIXED->list[i] != 0xFFFF) {
+            list[out++] = ITEMSORT_FIXED->list[i];
+        }
+    }
+    num = out;
+    if (mode == 7) {
+        sortItem_Aiueo(list, 0, num - 1);
+        func_0068ED30(list, 0, num);
+    } else if (mode == 8) {
+        sortItem_Aiueo(list, 0, num - 1);
+        func_0068EAA0(list, 0, num - 1);
+        func_0068ED30(list, 0, num);
+    } else {
+        func_0068EC00(list, 0, num - 1);
+        for (i = 0; i < 7; i++) {
+            count[i] = 0;
+        }
+        /* distribute the items over the seven groups (the unused "out = 0" is needed for the match) */
+        for (i = 0, out = 0; i < num; i++) {
+            switch (ITEMSORT_FIXED->item[list[i]].kind) {
+            case 0:
+                if (ITEMSORT_PARTS_TYPE(list[i]) < 3) {
+                    group = 0;
+                } else if (ITEMSORT_PARTS_TYPE(list[i]) == 3) {
+                    group = 1;
+                } else if (ITEMSORT_PARTS_TYPE(list[i]) == 4 || ITEMSORT_PARTS_TYPE(list[i]) == 5) {
+                    group = 2;
+                } else if (ITEMSORT_PARTS_TYPE(list[i]) == 6) {
+                    group = 3;
+                } else if (ITEMSORT_PARTS_TYPE(list[i]) == 7) {
+                    group = 3;
+                }
+                break;
+            case 1:
+                group = 4;
+                break;
+            case 2:
+                group = 6;
+                if (ITEMSORT_FIXED->weapon[ITEMSORT_FIXED->item[list[i]].no].type >= 6) {
+                    group = 5;
+                }
+                break;
+            }
+            bucket[group][count[group]] = list[i];
+            count[group]++;
+        }
+        /* write the chosen group first, then the others in order */
+        out = 0;
+        for (i = 0; i < count[mode]; i++) {
+            ITEMSORT_FIXED->list[out++] = bucket[mode][i];
+        }
+        for (i = 0; i < 7; i++) {
+            if (i != mode) {
+                for (j = 0; j < count[i]; j++) {
+                    ITEMSORT_FIXED->list[out++] = bucket[i][j];
+                }
+            }
+        }
+    }
+    for (i = num; i < 0x3D7; i++) {
+        ITEMSORT_FIXED->list[i] = 0xFFFF;
+    }
+}
+
+/* from ovl/sub/work/port/sortItem_Aiueo.c */
+/* Quicksorts list[left..right] (item numbers) by item name. */
+void sortItem_Aiueo(u16 *list, s32 left, s32 right)
+{
+    s32 mid;
+
+    if (left < right) {
+        mid = func_0068E930(list, left, right);
+        sortItem_Aiueo(list, left, mid - 1);
+        sortItem_Aiueo(list, mid + 1, right);
+    }
+}
+
+/* from ovl/sub/work/port/func_0068E930.c */
+/* Quicksort partition by item name (pivot = list[right]); returns the final index of the pivot. */
+s32 func_0068E930(u16 *list, s32 left, s32 right)
+{
+    s32 i;
+    s32 j;
+    u16 tmp;
+
+    i = left - 1;
+    j = right;
+    for (;;) {
+        while (strcmp(ITEMSORT_ITEM[list[++i]].name, ITEMSORT_ITEM[list[right]].name) < 0) {
+        }
+        while (--j > i && strcmp(ITEMSORT_ITEM[list[j]].name, ITEMSORT_ITEM[list[right]].name) > 0) {
+        }
+        if (i >= j) {
+            break;
+        }
+        tmp = list[i];
+        list[i] = list[j];
+        list[j] = tmp;
+    }
+    tmp = list[i];
+    list[i] = list[right];
+    list[right] = tmp;
+    return i;
+}
+
+/* from ovl/sub/work/port/func_0068EAA0.c */
+/* Quicksorts list[left..right] (item numbers) by item name. */
+void func_0068EAA0(u16 *list, s32 left, s32 right)
+{
+    s32 mid;
+
+    if (left < right) {
+        mid = func_0068EB18(list, left, right);
+        func_0068EAA0(list, left, mid - 1);
+        func_0068EAA0(list, mid + 1, right);
+    }
+}
+
+/* from ovl/sub/work/port/func_0068EB18.c */
+/* Quicksort partition of an item id list, descending by each item's count in the item box; returns the pivot's final index. */
+s32 func_0068EB18(u16 *list, s32 lo, s32 hi)
+{
+    s32 i = lo - 1;
+    s32 j = hi;
+    u16 tmp;
+
+    for (;;) {
+        while (GLB_ITEM_BOX->count[list[hi]] < GLB_ITEM_BOX->count[list[++i]]) {
+        }
+        while (i < --j && GLB_ITEM_BOX->count[list[j]] < GLB_ITEM_BOX->count[list[hi]]) {
+        }
+        if (i >= j) {
+            break;
+        }
+        tmp = list[i];
+        list[i] = list[j];
+        list[j] = tmp;
+    }
+    tmp = list[i];
+    list[i] = list[hi];
+    list[hi] = tmp;
+    return i;
+}
+
+/* from ovl/sub/work/port/func_0068EC00.c */
+/* Quicksorts list[left..right] (item numbers) by item name. */
+void func_0068EC00(u16 *list, s32 left, s32 right)
+{
+    s32 mid;
+
+    if (left < right) {
+        mid = func_0068EC78(list, left, right);
+        func_0068EC00(list, left, mid - 1);
+        func_0068EC00(list, mid + 1, right);
+    }
+}
+
+/* from ovl/sub/work/port/func_0068EC78.c */
+/* Quicksort partition of a u16 list in ascending order; returns the pivot's final index. */
+s32 func_0068EC78(u16 *list, s32 lo, s32 hi)
+{
+    s32 i = lo - 1;
+    s32 j = hi;
+    u16 tmp;
+
+    for (;;) {
+        while (list[++i] < list[hi]) {
+        }
+        while (i < --j && list[j] > list[hi]) {
+        }
+        if (i >= j) {
+            break;
+        }
+        tmp = list[i];
+        list[i] = list[j];
+        list[j] = tmp;
+    }
+    tmp = list[i];
+    list[i] = list[hi];
+    list[hi] = tmp;
+    return i;
+}
+
+/* from ovl/sub/work/port/func_0068ED30.c */
+/* Copies count ids into the item box id list starting at index. */
+void func_0068ED30(u16 *src, s32 index, s32 count)
+{
+    s32 i;
+
+    for (i = 0; i < count; i++) {
+        GLB_ITEM_BOX->id[index + i] = src[i];
+    }
+}
+
+/* from ovl/sub/work/port/func_0068ED68.c */
+/* Unlinks the 2D draw primitives 0x53A-0x53F. */
+void func_0068ED68(void)
+{
+    s32 id;
+
+    for (id = 0x53A; id < 0x540; id++) {
+        B3D_UnLink2DDrawPrim(id);
+    }
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_KaizoLvInfoWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_KaizoLvInfoWinInit(void)
+{
+    D_006C4028 = NULL;
+}
 
 /* from ovl/sub/work/n028/SUBGAMEN_KaizoLvInfoWinOpen.c */
 /* Starts the upgrade level info window task for a unit at the given position (or reopens the existing one). */
@@ -6972,17 +9463,57 @@ void SUBGAMEN_KaizoLvInfoWinOpen(s32 unit, s32 x, s32 y)
     work->priority = 0x94;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KaizoLvInfoWinChangeChara);
+/* from ovl/sub/work/recovered/SUBGAMEN_KaizoLvInfoWinChangeChara.c */
+void SUBGAMEN_KaizoLvInfoWinChangeChara(s32 chara)
+{
+    KaizoLvInfoWinWork *work = (KaizoLvInfoWinWork *)D_006C4028->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KaizoLvInfoWinSuspendON);
+    work->unk4 = chara;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KaizoLvInfoWinSuspendOFF);
+/* from ovl/sub/work/recovered/SUBGAMEN_KaizoLvInfoWinSuspendON.c */
+void SUBGAMEN_KaizoLvInfoWinSuspendON(void)
+{
+    KaizoLvInfoWinWork *work = (KaizoLvInfoWinWork *)D_006C4028->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KaizoLvInfoWinClose);
+    work->unk2 = 1;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KaizoLvInfoWinIsEnd);
+/* from ovl/sub/work/recovered/SUBGAMEN_KaizoLvInfoWinSuspendOFF.c */
+void SUBGAMEN_KaizoLvInfoWinSuspendOFF(void)
+{
+    KaizoLvInfoWinWork *work = (KaizoLvInfoWinWork *)D_006C4028->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KaizoLvInfoWinReset);
+    work->unk2 = 0;
+}
+
+/* from ovl/sub/work/recovered/SUBGAMEN_KaizoLvInfoWinClose.c */
+void SUBGAMEN_KaizoLvInfoWinClose(void)
+{
+    KaizoLvInfoWinWork *work = (KaizoLvInfoWinWork *)D_006C4028->state;
+
+    work->state = 4;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_KaizoLvInfoWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_KaizoLvInfoWinIsEnd(void)
+{
+    return D_006C4028 == NULL;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_KaizoLvInfoWinReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_KaizoLvInfoWinReset(void)
+{
+    if (D_006C4028 != NULL) {
+        if (((InfowWork *)D_006C4028->state)->state != 0) {
+            func_0068F508();
+        }
+        SYS_DelTask(D_006C4028);
+        D_006C4028 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n028/func_0068EF28.c */
 /* Sets up the upgrade level info window's frame and its contents panel. */
@@ -7139,25 +9670,295 @@ void func_0068F508(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KakuninWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_KakuninWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_KakuninWinInit(void)
+{
+    D_006A7EE8 = NULL;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KakuninWinOpen);
+/* from ovl/sub/work/port/SUBGAMEN_KakuninWinOpen.c */
+/* Opens the confirmation window: registers its task and copies the message and choices. */
+void SUBGAMEN_KakuninWinOpen(KakuninWinParam *param)
+{
+    s32 widths[4] = { 0, 0, 0x70, 0x70 };
+    KakuninWinWork *work;
+    s32 i;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KakuninWinClose);
+    if (D_006A7EE8 != NULL) {
+        SUBGAMEN_KakuninWinReset();
+    }
+    D_006A7EE8 = SYS_RgstTask(func_0068F8C8, 0x48, 0xFA);
+    work = (KakuninWinWork *)D_006A7EE8->state;
+    work->result = -1;
+    work->state = 0;
+    work->type = param->type;
+    work->unk28 = param->unk0;
+    work->choiceCount = param->choiceCount;
+    work->width = widths[param->choiceCount];
+    if (param->msg16 != NULL) {
+        u16 *src = param->msg16;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KakuninWinGetInfo);
+        for (i = 0; i < 8 && src != NULL && *src != 0xFFFF; i++, src++) {
+            work->msg[i] = *src;
+        }
+        work->msg[i] = 0xFFFF;
+    }
+    if (param->msg32 != NULL) {
+        s32 *src = param->msg32;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KakuninWinIsEnd);
+        for (i = 0; i < 8 && src != NULL && *src != 0xFFFF; i++, src++) {
+            work->msg[i] = *src;
+        }
+        work->msg[i] = 0xFFFF;
+    }
+    work->unk44 = 3;
+    for (i = 0; i < work->choiceCount; i++) {
+        work->choice[i] = param->choice[i];
+    }
+    func_0068F7B0();
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_KakuninWinReset);
+/* from ovl/sub/work/recovered/SUBGAMEN_KakuninWinClose.c */
+void SUBGAMEN_KakuninWinClose(void)
+{
+    KakuninWinWork *work = (KakuninWinWork *)D_006A7EE8->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068F7B0);
+    work->state = 4;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068F8C8);
+/* from ovl/sub/work/port/SUBGAMEN_KakuninWinGetInfo.c */
+/* Returns the confirmation window's result and type. */
+void SUBGAMEN_KakuninWinGetInfo(KakuninWinInfo *info)
+{
+    KakuninWinWork *work = (KakuninWinWork *)D_006A7EE8->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0068FE88);
+    info->result = work->result;
+    info->type = work->type;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterChargeWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_KakuninWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_KakuninWinIsEnd(void)
+{
+    return D_006A7EE8 == NULL;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_KakuninWinReset.c */
+/* Removes the confirmation window: unlinks its primitives and deletes its task. */
+void SUBGAMEN_KakuninWinReset(void)
+{
+    if (D_006A7EE8 != NULL) {
+        func_0068FE88();
+        SYS_DelTask(D_006A7EE8);
+        D_006A7EE8 = NULL;
+    }
+}
+
+/* from ovl/sub/work/port/func_0068F7B0.c */
+/* Sets up the confirmation window's frame and its cursor panel. */
+void func_0068F7B0(void)
+{
+    WinDrawInitParam init;
+    KakuninWinWork *work = (KakuninWinWork *)D_006A7EE8->state;
+
+    D_006C4098.unk0 = work->unk44;
+    D_006C4098.unk4 = 0x267;
+    D_006C4098.unk8 = 0x70;
+    D_006C4098.unkC = 0x59;
+    D_006C4098.unk10 = 0x120;
+    D_006C4098.unk14 = 0xC3;
+    D_006C4098.unk1C = 0xFF;
+    D_006C4098.unk18 = 0xFF;
+    D_006C4098.unk20 = 0xB2;
+    D_006C4098.unk24 = 0;
+    D_006C4098.unk28 = 0;
+    D_006C4098.unk2C = 9;
+    D_006C4098.unk30 = 9;
+    D_006C4098.unk34 = 0;
+    D_006C4098.unk38 = D_006C4030;
+    D_006C4098.unk3C = D_006C4078;
+    WIN_NormalDrawInit(&D_006C4098);
+    D_006A7EA0[9] = work->width;
+    init.unk0 = work->unk44;
+    init.unk4 = 0x26C;
+    init.unk8 = 0x120;
+    init.unkC = 0xC3;
+    init.unk10 = 1;
+    init.unk14 = D_006A7EC0;
+    init.unk18 = 0;
+    init.unk1C = NULL;
+    init.unk20 = (s32)D_006A7EA0;
+    init.unk24 = 0;
+    init.unk28 = 0;
+    WIN_DrawInit(&init);
+}
+
+/* from ovl/sub/work/port/func_0068F8C8.c */
+/* Confirmation window task: moves the cursor, handles decide/cancel and draws the message (with inserted names) and the choices. */
+void func_0068F8C8(Task *task)
+{
+    WinCursorParam cursorParam;
+    WinDrawParam drawParam;
+    char text[0x200];
+    s32 tagLen;
+    s32 oldCamera;
+    KakuninWinWork *work = (KakuninWinWork *)task->state;
+    char *src;
+    s32 argNo;
+    s32 pos;
+    s32 found;
+    s32 i;
+    s32 nameLen;
+
+    switch (work->state) {
+    case 0:
+        work->state = 1;
+        break;
+    case 1:
+        if (work->choiceCount >= 2) {
+            if (sys_padRepeat[0] & 0x1000) {
+                if (work->type != 0 || (sys_padTrig[0] & 0x1000)) {
+                    work->type = (work->type + work->choiceCount - 1) % work->choiceCount;
+                    SNDDRV_StartSound(0xFC);
+                }
+            } else if (sys_padRepeat[0] & 0x4000) {
+                if (work->type != work->choiceCount - 1 || (sys_padTrig[0] & 0x4000)) {
+                    work->type = (work->type + 1) % work->choiceCount;
+                    SNDDRV_StartSound(0xFC);
+                }
+            }
+            if (sys_padTrig[0] & 0x20) {
+                work->state = work->result = 2;
+                SNDDRV_StartSound(0xFE);
+            } else if (sys_padTrig[0] & 0x40) {
+                work->result = 1;
+                work->state = 2;
+                SNDDRV_StartSound(0xFD);
+            }
+        } else {
+            if (sys_padTrig[0] & 0x20) {
+                work->state = work->result = 2;
+                SNDDRV_StartSound(0xFE);
+            } else if (sys_padTrig[0] & 0x40) {
+                work->result = 1;
+                work->state = 2;
+                SNDDRV_StartSound(0xFD);
+            }
+        }
+        break;
+    case 2:
+        break;
+    }
+    WIN_NormalDraw(&D_006C4098);
+    if (work->choiceCount >= 2) {
+        drawParam.unk0 = 0x26C;
+        drawParam.unk4 = 1;
+        drawParam.unk8 = 0x70;
+        drawParam.unkC = 0x59;
+        drawParam.unk10 = 0x120;
+        drawParam.unk14 = 0xC3;
+        drawParam.unk18 = 0xFF;
+        drawParam.unk1C = 0xFF;
+        drawParam.unk20 = 0xB2;
+        drawParam.unk24 = NULL;
+        drawParam.unk28 = (s32)D_006A7EA0;
+        drawParam.unk2C = 0;
+        drawParam.unk30 = 0;
+        drawParam.unk34 = 0;
+        drawParam.unk38 = D_006A7EC0;
+        WIN_Draw(&drawParam);
+        cursorParam.prim = 0x26C;
+        cursorParam.x = 0x70;
+        cursorParam.y = 0x59;
+        cursorParam.w = 0x120;
+        cursorParam.h = 0xC3;
+        cursorParam.alpha = 0xFF;
+        cursorParam.cursor = work->type;
+        cursorParam.lineHeight = 0x18;
+        cursorParam.anim = 0x20;
+        cursorParam.unk24 = (u8 *)D_006A7EA0;
+        WIN_DrawCursor1(&cursorParam);
+    }
+    if (work->state == 4) {
+        SUBGAMEN_KakuninWinReset();
+        return;
+    }
+    FSF_SetDispArea(0x70, 0x59, 0x120, 0xC3, 0xF);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0xB4);
+    FSF_SetFontColor(0xFF, 0xFF, 0xFF, 0xFF);
+    oldCamera = FSF_ChangeCamera(work->unk44);
+    pos = 0;
+    src = (char *)work->unk28;
+    argNo = 0;
+    while (*src != 0) {
+        found = 0;
+        for (i = 0; i < 8; i++) {
+            tagLen = strlen(D_006A7EC8[i]);
+            if (strncmp(src, D_006A7EC8[i], tagLen) == 0) {
+                found = 1;
+                break;
+            }
+        }
+        if (found) {
+            if (i == 6) {
+                if (work->msg[argNo] >= 0) {
+                    nameLen = strlen((char *)(0x01FDEDA8 + work->msg[argNo] * 0x7C));
+                    strncpy(text + pos, (char *)(0x01FDEDA8 + work->msg[argNo] * 0x7C), nameLen);
+                } else {
+                    nameLen = strlen((char *)(0x01FDDB90 + -work->msg[argNo] * 0x48));
+                    strncpy(text + pos, (char *)(0x01FDDB90 + -work->msg[argNo] * 0x48), nameLen);
+                }
+            } else if (i == 7) {
+                nameLen = strlen((char *)(0x01FDE880 + work->msg[argNo] * 0x78));
+                strncpy(text + pos, (char *)(0x01FDE880 + work->msg[argNo] * 0x78), nameLen);
+            } else {
+                nameLen = strlen((char *)(0x01FDF2FC + work->msg[argNo] * 0x28));
+                strncpy(text + pos, (char *)(0x01FDF2FC + work->msg[argNo] * 0x28), nameLen);
+            }
+            pos += nameLen;
+            argNo++;
+            src += tagLen;
+        } else {
+            text[pos++] = *src++;
+        }
+    }
+    text[pos] = 0;
+    FSF_MoveFocus(1, 15.0f, 19.0f);
+    FSF_Print("%s", text);
+    FSF_ChangeCamera(oldCamera);
+    FSF_SetDispArea(0x70, 0x59, 0x120, 0xC3, 0);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0xB4);
+    FSF_SetFontColor(0xFF, 0xFF, 0xFF, 0xFF);
+    oldCamera = FSF_ChangeCamera(work->unk44);
+    for (i = 0; i < work->choiceCount; i++) {
+        FSF_MoveFocus(1, 15.0f, work->width + 2 + i * 0x18);
+        FSF_Print("%s", (char *)work->choice[i]);
+    }
+    FSF_ChangeCamera(oldCamera);
+}
+
+/* from ovl/sub/work/port/func_0068FE88.c */
+/* Unlinks the confirmation window's 2D draw primitives (0x267-0x26C). */
+void func_0068FE88(void)
+{
+    s32 prim;
+
+    for (prim = 0x267; prim < 0x26D; prim++) {
+        B3D_UnLink2DDrawPrim(prim);
+    }
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_MasterChargeWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_MasterChargeWinInit(void)
+{
+    D_006C41D8 = NULL;
+}
 
 /* from ovl/sub/work/n029/SUBGAMEN_MasterChargeWinOpen.c */
 /* Starts the mastered charge attack list window task for a party slot (or reopens the existing one). */
@@ -7182,17 +9983,57 @@ void SUBGAMEN_MasterChargeWinOpen(u8 chara)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterChargeWinChangeChara);
+/* from ovl/sub/work/recovered/SUBGAMEN_MasterChargeWinChangeChara.c */
+void SUBGAMEN_MasterChargeWinChangeChara(u8 chara)
+{
+    MasterChargeWinWork *work = (MasterChargeWinWork *)D_006C41D8->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterChargeWinSuspendON);
+    work->chara = chara;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterChargeWinSuspendOFF);
+/* from ovl/sub/work/recovered/SUBGAMEN_MasterChargeWinSuspendON.c */
+void SUBGAMEN_MasterChargeWinSuspendON(void)
+{
+    MasterChargeWinWork *work = (MasterChargeWinWork *)D_006C41D8->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterChargeWinClose);
+    work->closing = 1;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterChargeWinIsEnd);
+/* from ovl/sub/work/recovered/SUBGAMEN_MasterChargeWinSuspendOFF.c */
+void SUBGAMEN_MasterChargeWinSuspendOFF(void)
+{
+    MasterChargeWinWork *work = (MasterChargeWinWork *)D_006C41D8->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterChargeWinReset);
+    work->closing = 0;
+}
+
+/* from ovl/sub/work/recovered/SUBGAMEN_MasterChargeWinClose.c */
+void SUBGAMEN_MasterChargeWinClose(void)
+{
+    MasterChargeWinWork *work = (MasterChargeWinWork *)D_006C41D8->state;
+
+    work->state = 4;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_MasterChargeWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_MasterChargeWinIsEnd(void)
+{
+    return D_006C41D8 == NULL;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_MasterChargeWinReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_MasterChargeWinReset(void)
+{
+    if (D_006C41D8 != NULL) {
+        if (((InfowWork *)D_006C41D8->state)->state != 0) {
+            func_00690488();
+        }
+        SYS_DelTask(D_006C41D8);
+        D_006C41D8 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n029/func_00690020.c */
 /* Sets up the master charge window's titled frame. */
@@ -7318,21 +10159,66 @@ void func_00690488(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterTechWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_MasterTechWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_MasterTechWinInit(void)
+{
+    D_006C42E0 = NULL;
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterTechWinOpen);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterTechWinChangeChara);
+/* from ovl/sub/work/recovered/SUBGAMEN_MasterTechWinChangeChara.c */
+void SUBGAMEN_MasterTechWinChangeChara(u8 chara)
+{
+    MasterTechWinWork *work = (MasterTechWinWork *)D_006C42E0->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterTechWinSuspendON);
+    work->chara = chara;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterTechWinSuspendOFF);
+/* from ovl/sub/work/recovered/SUBGAMEN_MasterTechWinSuspendON.c */
+void SUBGAMEN_MasterTechWinSuspendON(void)
+{
+    MasterTechWinWork *work = (MasterTechWinWork *)D_006C42E0->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterTechWinClose);
+    work->closing = 1;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterTechWinIsEnd);
+/* from ovl/sub/work/recovered/SUBGAMEN_MasterTechWinSuspendOFF.c */
+void SUBGAMEN_MasterTechWinSuspendOFF(void)
+{
+    MasterTechWinWork *work = (MasterTechWinWork *)D_006C42E0->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterTechWinReset);
+    work->closing = 0;
+}
+
+/* from ovl/sub/work/recovered/SUBGAMEN_MasterTechWinClose.c */
+void SUBGAMEN_MasterTechWinClose(void)
+{
+    MasterTechWinWork *work = (MasterTechWinWork *)D_006C42E0->state;
+
+    work->state = 4;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_MasterTechWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_MasterTechWinIsEnd(void)
+{
+    return D_006C42E0 == NULL;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_MasterTechWinReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_MasterTechWinReset(void)
+{
+    if (D_006C42E0 != NULL) {
+        if (((InfowWork *)D_006C42E0->state)->state != 0) {
+            func_00690A98();
+        }
+        SYS_DelTask(D_006C42E0);
+        D_006C42E0 = NULL;
+    }
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00690620);
 
@@ -7439,7 +10325,12 @@ void func_00690A98(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSInfoWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_MSInfoWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_MSInfoWinInit(void)
+{
+    D_006C43E8 = NULL;
+}
 
 /* from ovl/sub/work/n030/SUBGAMEN_MSInfoWinOpen.c */
 /* Starts the mobile suit info window task for a character at a screen position (or reopens the existing one). */
@@ -7487,15 +10378,49 @@ void SUBGAMEN_MSInfoWinSetDispVal(s32 val0, s32 val1, s32 val2, s32 val3, s32 va
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSInfoWinChangeChara);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSInfoWinSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_MSInfoWinSuspendON.c */
+void SUBGAMEN_MSInfoWinSuspendON(void)
+{
+    MSInfoWinWork *work = (MSInfoWinWork *)D_006C43E8->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSInfoWinSuspendOFF);
+    work->unk2 = 1;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSInfoWinClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_MSInfoWinSuspendOFF.c */
+void SUBGAMEN_MSInfoWinSuspendOFF(void)
+{
+    MSInfoWinWork *work = (MSInfoWinWork *)D_006C43E8->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSInfoWinIsEnd);
+    work->unk2 = 0;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSInfoWinReset);
+/* from ovl/sub/work/recovered/SUBGAMEN_MSInfoWinClose.c */
+void SUBGAMEN_MSInfoWinClose(void)
+{
+    MSInfoWinWork *work = (MSInfoWinWork *)D_006C43E8->state;
+
+    work->state = 4;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_MSInfoWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_MSInfoWinIsEnd(void)
+{
+    return D_006C43E8 == NULL;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_MSInfoWinReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_MSInfoWinReset(void)
+{
+    if (D_006C43E8 != NULL) {
+        if (((InfowWork *)D_006C43E8->state)->state != 0) {
+            func_00691CD8();
+        }
+        SYS_DelTask(D_006C43E8);
+        D_006C43E8 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n030/func_00690CA0.c */
 /* Sets up the mobile suit info window's titled frame from the task's position and prim settings. */
@@ -7752,7 +10677,12 @@ s32 SUBGAMEN_IsChangeMS(void)
     return ((MSWinWork *)D_006C43F0->state)->state != 2;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_MSWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_MSWinInit(void)
+{
+    D_006C43F0 = NULL;
+}
 
 /* from ovl/sub/work/n032/SUBGAMEN_MSWinOpen.c */
 /* Opens the mobile suit model window for a character (or re-shows the one that is closing). */
@@ -7796,13 +10726,36 @@ void SUBGAMEN_MSWinChangeChara(s32 chara)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSWinSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_MSWinSuspendON.c */
+void SUBGAMEN_MSWinSuspendON(void)
+{
+    MSWinWork *work = (MSWinWork *)D_006C43F0->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSWinSuspendOFF);
+    work->closing = 1;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSWinClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_MSWinSuspendOFF.c */
+void SUBGAMEN_MSWinSuspendOFF(void)
+{
+    MSWinWork *work = (MSWinWork *)D_006C43F0->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSWinIsEnd);
+    work->closing = 0;
+}
+
+/* from ovl/sub/work/recovered/SUBGAMEN_MSWinClose.c */
+void SUBGAMEN_MSWinClose(void)
+{
+    MSWinWork *work = (MSWinWork *)D_006C43F0->state;
+
+    work->state = 6;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_MSWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_MSWinIsEnd(void)
+{
+    return D_006C43F0 == NULL;
+}
 
 /* from ovl/sub/work/n032/SUBGAMEN_MSWinReset.c */
 /* Closes the mobile suit window: unlinks its prims, frees its sub raster and task. */
@@ -7925,7 +10878,12 @@ void func_006922C0(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_PartsInfoWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_PartsInfoWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_PartsInfoWinInit(void)
+{
+    D_006C44A0 = NULL;
+}
 
 /* from ovl/sub/work/n032/SUBGAMEN_PartsInfoWinOpen.c */
 /* Opens the parts info window task for the given part at the given position. */
@@ -7970,9 +10928,21 @@ void SUBGAMEN_PartsInfoWinChangeChara(s32 chara)
     work->redraw = 1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_PartsInfoWinParamDispON_OFF);
+/* from ovl/sub/work/recovered/SUBGAMEN_PartsInfoWinParamDispON_OFF.c */
+void SUBGAMEN_PartsInfoWinParamDispON_OFF(u8 on)
+{
+    PartsInfoWinWork *work = (PartsInfoWinWork *)D_006C44A0->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_PartsInfoWinSetCursor);
+    work->unk34 = on;
+}
+
+/* from ovl/sub/work/recovered/SUBGAMEN_PartsInfoWinSetCursor.c */
+void SUBGAMEN_PartsInfoWinSetCursor(s8 cursor)
+{
+    PartsInfoWinWork *work = (PartsInfoWinWork *)D_006C44A0->state;
+
+    work->cursor = cursor;
+}
 
 /* from ovl/sub/work/n033/SUBGAMEN_PartsInfoWinGetInfo.c */
 /* Returns the window's result, the selected slot and the item equipped there on the current unit (party MS, or stock MS when chara is negative). */
@@ -8039,7 +11009,13 @@ void SUBGAMEN_PartsInfoWinGetInfo(PartsInfoWinInfo *info)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_PartsInfoWinSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_PartsInfoWinSuspendON.c */
+void SUBGAMEN_PartsInfoWinSuspendON(void)
+{
+    PartsInfoWinWork *work = (PartsInfoWinWork *)D_006C44A0->state;
+
+    work->unk2 = 1;
+}
 
 /* from ovl/sub/work/n033/SUBGAMEN_PartsInfoWinSuspendOFF.c */
 /* Resumes the parts info window after a suspend and clears its result. */
@@ -8054,11 +11030,31 @@ void SUBGAMEN_PartsInfoWinSuspendOFF(void)
     work->result = -1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_PartsInfoWinClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_PartsInfoWinClose.c */
+void SUBGAMEN_PartsInfoWinClose(void)
+{
+    PartsInfoWinWork *work = (PartsInfoWinWork *)D_006C44A0->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_PartsInfoWinIsEnd);
+    work->state = 4;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_PartsInfoWinReset);
+/* from ovl/sub/work/port/SUBGAMEN_PartsInfoWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_PartsInfoWinIsEnd(void)
+{
+    return D_006C44A0 == NULL;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_PartsInfoWinReset.c */
+/* Removes the confirmation window: unlinks its primitives and deletes its task. */
+void SUBGAMEN_PartsInfoWinReset(void)
+{
+    if (D_006C44A0 != NULL) {
+        func_00693988();
+        SYS_DelTask(D_006C44A0);
+        D_006C44A0 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n033/func_00692700.c */
 /* Sets up the parts info window's frame and its contents drawing from the task's position and camera. */
@@ -8122,19 +11118,56 @@ s32 func_006939C0(u16 itemNo)
     return itemNo - 0x7A;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectArmWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_SelectArmWinInit.c */
+/* Removes the fade task and its resources. */
+void SUBGAMEN_SelectArmWinInit(void)
+{
+    SUBGAMEN_KakuninWinInit();
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectArmWinOpen);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectArmWinClose);
+/* from ovl/sub/work/port/SUBGAMEN_SelectArmWinClose.c */
+/* Removes the fade task and its resources. */
+void SUBGAMEN_SelectArmWinClose(void)
+{
+    SUBGAMEN_KakuninWinClose();
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectArmWinGetInfo);
+/* from ovl/sub/work/port/SUBGAMEN_SelectArmWinGetInfo.c */
+/* Gets the auto-equip window's result and type; result 1 in a type 2 window is reported as 2. */
+void SUBGAMEN_SelectArmWinGetInfo(KakuninWinInfo *out)
+{
+    KakuninWinInfo info;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectArmWinIsEnd);
+    SUBGAMEN_KakuninWinGetInfo(&info);
+    if (info.result == 1 && info.type == 2) {
+        info.result = 2;
+    }
+    out->result = info.result;
+    out->type = info.type;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectArmWinReset);
+/* from ovl/sub/work/port/SUBGAMEN_SelectArmWinIsEnd.c */
+/* Removes the fade task and its resources. */
+void SUBGAMEN_SelectArmWinIsEnd(void)
+{
+    SUBGAMEN_KakuninWinIsEnd();
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectBusoWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_SelectArmWinReset.c */
+/* Removes the fade task and its resources. */
+void SUBGAMEN_SelectArmWinReset(void)
+{
+    SUBGAMEN_KakuninWinReset();
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_SelectBusoWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_SelectBusoWinInit(void)
+{
+    D_006C50D0 = NULL;
+}
 
 /* from ovl/sub/work/n035/SUBGAMEN_SelectBusoWinOpen.c */
 /* Opens the weapon select window: lists the owned, unequipped weapons of every category and sets up the cursor. */
@@ -8221,7 +11254,13 @@ void SUBGAMEN_SelectBusoWinOpen(void)
     D_006C5118 = 0;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectBusoWinSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectBusoWinSuspendON.c */
+void SUBGAMEN_SelectBusoWinSuspendON(void)
+{
+    SelectBusoWinWork *work = (SelectBusoWinWork *)D_006C50D0->state;
+
+    work->closing = 1;
+}
 
 /* from ovl/sub/work/n035/SUBGAMEN_SelectBusoWinSuspendOFF.c */
 /* Resumes the weapon select window: clears the result and goes back to the input state. */
@@ -8265,7 +11304,12 @@ void SUBGAMEN_SelectBusoWinClose(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectBusoWinIsEnd);
+/* from ovl/sub/work/port/SUBGAMEN_SelectBusoWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_SelectBusoWinIsEnd(void)
+{
+    return D_006C50D0 == NULL;
+}
 
 /* from ovl/sub/work/n035/SUBGAMEN_SelectBusoWinGetInfo.c */
 /* Returns the window's result (info[0]) and the item number under the cursor (info[1]). */
@@ -8277,7 +11321,18 @@ void SUBGAMEN_SelectBusoWinGetInfo(s32 *info)
     info[1] = D_006C44A8[work->pad.unk6 + work->pad.cursor];
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectBusoWinReset);
+/* from ovl/sub/work/port/SUBGAMEN_SelectBusoWinReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_SelectBusoWinReset(void)
+{
+    if (D_006C50D0 != NULL) {
+        if (((InfowWork *)D_006C50D0->state)->state != 0) {
+            func_006949D0();
+        }
+        SYS_DelTask(D_006C50D0);
+        D_006C50D0 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n036/func_00694048.c */
 /* Sets up the weapon select window's list panel (scrolling when the list is longer than the window) and its frame. */
@@ -8551,7 +11606,12 @@ s32 SUBGAMEN_SelectBusoGetBusoUseNum(u16 item)
     return count;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectCharaWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_SelectCharaWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_SelectCharaWinInit(void)
+{
+    D_006C5120 = NULL;
+}
 
 /* from ovl/sub/work/n037/SUBGAMEN_SelectCharaWinOpen.c */
 /* Opens the character select window for an item (mode 0/1) or a skill (other modes) and looks up its target type. */
@@ -8597,11 +11657,23 @@ void SUBGAMEN_SelectCharaWinOpen(s32 mode, u8 charaNo, u16 itemNo)
     work->camera = 3;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectCharaWinSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectCharaWinSuspendON.c */
+void SUBGAMEN_SelectCharaWinSuspendON(void)
+{
+    SelectCharaWinWork *work = (SelectCharaWinWork *)D_006C5120->state;
+
+    work->unk18 = 1;
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectCharaWinSuspendOFF);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectCharaWinClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectCharaWinClose.c */
+void SUBGAMEN_SelectCharaWinClose(void)
+{
+    SelectCharaWinWork *work = (SelectCharaWinWork *)D_006C5120->state;
+
+    work->state = 4;
+}
 
 /* from ovl/sub/work/n037/SUBGAMEN_SelectCharaWinGetInfo.c */
 /* Returns the window's result followed by the selected party slots (the cursor slot, or every enabled slot for all-target items), ended by -1. */
@@ -8627,9 +11699,25 @@ void SUBGAMEN_SelectCharaWinGetInfo(s32 *info)
     info[1 + count] = -1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectCharaWinIsEnd);
+/* from ovl/sub/work/port/SUBGAMEN_SelectCharaWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_SelectCharaWinIsEnd(void)
+{
+    return D_006C5120 == NULL;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectCharaWinReset);
+/* from ovl/sub/work/port/SUBGAMEN_SelectCharaWinReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_SelectCharaWinReset(void)
+{
+    if (D_006C5120 != NULL) {
+        if (((InfowWork *)D_006C5120->state)->state != 0) {
+            func_00695D58();
+        }
+        SYS_DelTask(D_006C5120);
+        D_006C5120 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n037/func_00694E00.c */
 /* Creates the draw prims of the character select window's numbered rows. */
@@ -8946,7 +12034,12 @@ void func_00695D58(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectTownWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_SelectTownWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_SelectTownWinInit(void)
+{
+    D_006C5240 = NULL;
+}
 
 /* from ovl/sub/work/n039/SUBGAMEN_SelectTownWinOpen.c */
 /* Opens the town select window: lists the towns that are open and restores the last cursor position. */
@@ -9018,7 +12111,13 @@ void SUBGAMEN_SelectTownWinOpen(void)
     work->camera = 3;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectTownWinSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectTownWinSuspendON.c */
+void SUBGAMEN_SelectTownWinSuspendON(void)
+{
+    SelectTownWinWork *work = (SelectTownWinWork *)D_006C5240->state;
+
+    work->closing = 1;
+}
 
 /* from ovl/sub/work/n039/SUBGAMEN_SelectTownWinSuspendOFF.c */
 /* Resumes the town select window and clears its result. */
@@ -9030,9 +12129,24 @@ void SUBGAMEN_SelectTownWinSuspendOFF(void)
     work->closing = 0;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectTownWinClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectTownWinClose.c */
+void SUBGAMEN_SelectTownWinClose(void)
+{
+    SelectTownWinWork *work = (SelectTownWinWork *)D_006C5240->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectTownWinIsEnd);
+    work->state = 4;
+    if (GLB_DATA->unk22577 != 0) {
+        GLB_DATA->unk22D0C[0] = work->pad.unk6;
+        GLB_DATA->unk22D0C[1] = work->pad.cursor;
+    }
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_SelectTownWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_SelectTownWinIsEnd(void)
+{
+    return D_006C5240 == NULL;
+}
 
 /* from ovl/sub/work/n039/SUBGAMEN_SelectTownWinGetInfo.c */
 /* Returns the town select window's result and the town number under the cursor. */
@@ -9044,7 +12158,18 @@ void SUBGAMEN_SelectTownWinGetInfo(s32 *info)
     info[1] = D_006C5128[work->pad.unk6 + work->pad.cursor];
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectTownWinReset);
+/* from ovl/sub/work/port/SUBGAMEN_SelectTownWinReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_SelectTownWinReset(void)
+{
+    if (D_006C5240 != NULL) {
+        if (((InfowWork *)D_006C5240->state)->state != 0) {
+            func_00696898();
+        }
+        SYS_DelTask(D_006C5240);
+        D_006C5240 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n039/func_00696150.c */
 /* Sets up the town select window's scrolling list panel and its frame. */
@@ -9265,7 +12390,12 @@ void func_00696898(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiInfoWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_SobiInfoWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_SobiInfoWinInit(void)
+{
+    D_006C5330 = NULL;
+}
 
 /* from ovl/sub/work/n039/SUBGAMEN_SobiInfoWinOpen.c */
 /* Opens the equipment info window for a character (or resumes it when it is already open). */
@@ -9305,15 +12435,49 @@ void SUBGAMEN_SobiInfoWinSetCursor(u8 cursor)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiInfoWinSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_SobiInfoWinSuspendON.c */
+void SUBGAMEN_SobiInfoWinSuspendON(void)
+{
+    SobiInfoWinWork *work = (SobiInfoWinWork *)D_006C5330->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiInfoWinSuspendOFF);
+    work->closing = 1;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiInfoWinClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_SobiInfoWinSuspendOFF.c */
+void SUBGAMEN_SobiInfoWinSuspendOFF(void)
+{
+    SobiInfoWinWork *work = (SobiInfoWinWork *)D_006C5330->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiInfoWinIsEnd);
+    work->closing = 0;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiInfoWinReset);
+/* from ovl/sub/work/recovered/SUBGAMEN_SobiInfoWinClose.c */
+void SUBGAMEN_SobiInfoWinClose(void)
+{
+    SobiInfoWinWork *work = (SobiInfoWinWork *)D_006C5330->state;
+
+    work->state = 4;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_SobiInfoWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_SobiInfoWinIsEnd(void)
+{
+    return D_006C5330 == NULL;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_SobiInfoWinReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_SobiInfoWinReset(void)
+{
+    if (D_006C5330 != NULL) {
+        if (((InfowWork *)D_006C5330->state)->state != 0) {
+            func_006980C0();
+        }
+        SYS_DelTask(D_006C5330);
+        D_006C5330 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n040/func_00696AA8.c */
 /* Sets up the equipment info window's list panel and its frame. */
@@ -9367,7 +12531,12 @@ void func_006980C0(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiSetUpWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_SobiSetUpWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_SobiSetUpWinInit(void)
+{
+    D_006C53E0 = NULL;
+}
 
 /* from ovl/sub/work/n042/SUBGAMEN_SobiSetUpWinOpen.c */
 /* Opens the equipment set-up window for a party member (or re-opens the suspended one). */
@@ -9405,17 +12574,46 @@ void SUBGAMEN_SobiSetUpWinOpen(u8 memberNo)
     func_006997C0();
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiSetUpWinChangeChara);
+/* from ovl/sub/work/recovered/SUBGAMEN_SobiSetUpWinChangeChara.c */
+void SUBGAMEN_SobiSetUpWinChangeChara(u8 memberNo)
+{
+    SobiSetUpWinWork *work = (SobiSetUpWinWork *)D_006C53E0->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiSetUpWinSuspendON);
+    work->unk2 = memberNo;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiSetUpWinBrightON);
+/* from ovl/sub/work/recovered/SUBGAMEN_SobiSetUpWinSuspendON.c */
+void SUBGAMEN_SobiSetUpWinSuspendON(void)
+{
+    SobiSetUpWinWork *work = (SobiSetUpWinWork *)D_006C53E0->state;
+
+    work->unk1C = 1;
+}
+
+/* from ovl/sub/work/recovered/SUBGAMEN_SobiSetUpWinBrightON.c */
+void SUBGAMEN_SobiSetUpWinBrightON(void)
+{
+    SobiSetUpWinWork *work = (SobiSetUpWinWork *)D_006C53E0->state;
+
+    work->unk1C = 0;
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiSetUpWinSuspendOFF);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiSetUpWinClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_SobiSetUpWinClose.c */
+void SUBGAMEN_SobiSetUpWinClose(void)
+{
+    SobiSetUpWinWork *work = (SobiSetUpWinWork *)D_006C53E0->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiSetUpWinIsEnd);
+    work->state = 8;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_SobiSetUpWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_SobiSetUpWinIsEnd(void)
+{
+    return D_006C53E0 == NULL;
+}
 
 /* from ovl/sub/work/n042/SUBGAMEN_SobiSetUpWinChangeSelectPiece.c */
 /* Changes the piece held over the board to the given item (0xFFFF: none) and starts loading its picture. */
@@ -9533,7 +12731,18 @@ s32 SUBGAMEN_SobiSetUpWinIsLoadPiece(void)
     return work->state == 4 || work->state == 5;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiSetUpWinReset);
+/* from ovl/sub/work/port/SUBGAMEN_SobiSetUpWinReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_SobiSetUpWinReset(void)
+{
+    if (D_006C53E0 != NULL) {
+        if (((InfowWork *)D_006C53E0->state)->state != 0) {
+            func_0069C5E0();
+        }
+        SYS_DelTask(D_006C53E0);
+        D_006C53E0 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n042/SUBGAMEN_SobiSetUpWinHukugen.c */
 /* Restores ("fukugen") the equipment set-up window: resets it and opens it again for the same member. */
@@ -9831,7 +13040,18 @@ void SUBGAMEN_SobiSetUpWinAutoSetSobi(u8 mode, u8 memberNo, SobiSetUpCell *out)
     work->unk20 = 1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006995D0);
+/* from ovl/sub/work/port/func_006995D0.c */
+/* Quicksorts list[left..right] (item numbers) by item name. */
+void func_006995D0(u16 *list, s32 left, s32 right)
+{
+    s32 mid;
+
+    if (left < right) {
+        mid = func_00699648(list, left, right);
+        func_006995D0(list, left, mid - 1);
+        func_006995D0(list, mid + 1, right);
+    }
+}
 
 /* from ovl/sub/work/n044/func_00699648.c */
 /* Quicksort partition of an item id list, descending by the equipment record's value (pivot = list[hi]); returns the pivot's final index. */
@@ -10406,7 +13626,12 @@ INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_StatusWinClose);
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_StatusWinGetInfo);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_StatusWinIsEnd);
+/* from ovl/sub/work/port/SUBGAMEN_StatusWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_StatusWinIsEnd(void)
+{
+    return D_006C53E8 == NULL;
+}
 
 /* from ovl/sub/work/n048/SUBGAMEN_StatusWinReset.c */
 /* Kills the status window task and all of its sub-windows at once. */
@@ -10463,7 +13688,12 @@ u8 func_0069DD28(u8 member)
     return 0xFF;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_BGInit);
+/* from ovl/sub/work/port/SUBGAMEN_BGInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_BGInit(void)
+{
+    D_006C53EC = NULL;
+}
 
 /* from ovl/sub/work/n049/SUBGAMEN_BGOpen.c */
 /* Starts the sub screen's background task. */
@@ -10480,11 +13710,33 @@ void SUBGAMEN_BGOpen(void)
     work->state = 0;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_BGClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_BGClose.c */
+void SUBGAMEN_BGClose(void)
+{
+    SubBgWork *work = (SubBgWork *)D_006C53EC->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_BGIsEnd);
+    work->state = 4;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_BGReset);
+/* from ovl/sub/work/port/SUBGAMEN_BGIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_BGIsEnd(void)
+{
+    return D_006C53EC == NULL;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_BGReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_BGReset(void)
+{
+    if (D_006C53EC != NULL) {
+        if (((InfowWork *)D_006C53EC->state)->state != 0) {
+            func_0069DFE0();
+        }
+        SYS_DelTask(D_006C53EC);
+        D_006C53EC = NULL;
+    }
+}
 
 /* from ovl/sub/work/n049/func_0069DE88.c */
 /* Background task of the sub screen: sets up and draws the full-screen background panel once, and frees it on close. */
@@ -10546,7 +13798,12 @@ void func_0069DFE0(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectItemWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_SelectItemWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_SelectItemWinInit(void)
+{
+    D_006C6448 = NULL;
+}
 
 /* from ovl/sub/work/n049/SUBGAMEN_SelectItemWinRefreshForSort.c */
 /* Asks the item select window to rebuild its list after a sort. */
@@ -10557,7 +13814,13 @@ void SUBGAMEN_SelectItemWinRefreshForSort(void)
     work->flags |= 1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectItemWinRefreshForUse);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectItemWinRefreshForUse.c */
+void SUBGAMEN_SelectItemWinRefreshForUse(void)
+{
+    SelectItemWinWork *work = (SelectItemWinWork *)D_006C6448->state;
+
+    work->flags |= 2;
+}
 
 /* from ovl/sub/work/n049/SUBGAMEN_SelectItemWinOpen.c */
 /* Opens the item select window (or resumes it): lists the owned items that are not all equipped and restores the saved cursor. */
@@ -10639,17 +13902,42 @@ void SUBGAMEN_SelectItemWinOpen(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectItemWinSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectItemWinSuspendON.c */
+void SUBGAMEN_SelectItemWinSuspendON(void)
+{
+    SelectItemWinWork *work = (SelectItemWinWork *)D_006C6448->state;
+
+    work->closing = 1;
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectItemWinSuspendOFF);
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectItemWinDispOff);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectItemWinDispOn);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectItemWinDispOn.c */
+void SUBGAMEN_SelectItemWinDispOn(void)
+{
+    D_006C6490 = 0;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectItemWinClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectItemWinClose.c */
+void SUBGAMEN_SelectItemWinClose(void)
+{
+    SelectItemWinWork *work = (SelectItemWinWork *)D_006C6448->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectItemWinIsEnd);
+    work->state = 4;
+    if (GLB_DATA->unk22577 != 0) {
+        GLB_DATA->unk22CEC[0] = work->pad.unk6;
+        GLB_DATA->unk22CEC[1] = work->pad.cursor;
+    }
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_SelectItemWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_SelectItemWinIsEnd(void)
+{
+    return D_006C6448 == NULL;
+}
 
 /* from ovl/sub/work/n049/SUBGAMEN_SelectItemWinGetInfo.c */
 /* Returns the item select window's result, the item under the cursor (0xFFFF when none is left) and the cursor's column. */
@@ -10670,7 +13958,18 @@ void SUBGAMEN_SelectItemWinGetInfo(s32 *info)
     info[2] = (u16)work->pad.cursor & 1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectItemWinReset);
+/* from ovl/sub/work/port/SUBGAMEN_SelectItemWinReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_SelectItemWinReset(void)
+{
+    if (D_006C6448 != NULL) {
+        if (((InfowWork *)D_006C6448->state)->state != 0) {
+            func_0069EE60();
+        }
+        SYS_DelTask(D_006C6448);
+        D_006C6448 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n049/func_0069E4C8.c */
 /* Refreshes the item list: re-reads the stock of plain items and re-checks which entries can be used. */
@@ -11046,7 +14345,12 @@ s32 func_0069F1B0(s32 itemNo)
     return count;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectTechWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_SelectTechWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_SelectTechWinInit(void)
+{
+    D_006C65E4 = NULL;
+}
 
 /* from ovl/sub/work/n051/SUBGAMEN_SelectTechWinOpen.c */
 /* Opens the technique select window for a party member: builds the technique list and restores that character's last cursor position. */
@@ -11106,7 +14410,13 @@ void SUBGAMEN_SelectTechWinOpen(u8 chara)
     func_0069F858();
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectTechWinSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectTechWinSuspendON.c */
+void SUBGAMEN_SelectTechWinSuspendON(void)
+{
+    SelectTechWinWork *work = (SelectTechWinWork *)D_006C65E4->state;
+
+    work->unk2 = 1;
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectTechWinSuspendOFF);
 
@@ -11123,7 +14433,12 @@ void SUBGAMEN_SelectTechWinClose(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectTechWinIsEnd);
+/* from ovl/sub/work/port/SUBGAMEN_SelectTechWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_SelectTechWinIsEnd(void)
+{
+    return D_006C65E4 == NULL;
+}
 
 /* from ovl/sub/work/n051/SUBGAMEN_SelectTechWinGetInfo.c */
 /* Returns the window's result, the technique under the cursor and the cursor's column. */
@@ -11136,7 +14451,16 @@ void SUBGAMEN_SelectTechWinGetInfo(s32 *info)
     info[2] = work->pad.cursor & 1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectTechWinReset);
+/* from ovl/sub/work/port/SUBGAMEN_SelectTechWinReset.c */
+/* Removes the confirmation window: unlinks its primitives and deletes its task. */
+void SUBGAMEN_SelectTechWinReset(void)
+{
+    if (D_006C65E4 != NULL) {
+        func_006A0298();
+        SYS_DelTask(D_006C65E4);
+        D_006C65E4 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n051/SUBGAMEN_SelectTechWinUpdate.c */
 /* Rebuilds the technique list of a party member: sorted technique numbers and whether each one can be used now. */
@@ -11171,7 +14495,13 @@ void SUBGAMEN_SelectTechWinUpdate(u8 chara)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectTechWinChangeChara);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectTechWinChangeChara.c */
+void SUBGAMEN_SelectTechWinChangeChara(u8 chara)
+{
+    SelectTechWinWork *work = (SelectTechWinWork *)D_006C65E4->state;
+
+    work->unk5 = chara;
+}
 
 /* from ovl/sub/work/n051/func_0069F858.c */
 /* Sets up the technique select window's scrolling list panel, the character panel, the screen frame and the list frame. */
@@ -11461,7 +14791,12 @@ void func_006A0298(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TimePanelInit);
+/* from ovl/sub/work/port/SUBGAMEN_TimePanelInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_TimePanelInit(void)
+{
+    D_006C6628 = NULL;
+}
 
 /* from ovl/sub/work/n052/SUBGAMEN_TimePanelOpen.c */
 /* Opens the play time panel: starts its task, or reopens the panel when the task already runs. */
@@ -11486,15 +14821,49 @@ void SUBGAMEN_TimePanelOpen(void)
     work->camera = 3;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TimePanelSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_TimePanelSuspendON.c */
+void SUBGAMEN_TimePanelSuspendON(void)
+{
+    TimePanelWork *work = (TimePanelWork *)D_006C6628->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TimePanelSuspendOFF);
+    work->unk4 = 1;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TimePanelClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_TimePanelSuspendOFF.c */
+void SUBGAMEN_TimePanelSuspendOFF(void)
+{
+    TimePanelWork *work = (TimePanelWork *)D_006C6628->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TimePanelIsEnd);
+    work->unk4 = 0;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TimePanelReset);
+/* from ovl/sub/work/recovered/SUBGAMEN_TimePanelClose.c */
+void SUBGAMEN_TimePanelClose(void)
+{
+    TimePanelWork *work = (TimePanelWork *)D_006C6628->state;
+
+    work->state = 4;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_TimePanelIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_TimePanelIsEnd(void)
+{
+    return D_006C6628 == NULL;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_TimePanelReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_TimePanelReset(void)
+{
+    if (D_006C6628 != NULL) {
+        if (((InfowWork *)D_006C6628->state)->state != 0) {
+            func_006A0838();
+        }
+        SYS_DelTask(D_006C6628);
+        D_006C6628 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n053/func_006A0410.c */
 /* Play time / money panel task: sets up the window prims, then draws the frame, the hour and minute digits, the money and the "TIME" label. */
@@ -11618,7 +14987,12 @@ void func_006A0838(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TokushuInfoWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_TokushuInfoWinInit.c */
+/* Clears the info window task pointer. */
+void SUBGAMEN_TokushuInfoWinInit(void)
+{
+    D_006C66D8 = NULL;
+}
 
 /* from ovl/sub/work/n053/SUBGAMEN_TokushuInfoWinOpen.c */
 /* Opens the special-ability info window for a party slot (or re-shows it if its task already exists). */
@@ -11645,7 +15019,13 @@ void SUBGAMEN_TokushuInfoWinOpen(u8 slot)
     work->unkC = 3;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TokushuInfoWinChangeChara);
+/* from ovl/sub/work/recovered/SUBGAMEN_TokushuInfoWinChangeChara.c */
+void SUBGAMEN_TokushuInfoWinChangeChara(u8 memberNo)
+{
+    TokushuInfoWinWork *work = (TokushuInfoWinWork *)D_006C66D8->state;
+
+    work->slot = memberNo;
+}
 
 /* from ovl/sub/work/n053/SUBGAMEN_TokushuInfoWinChangeItem.c */
 /* Selects which of the six equipment slots of the window's unit is described (anything else clears it). */
@@ -11674,15 +15054,49 @@ void SUBGAMEN_TokushuInfoWinChangeItem2(u16 part)
     work->item = 0xFF;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TokushuInfoWinSuspendON);
+/* from ovl/sub/work/recovered/SUBGAMEN_TokushuInfoWinSuspendON.c */
+void SUBGAMEN_TokushuInfoWinSuspendON(void)
+{
+    TokushuInfoWinWork *work = (TokushuInfoWinWork *)D_006C66D8->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TokushuInfoWinSuspendOFF);
+    work->unk8 = 1;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TokushuInfoWinClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_TokushuInfoWinSuspendOFF.c */
+void SUBGAMEN_TokushuInfoWinSuspendOFF(void)
+{
+    TokushuInfoWinWork *work = (TokushuInfoWinWork *)D_006C66D8->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TokushuInfoWinIsEnd);
+    work->unk8 = 0;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_TokushuInfoWinReset);
+/* from ovl/sub/work/recovered/SUBGAMEN_TokushuInfoWinClose.c */
+void SUBGAMEN_TokushuInfoWinClose(void)
+{
+    TokushuInfoWinWork *work = (TokushuInfoWinWork *)D_006C66D8->state;
+
+    work->state = 4;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_TokushuInfoWinIsEnd.c */
+/* Returns 1 when the info window task is gone. */
+s32 SUBGAMEN_TokushuInfoWinIsEnd(void)
+{
+    return D_006C66D8 == NULL;
+}
+
+/* from ovl/sub/work/port/SUBGAMEN_TokushuInfoWinReset.c */
+/* Removes the info window task and its draw prims. */
+void SUBGAMEN_TokushuInfoWinReset(void)
+{
+    if (D_006C66D8 != NULL) {
+        if (((InfowWork *)D_006C66D8->state)->state != 0) {
+            func_006A15F8();
+        }
+        SYS_DelTask(D_006C66D8);
+        D_006C66D8 = NULL;
+    }
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006A0A88);
 
@@ -11884,7 +15298,12 @@ void func_006A15F8(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_WarningWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_WarningWinInit.c */
+/* Removes the fade task and its resources. */
+void SUBGAMEN_WarningWinInit(void)
+{
+    SUBGAMEN_KakuninWinInit();
+}
 
 /* from ovl/sub/work/n054/SUBGAMEN_WarningWinOpen.c */
 /* Opens a warning window (confirmation window without choices); message 0x1F picks its text by the length of the 0xFFFF-terminated list. */
@@ -11909,7 +15328,12 @@ void SUBGAMEN_WarningWinOpen(s32 msgNo, u16 *msg)
     SUBGAMEN_KakuninWinOpen(&param);
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_WarningWinClose);
+/* from ovl/sub/work/port/SUBGAMEN_WarningWinClose.c */
+/* Removes the fade task and its resources. */
+void SUBGAMEN_WarningWinClose(void)
+{
+    SUBGAMEN_KakuninWinClose();
+}
 
 /* from ovl/sub/work/n054/SUBGAMEN_WarningWinGetInfo.c */
 /* Gets the warning window's result. */
@@ -11921,11 +15345,26 @@ void SUBGAMEN_WarningWinGetInfo(s32 *result)
     *result = info.result;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_WarningWinIsEnd);
+/* from ovl/sub/work/port/SUBGAMEN_WarningWinIsEnd.c */
+/* Removes the fade task and its resources. */
+void SUBGAMEN_WarningWinIsEnd(void)
+{
+    SUBGAMEN_KakuninWinIsEnd();
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_WarningWinReset);
+/* from ovl/sub/work/port/SUBGAMEN_WarningWinReset.c */
+/* Removes the fade task and its resources. */
+void SUBGAMEN_WarningWinReset(void)
+{
+    SUBGAMEN_KakuninWinReset();
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_DelSobiSelectWinInit);
+/* from ovl/sub/work/port/SUBGAMEN_DelSobiSelectWinInit.c */
+/* Removes the fade task and its resources. */
+void SUBGAMEN_DelSobiSelectWinInit(void)
+{
+    SUBGAMEN_KakuninWinInit();
+}
 
 /* from ovl/sub/work/n055/SUBGAMEN_DelSobiSelectWinOpen.c */
 /* Opens the "remove which equipment" window: one choice per given slot (ordered by part) plus cancel. */
@@ -11985,7 +15424,12 @@ void SUBGAMEN_DelSobiSelectWinOpen(s32 msgNo, u8 chara, s32 slotA, s32 slotB)
     SUBGAMEN_KakuninWinOpen(&param);
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_DelSobiSelectWinClose);
+/* from ovl/sub/work/port/SUBGAMEN_DelSobiSelectWinClose.c */
+/* Removes the fade task and its resources. */
+void SUBGAMEN_DelSobiSelectWinClose(void)
+{
+    SUBGAMEN_KakuninWinClose();
+}
 
 /* from ovl/sub/work/n055/SUBGAMEN_DelSobiSelectWinGetInfo.c */
 /* Gets the remove-equipment window's result: info[0] = 1 chosen / 2 cancelled / -1 none, info[1] = the chosen slot. */
@@ -12011,31 +15455,138 @@ void SUBGAMEN_DelSobiSelectWinGetInfo(s32 *info)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_DelSobiSelectWinIsEnd);
+/* from ovl/sub/work/port/SUBGAMEN_DelSobiSelectWinIsEnd.c */
+/* Removes the fade task and its resources. */
+void SUBGAMEN_DelSobiSelectWinIsEnd(void)
+{
+    SUBGAMEN_KakuninWinIsEnd();
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_DelSobiSelectWinReset);
+/* from ovl/sub/work/port/SUBGAMEN_DelSobiSelectWinReset.c */
+/* Removes the fade task and its resources. */
+void SUBGAMEN_DelSobiSelectWinReset(void)
+{
+    SUBGAMEN_KakuninWinReset();
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", YESNOMESW_Init);
+/* from ovl/sub/work/port/YESNOMESW_Init.c */
+/* Removes the fade task and its resources. */
+void YESNOMESW_Init(void)
+{
+    SUBGAMEN_KakuninWinInit();
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", YESNOMESW_Open);
+/* from ovl/sub/work/port/YESNOMESW_Open.c */
+/* Opens the yes/no window for a message; messages 0x23 and 0x24 have their own pair of answers. */
+void YESNOMESW_Open(s32 msgNo, s32 *msg)
+{
+    KakuninWinParam param;
+    s32 choice;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", YESNOMESW_Close);
+    if (msgNo == 0x23) {
+        choice = 0;
+        *(s32 *)&param.type = 0;
+    } else if (msgNo == 0x24) {
+        choice = 2;
+        *(s32 *)&param.type = 0;
+    } else {
+        choice = 4;
+        *(s32 *)&param.type = 1;
+    }
+    param.unk0 = kakuninMsgStr[msgNo];
+    param.choice[0] = D_006AA0C8[choice];
+    param.choice[1] = D_006AA0C8[choice + 1];
+    param.choiceCount = 2;
+    param.msg32 = msg;
+    param.msg16 = NULL;
+    SUBGAMEN_KakuninWinOpen(&param);
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", YESNOMESW_GetInfo);
+/* from ovl/sub/work/port/YESNOMESW_Close.c */
+/* Removes the fade task and its resources. */
+void YESNOMESW_Close(void)
+{
+    SUBGAMEN_KakuninWinClose();
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", YESNOMESW_IsEnd);
+/* from ovl/sub/work/port/YESNOMESW_GetInfo.c */
+/* Gets the yes/no window's result; "no" picked in a type 1 window is reported as 2. */
+void YESNOMESW_GetInfo(s32 *result)
+{
+    KakuninWinInfo info;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", YESNOMESW_Reset);
+    SUBGAMEN_KakuninWinGetInfo(&info);
+    if (info.result == 1 && info.type == 1) {
+        info.result = 2;
+    }
+    *result = info.result;
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", AUTOSOBI_WinOpen);
+/* from ovl/sub/work/port/YESNOMESW_IsEnd.c */
+/* Removes the fade task and its resources. */
+void YESNOMESW_IsEnd(void)
+{
+    SUBGAMEN_KakuninWinIsEnd();
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", AUTOSOBI_WinClose);
+/* from ovl/sub/work/port/YESNOMESW_Reset.c */
+/* Removes the fade task and its resources. */
+void YESNOMESW_Reset(void)
+{
+    SUBGAMEN_KakuninWinReset();
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", AUTOSOBI_WinGetInfo);
+/* from ovl/sub/work/port/AUTOSOBI_WinOpen.c */
+/* Opens the auto-equip window: a confirmation window with three choices. */
+void AUTOSOBI_WinOpen(void)
+{
+    KakuninWinParam param;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", AUTOSOBI_WinIsEnd);
+    param.unk0 = D_006A7EF4;
+    param.choice[0] = D_006AA0E8[0];
+    param.choice[1] = D_006AA0E8[1];
+    param.choice[2] = D_006AA0E8[2];
+    param.choiceCount = 3;
+    param.msg16 = NULL;
+    param.msg32 = NULL;
+    *(s32 *)&param.type = 0;
+    SUBGAMEN_KakuninWinOpen(&param);
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", AUTOSOBI_WinReset);
+/* from ovl/sub/work/port/AUTOSOBI_WinClose.c */
+/* Removes the fade task and its resources. */
+void AUTOSOBI_WinClose(void)
+{
+    SUBGAMEN_KakuninWinClose();
+}
+
+/* from ovl/sub/work/port/AUTOSOBI_WinGetInfo.c */
+/* Gets the auto-equip window's result and type; result 1 in a type 2 window is reported as 2. */
+void AUTOSOBI_WinGetInfo(KakuninWinInfo *out)
+{
+    KakuninWinInfo info;
+
+    SUBGAMEN_KakuninWinGetInfo(&info);
+    if (info.result == 1 && info.type == 2) {
+        info.result = 2;
+    }
+    out->result = info.result;
+    out->type = info.type;
+}
+
+/* from ovl/sub/work/port/AUTOSOBI_WinIsEnd.c */
+/* Removes the fade task and its resources. */
+void AUTOSOBI_WinIsEnd(void)
+{
+    SUBGAMEN_KakuninWinIsEnd();
+}
+
+/* from ovl/sub/work/port/AUTOSOBI_WinReset.c */
+/* Removes the fade task and its resources. */
+void AUTOSOBI_WinReset(void)
+{
+    SUBGAMEN_KakuninWinReset();
+}
 
 /* from ovl/sub/work/n055/ZUKAN_Init.c */
 /* Clears the enemy encyclopedia's state: tasks, selected enemy and main state. */
@@ -12065,7 +15616,18 @@ void func_006A2078(u32 enemyNo)
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006A20D0);
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006A2268);
+/* from ovl/sub/work/port/func_006A2268.c */
+/* Removes the info window task and its draw prims. */
+void func_006A2268(void)
+{
+    if (D_006C6C30 != NULL) {
+        if (((InfowWork *)D_006C6C30->state)->state != 0) {
+            func_006A40F8();
+        }
+        SYS_DelTask(D_006C6C30);
+        D_006C6C30 = NULL;
+    }
+}
 
 /* from ovl/sub/work/n055/func_006A22B8.c */
 /* Opens the enemy data window (or reopens the existing one) for the given enemy. */
@@ -12261,7 +15823,13 @@ u8 func_006A3598(void)
     return D_006C6C34->state[0];
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006A35C0);
+/* from ovl/sub/work/recovered/func_006A35C0.c */
+void func_006A35C0(void)
+{
+    Sub6A2358Work *work = (Sub6A2358Work *)D_006C6C34->state;
+
+    work->state = 5;
+}
 
 /* from ovl/sub/work/n058/func_006A35D8.c */
 /* Returns the number of frames that passed since work->lastVsync. */
@@ -12342,7 +15910,15 @@ void func_006A3668(u32 enemyNo, f32 x, f32 y)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006A39D0);
+/* from ovl/sub/work/recovered/func_006A39D0.c */
+void func_006A39D0(void)
+{
+    s32 id;
+
+    for (id = 0x41B; id < 0x441; id++) {
+        B3D_UnLink2DDrawPrim(id);
+    }
+}
 
 INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006A3A08);
 
@@ -12497,7 +16073,13 @@ void func_006A3B48(Task *task)
     WIN_DrawCursor2(&cursorParam);
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006A40F8);
+/* from ovl/sub/work/recovered/func_006A40F8.c */
+void func_006A40F8(void)
+{
+    ZukanListWinWork *work = (ZukanListWinWork *)D_006C6C30->state;
+
+    work->state = 5;
+}
 
 /* from ovl/sub/work/n058/func_006A4110.c */
 /* Reports the result of the enemy list window: pad result, selected entry and its column. */
@@ -12777,71 +16359,3 @@ void func_006A4A28(u16 *ids, u16 *counts)
         counts[2] = 0;
     }
 }
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __do_global_dtors);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __do_global_ctors);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __main);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __pack_d);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __unpack_d);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006A4E98);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", dpadd);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", dpsub);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", dpmul);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", dpdiv);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __fpcmp_parts_d);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", dpcmp);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", litodp);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", dptoli);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", dptoul);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __negdf2);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __make_dp);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", dptofp);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __pack_f);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __unpack_f);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006A5B60);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", fpadd);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", fpsub);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", fpmul);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", fpdiv);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __fpcmp_parts_f);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", fpcmp);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", sitofp);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", fptosi);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", fptoui);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __negsf2);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __make_fp);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", fptodp);
-
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", __muldi3);

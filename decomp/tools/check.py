@@ -45,6 +45,8 @@ UNITS = [
 # linked object boundaries, independent of the size of our compiled sources.
 LIBGCC_LAYOUT = {
     'emov': [('runtime.c', 0x00524110)],
+    'sub': [('runtime.c', 0x006A4BA0), ('dp.c', 0x006A4CC8),
+            ('fp.c', 0x006A59C0), ('muldi3.c', 0x006A65A0)],
     'title': [('runtime.c', 0x0052D190), ('dp.c', 0x0052D2B8),
               ('fp.c', 0x0052DFB0), ('muldi3.c', 0x0052EB90)],
 }
