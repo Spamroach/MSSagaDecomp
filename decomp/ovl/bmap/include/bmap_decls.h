@@ -948,7 +948,7 @@ typedef struct BmapEntryInfo { u16 unk0; u16 unk2; u16 unk4; u8 unk6; s8 unk7; s
 extern BmapEntryInfo D_6C2B18;
 extern u8 D_00633238[];
 extern s32 SWEF_BlurStop(u32 type);
-extern s32 ESEF_LFilterSetDispChunk(s32 show);
+extern s32 ESEF_LFilterSetDispChunk(s32 chunk);
 extern s32 SWEF_FadeIn(s16 speed, u16 frames, s32 color);
 extern void func_0069B3A0(void);
 extern s32 func_0069B410(void);
@@ -1393,7 +1393,7 @@ extern void func_6AE930(s32 *result);
 extern void func_6AEB50(void);
 extern void func_6AEB68(void);
 extern void func_6AD0F8(void);
-extern s32 func_0056C968(s32 arg0);
+extern s32 func_0056C968(s32 itemNo);
 extern void func_0056CFD0(BmapPartsShopWork *work);
 extern s32 func_0056D030(BmapPartsShopWork *work);
 extern s32 func_0056D0B0(BmapPartsShopWork *work);
@@ -1967,6 +1967,7 @@ typedef struct FmapPointBlock { u8 pad0[0x10]; u16 cond[4]; u8 pad18[0x18]; s16 
 extern s32 FMAP_GetSavePointPosition(s16 id, f32 *x, f32 *y, f32 *z);
 extern void MEFFECT_SozaiRegistCancel(s32 sozai);
 extern s32 func_0052DDE0(void);
+extern s32 func_00569278(BmapPartsShopWork *work);
 /* END */
 
 #endif
