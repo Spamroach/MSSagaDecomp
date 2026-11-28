@@ -963,6 +963,8 @@ extern u8 D_006C6760[];
 extern u8 D_006C67E0[];
 extern u16 glb_sobiJoken[][52];
 typedef struct SbmMSParam { s16 unk0; u8 pad2[2]; s32 val[4]; s16 unk14; u8 pad16[2]; s16 unk18; u8 pad1A[2]; } SbmMSParam;
+extern char *partsParamStr[];
+#define MOVE_FOCUS(x, y) ((void (*)(f32, f32, s32))FSF_MoveFocus)(x, y, 1)
 /* END */
 
 #endif

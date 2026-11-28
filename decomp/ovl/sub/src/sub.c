@@ -11766,7 +11766,383 @@ void func_00692700(void)
     WIN_DrawInit(&init);
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00692810);
+/* from ovl/sub/work/recovered/func_00692810.c */
+/* Parts info window task: lists the unit's body parts and weapons (names or spec strings), handles cursor/confirm/cancel input and the "not in party" warning. */
+void func_00692810(Task *task)
+{
+    WinDrawParam param;
+    u16 parts[2];
+    s32 rowY[12];
+    s32 rowH[12];
+    PartsInfoWinWork *work;
+    s32 no;
+    s32 y;
+    s32 rowCount;
+    s32 used;
+    s32 i;
+    s32 j;
+    u8 size;
+    s32 itemNo;
+    s32 alpha;
+    s32 top;
+    s32 rowTop;
+    s32 oldCamera;
+    s32 primId;
+    s32 rows;
+    B3d2DDrawPrim *prim;
+    B3d2DDrawQuad *quad;
+    B3dRGBA *colors;
+
+    work = (PartsInfoWinWork *)task->state;
+    if (work->chara >= 0) {
+        no = work->chara;
+    } else {
+        no = -work->chara - 1;
+    }
+
+    y = 0;
+    rowCount = 0;
+    used = 0;
+    for (i = 0; i < 4; i++) {
+        if (work->chara >= 0) {
+            if (PARTSINFO_GLB->unit[no].weapons[i] == 0xFFFF) {
+                break;
+            }
+            size = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[PARTSINFO_GLB->unit[no].weapons[i]].unk20].unk1;
+        } else {
+            if (PARTSINFO_GLB->stock[no].weapons[i] == 0xFFFF) {
+                break;
+            }
+            size = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[PARTSINFO_GLB->stock[no].weapons[i]].unk20].unk1;
+        }
+        rowY[rowCount] = y;
+        used += size;
+        rowH[rowCount] = size * 0x18;
+        work->item[rowCount] = i;
+        y += size * 0x18;
+        rowCount++;
+    }
+    if (used < 4) {
+        rowY[rowCount] = y;
+        rowH[rowCount] = (4 - used) * 0x18;
+        work->item[rowCount] = i;
+        y += (4 - used) * 0x18;
+        rowCount++;
+    }
+    for (i = 0; i < 5; i++) {
+        rowY[rowCount] = y;
+        rowH[rowCount] = 0x18;
+        work->item[rowCount] = i + 4;
+        y += 0x18;
+        rowCount++;
+    }
+
+    if (work->redraw != 0) {
+        if (work->suspend != 0) {
+            if (work->unk6 != 0) {
+                SUBGAMEN_WarningWinClose();
+                SUBGAMEN_PartsInfoWinSuspendOFF();
+                work->unk6 = 0;
+            }
+            if (work->chara >= 0) {
+                for (i = 0; i < 6; i++) {
+                    if (GLB_DATA->unkB89[i] != 0xFF && GLB_DATA->unkB90[GLB_DATA->unkB89[i]].unk0 == work->chara) {
+                        if (func_0((u8)i) == 0) {
+                            parts[1] = 0xFFFF;
+                            parts[0] = no;
+                            SUBGAMEN_WarningWinOpen(0x25, parts);
+                            work->unk2 = 1;
+                            work->state = 2;
+                            work->unk6 = 1;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        work->redraw = 0;
+    }
+
+    switch (work->state) {
+    case 0:
+        if (work->suspend != 0) {
+            work->state = 1;
+        } else {
+            work->state = 2;
+        }
+        break;
+    case 1:
+        if (sys_padRepeat[0] & 0x1000) {
+            if (work->cursor != 0 || (sys_padTrig[0] & 0x1000)) {
+                work->cursor = (work->cursor + rowCount - 1) % rowCount;
+                SNDDRV_StartSound(0xFC);
+            }
+        } else if (sys_padRepeat[0] & 0x4000) {
+            if (work->cursor != rowCount - 1 || (sys_padTrig[0] & 0x4000)) {
+                work->cursor = (work->cursor + 1) % rowCount;
+                SNDDRV_StartSound(0xFC);
+            }
+        } else if (sys_padTrig[0] & 0x20) {
+            work->state = work->result = 2;
+            SNDDRV_StartSound(0xFE);
+        } else if (sys_padTrig[0] & 0x40) {
+            work->result = 1;
+            work->state = 2;
+            SNDDRV_StartSound(0xFD);
+        } else if (sys_padTrig[0] & 0x800) {
+            if (work->unk6 == 0) {
+                work->result = 10;
+                work->state = 2;
+                SNDDRV_StartSound(0xFD);
+            }
+        }
+        break;
+    case 2:
+        if (work->unk6 != 0 && (sys_padTrig[0] & 0x60)) {
+            SUBGAMEN_WarningWinClose();
+            work->result = 2;
+            work->unk2 = 0;
+            work->unk6 = 0;
+        }
+        break;
+    }
+
+    if ((s8)work->unk2 == 1) {
+        if ((s8)work->unk1 > 0) {
+            work->unk1--;
+        }
+        work->unk3 = 0x20;
+    } else {
+        if ((s8)work->unk1 < 4) {
+            work->unk1++;
+        }
+        work->unk3 = ((s8)work->unk3 + 1) % 64;
+    }
+    if (work->state == 2) {
+        work->unk3 = 0x20;
+    }
+
+    alpha = (s8)work->unk1 * 0x7F / 4 + 0x80;
+    D_006C4460.unk18 = alpha;
+    WIN_NormalDraw(&D_006C4460);
+    param.unk0 = 0x2B0;
+    param.unk4 = 0xD;
+    param.unk8 = work->x;
+    param.unkC = work->y;
+    param.unk10 = 0xF7;
+    param.unk14 = 0xF2;
+    param.unk1C = 0xFF;
+    param.unk18 = alpha;
+    param.unk20 = work->unk18;
+    param.unk24 = D_006A84F8;
+    param.unk38 = D_006A8610;
+    param.unk28 = (s32)D_006A85B0;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = 0;
+    WIN_Draw(&param);
+    if (work->state == 4) {
+        SUBGAMEN_PartsInfoWinReset();
+        return;
+    }
+
+    prim = B3D_Get2DDrawPrim(0x2BC);
+    colors = (B3dRGBA *)(D_006A85B0 + 0x3C);
+    if (work->suspend != 0) {
+        s32 cursor = work->cursor;
+#ifdef __mips__
+        /* Keep the cursor inputs ready before setting up the animation call. */
+        __asm__("" : : "r"(work->y) : "$4");
+#endif
+        quad = (B3d2DDrawQuad *)prim;
+        rowTop = rowY[cursor] + 0x1A;
+        top = work->y + rowTop;
+        quad->y[1] = quad->y[0] = top;
+        quad->y[3] = quad->y[2] = top + rowH[work->cursor];
+        WIN_CursorAnim(0x2BC, colors, (s8)work->unk3, alpha);
+    } else {
+        prim->unk8 &= 0xFFFE;
+    }
+
+    FSF_SetDispArea(work->x, work->y, 0xF7, 0xF2, 0);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(work->unk18 + 1);
+    FSF_SetFontColor(alpha, alpha, alpha, 0xFF);
+    oldCamera = FSF_ChangeCamera(work->camera);
+
+    MOVE_FOCUS(8.0f, 5.0f);
+    if (work->unk34 == 0) {
+        FSF_Print("BODY");
+    } else {
+        FSF_Print("Specs");
+    }
+    MOVE_FOCUS(8.0f, 125.0f);
+    FSF_Print("R-SLD");
+    MOVE_FOCUS(8.0f, 149.0f);
+    FSF_Print("L-SLD");
+    MOVE_FOCUS(8.0f, 173.0f);
+    FSF_Print("R-ARM");
+    MOVE_FOCUS(8.0f, 197.0f);
+    FSF_Print("L-ARM");
+    MOVE_FOCUS(8.0f, 221.0f);
+    FSF_Print("LEGS");
+
+    if (work->chara >= 0) {
+        if (work->unk34 == 0) {
+            if (GLB_DATA->unk1DA8[no].unk52[0] != 0xFFFF) {
+                MOVE_FOCUS(66.0f, 5.0f);
+                FSF_Print("%s", &GLB_DATA->unk22FC[GLB_DATA->unk1DA8[no].unk52[0]]);
+            }
+            if (GLB_DATA->unk1DA8[no].unk52[1] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 125.0f);
+                FSF_Print("%s", &GLB_DATA->unk22FC[GLB_DATA->unk1DA8[no].unk52[1]]);
+            }
+            if (GLB_DATA->unk1DA8[no].unk52[2] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 149.0f);
+                FSF_Print("%s", &GLB_DATA->unk22FC[GLB_DATA->unk1DA8[no].unk52[2]]);
+            }
+            if (GLB_DATA->unk1DA8[no].unk52[3] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 173.0f);
+                FSF_Print("%s", &GLB_DATA->unk22FC[GLB_DATA->unk1DA8[no].unk52[3]]);
+            }
+            if (GLB_DATA->unk1DA8[no].unk52[4] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 197.0f);
+                FSF_Print("%s", &GLB_DATA->unk22FC[GLB_DATA->unk1DA8[no].unk52[4]]);
+            }
+            if (GLB_DATA->unk1DA8[no].unk52[5] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 221.0f);
+                FSF_Print("%s", &GLB_DATA->unk22FC[GLB_DATA->unk1DA8[no].unk52[5]]);
+            }
+        } else {
+            MOVE_FOCUS(56.0f, 5.0f);
+            FSF_Print("MEL RNG AMR SPD HP  SP");
+            if (GLB_DATA->unk1DA8[no].unk52[1] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 125.0f);
+                FSF_Print("%s", partsParamStr[func_006939C0(GLB_DATA->unk1DA8[no].unk52[1])]);
+            }
+            if (GLB_DATA->unk1DA8[no].unk52[2] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 149.0f);
+                FSF_Print("%s", partsParamStr[func_006939C0(GLB_DATA->unk1DA8[no].unk52[2])]);
+            }
+            if (GLB_DATA->unk1DA8[no].unk52[3] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 173.0f);
+                FSF_Print("%s", partsParamStr[func_006939C0(GLB_DATA->unk1DA8[no].unk52[3])]);
+            }
+            if (GLB_DATA->unk1DA8[no].unk52[4] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 197.0f);
+                FSF_Print("%s", partsParamStr[func_006939C0(GLB_DATA->unk1DA8[no].unk52[4])]);
+            }
+            if (GLB_DATA->unk1DA8[no].unk52[5] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 221.0f);
+                FSF_Print("%s", partsParamStr[func_006939C0(GLB_DATA->unk1DA8[no].unk52[5])]);
+            }
+        }
+    } else {
+        if (work->unk34 == 0) {
+            if (GLB_DATA->unkBD8[no].unk20[0] != 0xFFFF) {
+                MOVE_FOCUS(66.0f, 5.0f);
+                FSF_Print("%s", &GLB_DATA->unk22FC[GLB_DATA->unkBD8[no].unk20[0]]);
+            }
+            if (GLB_DATA->unkBD8[no].unk20[1] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 125.0f);
+                FSF_Print("%s", &GLB_DATA->unk22FC[GLB_DATA->unkBD8[no].unk20[1]]);
+            }
+            if (GLB_DATA->unkBD8[no].unk20[2] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 149.0f);
+                FSF_Print("%s", &GLB_DATA->unk22FC[GLB_DATA->unkBD8[no].unk20[2]]);
+            }
+            if (GLB_DATA->unkBD8[no].unk20[3] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 173.0f);
+                FSF_Print("%s", &GLB_DATA->unk22FC[GLB_DATA->unkBD8[no].unk20[3]]);
+            }
+            if (GLB_DATA->unkBD8[no].unk20[4] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 197.0f);
+                FSF_Print("%s", &GLB_DATA->unk22FC[GLB_DATA->unkBD8[no].unk20[4]]);
+            }
+            if (GLB_DATA->unkBD8[no].unk20[5] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 221.0f);
+                FSF_Print("%s", &GLB_DATA->unk22FC[GLB_DATA->unkBD8[no].unk20[5]]);
+            }
+        } else {
+            MOVE_FOCUS(56.0f, 5.0f);
+            FSF_Print("MEL RNG AMR SPD HP  SP");
+            if (GLB_DATA->unkBD8[no].unk20[1] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 125.0f);
+                FSF_Print("%s", partsParamStr[func_006939C0(GLB_DATA->unkBD8[no].unk20[1])]);
+            }
+            if (GLB_DATA->unkBD8[no].unk20[2] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 149.0f);
+                FSF_Print("%s", partsParamStr[func_006939C0(GLB_DATA->unkBD8[no].unk20[2])]);
+            }
+            if (GLB_DATA->unkBD8[no].unk20[3] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 173.0f);
+                FSF_Print("%s", partsParamStr[func_006939C0(GLB_DATA->unkBD8[no].unk20[3])]);
+            }
+            if (GLB_DATA->unkBD8[no].unk20[4] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 197.0f);
+                FSF_Print("%s", partsParamStr[func_006939C0(GLB_DATA->unkBD8[no].unk20[4])]);
+            }
+            if (GLB_DATA->unkBD8[no].unk20[5] != 0xFFFF) {
+                MOVE_FOCUS(56.0f, 221.0f);
+                FSF_Print("%s", partsParamStr[func_006939C0(GLB_DATA->unkBD8[no].unk20[5])]);
+            }
+        }
+    }
+
+    used = 0;
+    primId = 0x2B8;
+    for (i = 0; i < 3; i++) {
+        B3D_Get2DDrawPrim(i + 0x2B8)->unk2E = 0;
+    }
+    for (i = 0; i < 4; i++) {
+        top = used * 0x18 + 0x1D;
+        if (work->chara >= 0) {
+            itemNo = PARTSINFO_GLB->unit[no].weapons[i];
+            if (itemNo == 0xFFFF) {
+                continue;
+            }
+        } else {
+            itemNo = PARTSINFO_GLB->stock[no].weapons[i];
+        }
+        if (itemNo == 0xFFFF) {
+            continue;
+        }
+        size = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[itemNo].unk20].unk1;
+        rows = size - 1;
+        top += rows * 0xC;
+        for (j = 0; j < rows; j++) {
+            if (primId >= 0x2BB) {
+                break;
+            }
+            primId++;
+        }
+        if (primId < 0x2BB) {
+            B3D_Get2DDrawPrim(primId++)->unk2E = 0xC3;
+        }
+        MOVE_FOCUS(56.0f, top);
+        if (work->chara >= 0) {
+            if (work->unk34 == 0) {
+                FSF_Print("%s", &GLB_DATA->unk22FC[PARTSINFO_GLB->unit[no].weapons[i]]);
+            } else {
+                FSF_Print("%s", partsParamStr[func_006939C0(PARTSINFO_GLB->unit[no].weapons[i])]);
+            }
+        } else {
+            if (work->unk34 == 0) {
+                FSF_Print("%s", &GLB_DATA->unk22FC[PARTSINFO_GLB->stock[no].weapons[i]]);
+            } else {
+                FSF_Print("%s", partsParamStr[func_006939C0(PARTSINFO_GLB->stock[no].weapons[i])]);
+            }
+        }
+        used += size;
+    }
+
+    MOVE_FOCUS(10.0f, 54.0f);
+    FSF_Print("OPT");
+    MOVE_FOCUS(2.0f, 79.0f);
+    FSF_Print("[%d/4]", used);
+    FSF_ChangeCamera(oldCamera);
+}
 
 /* from ovl/sub/work/n035/func_00693988.c */
 /* Unlinks the 2D draw prims 0x2AB-0x2BC used by the weapon select window. */
