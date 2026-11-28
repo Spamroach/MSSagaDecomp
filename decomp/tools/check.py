@@ -44,6 +44,8 @@ UNITS = [
 # libgcc objects use EE-GCC 2.9 and the GNU assembler. Addresses are the
 # linked object boundaries, independent of the size of our compiled sources.
 LIBGCC_LAYOUT = {
+    'bmap': [('runtime.c', 0x00583450), ('dp.c', 0x00583578),
+             ('fp.c', 0x00584270), ('muldi3.c', 0x00584E50)],
     'staff': [('runtime.c', 0x005180C0), ('dp.c', 0x005181E8),
               ('fp.c', 0x00518EE0), ('muldi3.c', 0x00519AC0)],
     'emov': [('runtime.c', 0x00524110)],
@@ -56,6 +58,8 @@ libgcc_units = {f'ovl/{MOD.NAME}/src/{name}': start
                 for name, start in LIBGCC_LAYOUT.get(MOD.NAME, [])}
 if libgcc_units:
     starts = [(MOD.SRC, MOD.TEXT[0]), *libgcc_units.items()]
+    if MOD.NAME == 'bmap':
+        starts.append(('ovl/bmap/src/vu0.c', 0x00584EB0))
     ends = [start for _, start in starts[1:]] + [MOD.TEXT[1]]
     UNITS = [(src, start, end) for (src, start), end in zip(starts, ends)]
 
