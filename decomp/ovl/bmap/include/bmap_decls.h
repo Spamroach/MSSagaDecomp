@@ -1918,6 +1918,10 @@ extern BmapDgObject D_00593140[];
 extern B3dV3d D_00593368;
 typedef struct CptLinePrim { u8 pad0[8]; u16 unk8; u8 padA[2]; u8 unkC; u8 unkD; u8 unkE; u8 unkF; u8 pad10[8]; B3dRGBA colors[2]; u8 pad20[0x18]; f32 x[2]; f32 y[2]; f32 z[2]; } CptLinePrim;
 extern s32 func_0057CDF0(LFaceAnimBuf *face, LFaceAnimJoint *joint, s32 node, s32 scaleFrom, s32 scaleTo);
+extern s16 D_00595990[];
+extern s32 EVMF_ResetMsg(s16 msgNo, s32 mode);
+extern s32 func_005521A8(CmmvMainWork *work);
+extern s32 func_00551E80(CmmvMainWork *work);
 /* END */
 
 #endif

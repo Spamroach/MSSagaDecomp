@@ -24,7 +24,7 @@ extern void func_00552110(CmmvMainWork *work);
 /* Main loop step of the map: shows the entry message, wakes the field map up and then polls events every frame. */
 s32 func_00551E80(CmmvMainWork *work)
 {
-    s16 msgNo;
+    s32 msgNo;
 
     work->unk68 = 0;
     switch (work->step) {

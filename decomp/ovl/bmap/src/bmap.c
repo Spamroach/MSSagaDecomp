@@ -15688,7 +15688,91 @@ s32 func_00551118(void)
     return fmapNo - 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00551150);
+/* from ovl/bmap/work/recovered/func_00551150.c */
+/* Picks the BGM of the current field map: the map's default, overridden by the first matching conditional entry. */
+s32 func_00551150(s32 kind, s32 checkFlag)
+{
+    s32 i;
+    s16 result;
+    s16 bgm;
+    s32 hensu;
+    s32 fmapNo;
+    u16 mapNo;
+    s16 value;
+    s32 flagId;
+    register s32 area __asm__("$2");
+    register s32 track __asm__("$3");
+
+    result = -1;
+    mapNo = *(u16 *)0x01FFF57A;
+    bgm = func_00551098(kind)->unk6;
+    hensu = EvtGetHensu(6);
+    fmapNo = func_00551118();
+    i = 0;
+    while ((area = D_00595990[i]) >= 0) {
+        track = D_00595990[++i];
+        if (area == fmapNo && track == bgm) {
+            i++;
+            switch (D_00595990[i++]) {
+            case 0:
+                if (hensu >= D_00595990[i + 1]) {
+                    result = D_00595990[i];
+                }
+                break;
+            case 1:
+                if (mapNo >= D_00595990[i + 1] && mapNo <= D_00595990[i + 2]) {
+                    result = D_00595990[i];
+                }
+                break;
+            case 2:
+                value = D_00595990[i++];
+                while (D_00595990[i] >= 0) {
+                    if (mapNo == D_00595990[i]) {
+                        result = value;
+                        break;
+                    }
+                    i++;
+                }
+                break;
+            case 3:
+                if (checkFlag != 0 && (*(u8 *)0x01FDDB8F & 0x80)) {
+                    result = D_00595990[i];
+                }
+                break;
+            }
+        }
+        while (D_00595990[i] >= 0) {
+            i++;
+        }
+        i++;
+    }
+    if (result >= 0) {
+        bgm = result;
+    }
+    if (kind == 2) {
+        flagId = -1;
+        switch (func_00551118()) {
+        case 8:
+            flagId = 8;
+            break;
+        case 9:
+            flagId = 9;
+            break;
+        case 10:
+            flagId = 10;
+            break;
+        case 11:
+            flagId = 11;
+            break;
+        }
+        if (flagId >= 0) {
+            if (EvtGetHensu((u16)flagId) == -1) {
+                bgm = 0x16;
+            }
+        }
+    }
+    return bgm;
+}
 
 /* from ovl/bmap/work/n083/func_00551390.c */
 /* Looks up the replacement for the current map's scene id in the condition table (by event variable 6 or map number). */
@@ -16101,7 +16185,91 @@ s32 func_00551E48(CmmvMainWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00551E80);
+/* from ovl/bmap/work/n084/func_00551E80.c */
+/* Main loop step of the map: shows the entry message, wakes the field map up and then polls events every frame. */
+s32 func_00551E80(CmmvMainWork *work)
+{
+    s32 msgNo;
+
+    work->unk68 = 0;
+    switch (work->step) {
+    case 1:
+    show_msg:
+        if (EVMF_ResetMsg(work->unk7C, 1) != 0) {
+            break;
+        }
+        goto msg_done;
+    case 0:
+        if (!(work->flags & 0x400)) {
+            msgNo = func_00551580(D_00594DB8, work->unk7C);
+            if (msgNo != work->unk7C) {
+                work->unk7C = msgNo;
+                work->step = 1;
+                goto show_msg;
+            }
+        }
+    msg_done:
+        work->flags &= ~0x400;
+        work->step = 2;
+    case 2:
+        if (!(work->flags & 0x2800000)) {
+            if ((s32)work->flags < 0) {
+                func_00555440(work);
+            }
+            work->flags &= 0x7FFFFFFF;
+        }
+        if (work->flags & 0x30000000) {
+            if (work->flags & 0x20000000) {
+                FMAP_TaskDispOn();
+                ESEF_LFilterSetDispChunk(1);
+            }
+            work->flags &= 0xCFFFFFFF;
+        }
+        work->step = 3;
+        break;
+    case 3:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        work->step = 4;
+    case 4:
+        if (work->flags & 0x2800000) {
+            work->step = 5;
+            break;
+        }
+        if (FMAP_TaskWakeup() != 2) {
+            return 1;
+        }
+        if (D_00594DB8 != 1 && !(work->unk64 & 1)) {
+            work->unk60 = FMAP_GetPlayerTikei();
+            work->unk62 = 0;
+            work->unk64 |= 0xDF80;
+            func_00555658(&work->unk60);
+        }
+        if (!(work->unk64 & 1)) {
+            ((s32 (*)(s32, s32))SWEF_BlurMake)(3, 1);
+        }
+        work->unk64 |= 1;
+        if (work->flags & 2) {
+            SNDDRV_StartSound(CMMV_hbgm_plane);
+        }
+        work->flags &= ~2;
+        work->step = 5;
+    case 5:
+        if (func_005521A8(work) == 1) {
+            FMAP_TaskSuspend();
+            SWEF_BlurStop(2);
+            return 0;
+        }
+        if (func_00552360(work) == 1) {
+            FMAP_TaskSuspend();
+            return 1;
+        }
+        func_00552110(work);
+        break;
+    }
+    return 1;
+}
 
 /* from ovl/bmap/work/n084/func_00552110.c */
 /* Accumulates walked distance and triggers the acid floor damage effect when it passes the step length. */
