@@ -14086,7 +14086,28 @@ void SNTEND_LoadReset(void)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0054F6E0);
+/* from ovl/bmap/work/recovered/func_0054F6E0.c */
+void func_0054F6E0(Task *task)
+{
+    MenuTextureLoad *load = (MenuTextureLoad *)task->state;
+    s32 fifo;
+    switch (load->state) {
+    case 0:
+        load->readId = _DISC_RegistReadFile(0x1C2, 4, 0xFFFFFFFF);
+        if (load->readId != -1) load->state = 1;
+        break;
+    case 1:
+        if (DISC_ReadEndChk(load->readId) != 1) break;
+        fifo = FIFO_GetHandle(DISC_GetFifoId(0x1C2));
+        FIFO_LockMemory(fifo);
+        win_texHList[70] = B3D_SetImageTexture(FIFO_GetAddress(fifo), 1, 0, -1, win_texHTop + 70);
+        FIFO_UnLockMemory(fifo);
+        FIFO_OpenMemory(fifo);
+        SYS_DelTask(task);
+        D_00594CFC = NULL;
+        break;
+    }
+}
 
 /* from ovl/bmap/work/port/SMENU_LoadInit.c */
 /* Clears the info window task pointer. */
@@ -14100,7 +14121,7 @@ void SMENU_LoadStart(s32 mode)
 {
     Task *task;
     MenuTextureLoad *load;
-    s32 texture = win_texHList[D_00594C18];
+    s32 texture = win_texHList[D_00594C18[0]];
     if (texture != -1) return;
     if (D_00594CFC != NULL) {
         load = (MenuTextureLoad *)D_00594CFC->state;
@@ -14122,7 +14143,86 @@ s32 SMENU_IsEndLoad(void)
     return D_00594CFC == 0;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0054F890);
+/* from ovl/bmap/work/recovered/func_0054F890.c */
+/* Load the menu texture archive and process the six party portrait slots. */
+void func_0054F890(Task *task)
+{
+    MenuTextureLoad *work = (MenuTextureLoad *)task->state;
+    s32 handle;
+    void *file;
+    s32 i;
+    s32 slot;
+    u8 chara;
+
+    switch (work->state) {
+    case 0:
+        work->readId = _DISC_RegistReadFile(0x2A2, 4, 0xFFFFFFFF);
+        if (work->readId != -1) {
+            work->state = 1;
+        }
+        break;
+    case 1:
+        if (DISC_ReadEndChk(work->readId) == 1) {
+            work->readId = -1;
+            handle = FIFO_GetHandle(DISC_GetFifoId(0x2A2));
+            if (work->mode == 0) {
+                FIFO_OpenMemory(handle);
+            } else {
+                handle = FIFO_GetHandle(DISC_GetFifoId(0x2A2));
+                FIFO_LockMemory(handle);
+                file = FIFO_GetAddress(handle);
+                for (i = 0; i < 57; i++) {
+                    win_texHList[D_00594C18[i]] = B3D_SetImageTexture(func_69F730(file, i), 1, 0, -1, win_texHTop + D_00594C18[i]);
+                }
+                FIFO_UnLockMemory(handle);
+                FIFO_OpenMemory(handle);
+            }
+            work->state = 2;
+            work->index = 0;
+        }
+        break;
+    case 2:
+        slot = work->index;
+        if (slot == 6) {
+            SYS_DelTask(task);
+            D_00594CFC = NULL;
+        } else if (GLB_DATA->unkB90[slot].unk0 != 0xFF && win_texHList[slot] == -1) {
+            chara = GLB_DATA->unkB90[slot].unk0;
+            work->fileId = chara + 0x1EA;
+            work->readId = _DISC_RegistReadFile(work->fileId, 4, 0xFFFFFFFF);
+            if (work->readId != -1) {
+                work->state = 3;
+                work->index++;
+            }
+        } else {
+            work->index++;
+        }
+        break;
+    case 3:
+        if (DISC_ReadEndChk(work->readId) == 1) {
+            work->readId = -1;
+            handle = FIFO_GetHandle(DISC_GetFifoId(work->fileId));
+            if (work->mode == 0) {
+                FIFO_OpenMemory(handle);
+            } else {
+                FIFO_LockMemory(handle);
+                file = FIFO_GetAddress(handle);
+                face_charaNo[work->index - 1] = GLB_DATA->unkB90[work->index - 1].unk0;
+                win_texHList[work->index - 1] = B3D_SetImageTexture(func_69F730(file, 0), 1, 0, -1, win_texHTop + (work->index - 1));
+                win_texHList[work->index + 5] = B3D_SetImageTexture(func_69F730(file, 1), 1, 0, -1, win_texHTop + 5 + work->index);
+                FIFO_UnLockMemory(handle);
+                FIFO_OpenMemory(handle);
+            }
+            if (work->index == 6) {
+                SYS_DelTask(task);
+                D_00594CFC = NULL;
+            } else {
+                work->state = 2;
+            }
+        }
+        break;
+    }
+}
 
 /* from ovl/bmap/work/recovered/SMENU_LoadReset.c */
 void SMENU_LoadReset(void)

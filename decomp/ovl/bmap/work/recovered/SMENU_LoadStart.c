@@ -2,15 +2,15 @@
 #include "game_decls.h"
 #include "bmap_decls.h"
 /* decls */
-typedef struct MenuTextureLoad { u8 state; u8 mode; u8 pad2[6]; s32 readId; } MenuTextureLoad;
-extern s32 D_00594C18;
+typedef struct MenuTextureLoad { u8 state; u8 mode; s16 index; s32 fileId; s32 readId; } MenuTextureLoad;
+extern s32 D_00594C18[57];
 extern void func_0054F890(Task *task);
 /* code */
 void SMENU_LoadStart(s32 mode)
 {
     Task *task;
     MenuTextureLoad *load;
-    s32 texture = win_texHList[D_00594C18];
+    s32 texture = win_texHList[D_00594C18[0]];
     if (texture != -1) return;
     if (D_00594CFC != NULL) {
         load = (MenuTextureLoad *)D_00594CFC->state;
