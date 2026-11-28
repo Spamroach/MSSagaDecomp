@@ -4,7 +4,7 @@
 /* decls */
 typedef struct BmapWinWork { u8 unk0; u8 unk1; u8 unk2; u8 unk3; s16 unk4; s16 unk6; u16 unk8; u16 unkA; u8 unkC; u8 padD; s16 unkE; s16 unk10; s16 unk12; s16 unk14; u8 unk16; u8 unk17; f32 unk18; f32 unk1C; s16 unk20; s16 unk22; s32 unk24; u8 unk28; u8 pad29[3]; s32 unk2C; s16 unk30; u8 unk32; u8 unk33; } BmapWinWork;
 typedef struct PilotListWork { s16 charNo[6]; u8 enable[6]; u8 kind[6]; char name[6][14]; char msName[6][18]; } PilotListWork;
-extern Task *func_6A3E28(s32 priority, s32 kind);
+extern Task *func_6A3E28(s32 priority);
 extern s32 TownNaibu_MsNorikaeKanoChk(u8 order);
 extern void func_0057EB60(Task *task);
 extern Task *D_0059AD94;
@@ -50,7 +50,7 @@ s32 PilotList_Open(s32 mode, s32 camera)
     }
     D_00658A14 = (D_00658A18 >= 7) ? 6 : D_00658A18;
     /* the window task creator takes only the priority (see MemberList_Open / Kakunin2_Open) */
-    winTask = ((Task *(*)(s32))func_6A3E28)(D_0059ADB0 - 1);
+    winTask = func_6A3E28(D_0059ADB0 - 1);
     win = (BmapWinWork *)winTask->state;
     D_0059AD98 = winTask;
     win->unk0 = 0;

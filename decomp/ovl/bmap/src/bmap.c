@@ -20073,7 +20073,43 @@ B3dAlignedMatrix *func_00562BD0(B3dHAnimHierarchy *hierarchy, s32 nodeID)
     return *(B3dAlignedMatrix **)hierarchy->pad8 + index;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", Kakunin2_Open);
+/* from ovl/bmap/work/recovered/Kakunin2_Open.c */
+/* Opens the two-choice confirmation window of the given type at (x, y). */
+s32 Kakunin2_Open(s32 type, s16 x, s16 y, s32 msg)
+{
+    Kakunin2Work *work;
+    Kakunin2WinParam *param;
+
+    D_005984B0 = SYS_RgstTask(func_00562E68, sizeof(Kakunin2Work), (u16)D_005984BC);
+    work = (Kakunin2Work *)D_005984B0->state;
+    work->type = type;
+    work->cursor = 0;
+    work->stat = 3;
+    work->win = func_6A3E28(D_005984BC - 1);
+    param = (Kakunin2WinParam *)work->win->state;
+    param->unk0 = 0;
+    param->unk1 = 100;
+    param->unk2 = 100;
+    param->unk3 = 1;
+    param->x = x;
+    param->y = y;
+    param->unk8 = D_005984D0[type].unk0;
+    param->unkA = D_005984D0[type].unk2;
+    param->unk32 = 0;
+    param->unk33 = 1;
+    param->unk17 = 0;
+    param->unkC = 1;
+    param->unkE = D_005984F0[type].unk0;
+    param->unk10 = D_005984F0[work->type].unk2;
+    param->unk12 = D_005984D8[type].unk0;
+    param->unk14 = D_005984D8[type].unk2;
+    param->unk16 = 100;
+    param->unk24 = D_005984B8;
+    param->unk28 = 1;
+    param->unk2C = msg;
+    param->unk30 = D_005984B4;
+    return 0;
+}
 
 /* from ovl/bmap/work/n107/Kakunin2_GetStat.c */
 /* Returns the state of the confirmation window (0 when it is not open). */
@@ -26088,7 +26124,98 @@ INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_005796B8);
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00579770);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", MSList_Open);
+/* from ovl/bmap/work/recovered/MSList_Open.c */
+/* Opens the MS list (party MS, then stored MS) for the given mode with its window. */
+s32 MSList_Open(s32 mode, s32 curMs, s32 camera)
+{
+    MSListWork *work;
+    BmapWinWork *win;
+    s32 i;
+    u8 ms;
+
+    D_0059ACF8 = SYS_RgstTask(func_0057A298, sizeof(MSListWork), (u16)D_0059AD18);
+    work = (MSListWork *)D_0059ACF8->state;
+    D_0059AD04 = 1;
+    D_0059AD00 = 3;
+    D_00657E28 = 0;
+    D_0059AD0C = 0;
+    D_00657E38 = curMs;
+    D_00657E34 = mode;
+    D_00657E30 = 0;
+    for (i = 0; i < sizeof(GLB_DATA->unkB89) && GLB_DATA->unkB89[i] != 0xFF; i++) {
+        ms = GLB_DATA->unkB90[GLB_DATA->unkB89[i]].unk0;
+        if (D_00657E34 == 4) {
+            if (curMs == ms) {
+                continue;
+            }
+            work->enable[D_00657E30] = TownNaibu_MsNorikaeKanoChk(i);
+        } else if ((u32)(D_00657E34 - 1) < 3) {
+            work->enable[D_00657E30] = TownNaibu_PartsColorNameChangeChk(i);
+        } else {
+            work->enable[D_00657E30] = 1;
+        }
+        work->kind[D_00657E30] = i + 1;
+        work->msNo[D_00657E30] = ms;
+        work->total[D_00657E30] = GLB_DATA->unk1DA8[ms].unk12 + GLB_DATA->unk1DA8[ms].unk13 + GLB_DATA->unk1DA8[ms].unk14;
+        sprintf(work->name[D_00657E30], D_005A5BF0, &GLB_DATA->unk1DA8[ms]);
+        D_00657E30++;
+    }
+    for (i = 0; i < 45; i++) {
+        if (GLB_DATA->unkBD8[i].unk20[0] != 0xFFFF) {
+            if (mode == 4 && (GLB_DATA->unkBD8[i].unk20[3] == 0xFFFF || GLB_DATA->unkBD8[i].unk20[4] == 0xFFFF || GLB_DATA->unkBD8[i].unk20[5] == 0xFFFF)) {
+                work->kind[D_00657E30] = -1;
+            } else {
+                work->kind[D_00657E30] = 0;
+            }
+            work->enable[D_00657E30] = 1;
+            work->msNo[D_00657E30] = -(i + 1);
+            work->total[D_00657E30] = GLB_DATA->unkBD8[i].unk12 + GLB_DATA->unkBD8[i].unk13 + GLB_DATA->unkBD8[i].unk14;
+            sprintf(work->name[D_00657E30], D_005A5BF0, &GLB_DATA->unkBD8[i]);
+            D_00657E30++;
+        }
+    }
+    D_00657E2C = (D_00657E30 >= 7) ? 6 : D_00657E30;
+    D_0059ACFC = func_6A3E28(D_0059AD18 - 1);
+    win = (BmapWinWork *)D_0059ACFC->state;
+    win->unk0 = 0;
+    win->unk1 = 100;
+    win->unk2 = 100;
+    win->unk3 = 1;
+    win->unk33 = 1;
+    if (D_00657E30 > 0) {
+        win->unkC = 1;
+        win->unkE = D_005A5BC8[0];
+        win->unk10 = D_005A5BC8[1];
+        win->unk12 = 0x10B;
+        win->unk14 = 0x14;
+        win->unk16 = 100;
+    } else {
+        win->unkC = 0;
+    }
+    win->unk4 = 0xD8;
+    win->unk6 = 0x38;
+    win->unk8 = 0x120;
+    win->unkA = D_00657E2C * 0x18 + 0x35;
+    win->unk32 = 1;
+    if (D_00657E30 >= 7) {
+        win->unk17 = 1;
+        win->unk20 = D_005A5BC8[1];
+        win->unk1C = 0.0f;
+        win->unk22 = win->unk14 + (D_00657E2C - 1) * 0x18;
+        D_00657E20 = (f32)win->unk22 / (f32)D_00657E30;
+        win->unk18 = D_00657E20 * (f32)D_00657E2C - 8.0f;
+        if (win->unk18 < 2.0f) {
+            win->unk18 = 2.0f;
+        }
+    } else {
+        win->unk17 = 0;
+    }
+    win->unk24 = D_0059AD14;
+    win->unk28 = 0;
+    win->unk2C = camera;
+    win->unk30 = D_0059AD10;
+    return 0;
+}
 
 /* from ovl/bmap/work/recovered/MSList_ButtonMode.c */
 s32 MSList_ButtonMode(s32 mode)
@@ -26525,7 +26652,152 @@ s32 func_0057CDF0(LFaceAnimBuf *face, LFaceAnimJoint *joint, s32 node, s32 scale
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", PartsList_Open);
+/* from ovl/bmap/work/recovered/PartsList_Open.c */
+/* Opens the parts list for one MS parts slot: builds the list of fitting parts in stock and its window. */
+s32 PartsList_Open(s32 slot, s32 ms, s32 camera)
+{
+    u8 kindTbl[9] = { 6, 6, 6, 6, 4, 5, 2, 3, 1 };
+    Task *task;
+    BmapWinWork *win;
+    B3d2DDrawPrim *prim;
+    u16 equipped;
+    s32 item;
+    s32 count;
+    s32 i;
+    s32 kind;
+
+    D_0059AD7C = 1;
+    D_0059AD78 = 3;
+    D_006589F0 = 0;
+    D_0059AD84 = 0;
+    D_006589FC = kindTbl[slot];
+    D_00658A00 = ms < 0;
+    D_0059AD70 = SYS_RgstTask(func_0057DA70, 1, (u16)D_0059AD90);
+    D_006589F8 = 0;
+    if (D_00658A00 == 0) {
+        if (slot >= 0 && slot < 4) {
+            /* weapon slots unk52[6..9], addressed from unit 0 (gives the original's operand order) */
+            equipped = *(u16 *)((u8 *)&GLB_DATA->unk1DA8[0].unk52[6] + (ms * sizeof(GlbRec1DA8) + slot * 2));
+        } else if (slot == 4) {
+            equipped = GLB_DATA->unk1DA8[ms].unk52[1];
+        } else if (slot == 5) {
+            equipped = GLB_DATA->unk1DA8[ms].unk52[2];
+        } else if (slot == 6) {
+            equipped = GLB_DATA->unk1DA8[ms].unk52[3];
+        } else if (slot == 7) {
+            equipped = GLB_DATA->unk1DA8[ms].unk52[4];
+        } else if (slot == 8) {
+            equipped = GLB_DATA->unk1DA8[ms].unk52[5];
+        }
+    } else {
+        if (slot >= 0 && slot < 4) {
+            equipped = *(u16 *)((u8 *)&GLB_DATA->unkBD8[0].unk20[6] + (~ms * sizeof(GlbRecBD8) + slot * 2));
+        } else if (slot == 4) {
+            equipped = GLB_DATA->unkBD8[~ms].unk20[1];
+        } else if (slot == 5) {
+            equipped = GLB_DATA->unkBD8[~ms].unk20[2];
+        } else if (slot == 6) {
+            equipped = GLB_DATA->unkBD8[~ms].unk20[3];
+        } else if (slot == 7) {
+            equipped = GLB_DATA->unkBD8[~ms].unk20[4];
+        } else if (slot == 8) {
+            equipped = GLB_DATA->unkBD8[~ms].unk20[5];
+        }
+    }
+    if ((D_00658A00 == 1 || (u32)(D_006589FC - 1) >= 3) && equipped != 0xFFFF) {
+        D_00657E60[D_006589F8] = 0xFFFF;
+    } else {
+        D_00657E60[D_006589F8] = 0xFFFE;
+    }
+    D_00658610[D_006589F8] = 1;
+    D_006589F8++;
+    for (i = 0; i < 983; i++) {
+        item = GLB_DATA->unk4[i];
+        if (item != 0xFFFF && (s8)GLB_DATA->unk7B2[item] > 0) {
+            if (GLB_DATA->unk22FC[item].unk1F == 2) {
+                kind = GLB_DATA->unk22FC[item].unk20;
+                if ((D_006589FC == 6 && GLB_DATA->unkF6A8[kind].unk0 >= D_006589FC) || D_006589FC == GLB_DATA->unkF6A8[kind].unk0) {
+                    count = (s8)GLB_DATA->unk7B2[item] - sobiChuItemCnt(item);
+                    if (count < 0) {
+                        count = 0;
+                    }
+                    if (count != 0) {
+                        D_00657E60[D_006589F8] = item;
+                        D_00658610[D_006589F8] = count;
+                        D_006589F8++;
+                    }
+                }
+            }
+        }
+    }
+    D_006589F4 = (D_006589F8 >= 15) ? 14 : D_006589F8;
+    task = func_6A3E28(D_0059AD90 - 1);
+    win = (BmapWinWork *)task->state;
+    D_0059AD74 = task;
+    win->unk0 = 0;
+    win->unk1 = 100;
+    win->unk2 = 100;
+    win->unk3 = 1;
+    win->unk4 = 0x101;
+    win->unk6 = 0x38;
+    win->unk8 = 0xF7;
+    win->unkA = D_006589F4 * 0x18 + 0x1E;
+    win->unk33 = 1;
+    if (D_006589F8 > 0) {
+        win->unkC = 1;
+        win->unkE = 6;
+        win->unk10 = 0x10;
+        win->unk12 = 0xE6;
+        win->unk14 = 0x16;
+        win->unk16 = 100;
+    } else {
+        win->unkC = 0;
+    }
+    win->unk32 = 1;
+    if (D_006589F8 >= 15) {
+        win->unk17 = 1;
+        win->unk20 = D_005A5F18[0];
+        win->unk1C = 0.0f;
+        win->unk22 = win->unk14 + (D_006589F4 - 1) * 0x18;
+        D_006589E8 = (f32)win->unk22 / (f32)D_006589F8;
+        win->unk18 = D_006589E8 * (f32)D_006589F4 - 8.0f;
+        if (win->unk18 < 2.0f) {
+            win->unk18 = 2.0f;
+        }
+    } else {
+        win->unk17 = 0;
+    }
+    win->unk24 = D_0059AD8C;
+    win->unk28 = 1;
+    win->unk2C = camera;
+    win->unk30 = D_0059AD88 + 0xE;
+    for (i = 0; i < 14; i++) {
+        prim = B3D_Get2DDrawPrim(D_0059AD88 + i);
+        prim->unk8 = 0x100;
+        prim->unkC = camera;
+        prim->unkF = 3;
+        prim->unkD = 1;
+        prim->unkE = D_0059AD8C + 4;
+        prim->color.r = 0xFF;
+        prim->color.g = 0xFF;
+        prim->color.b = 0xFF;
+        prim->color.a = 0xFF;
+        prim->unk28 = win_texHList[win_texHIdxList[83]];
+        prim->unk2A = 0;
+        prim->unk2C = 0;
+        prim->unk2E = 0x14;
+        prim->unk30 = 0x14;
+        prim->unk32 = 0;
+        prim->unk34 = 0;
+        prim->unk38 = 1.0f;
+        prim->unk3C = 0;
+        prim->x = (f32)(win->unk4 + 6);
+        prim->y = (f32)(win->unk6 + 0x10 + i * 0x18);
+        prim->unk48 = ourGlobals.zBufferNear;
+        B3D_Link2DDrawPrim(D_0059AD88 + i);
+    }
+    return 0;
+}
 
 /* from ovl/bmap/work/n139/PartsList_Refresh.c */
 /* Rebuilds the parts list after a change (stock counts) and refits its window and scroll position. */
@@ -26921,7 +27193,7 @@ s32 PilotList_Open(s32 mode, s32 camera)
     }
     D_00658A14 = (D_00658A18 >= 7) ? 6 : D_00658A18;
     /* the window task creator takes only the priority (see MemberList_Open / Kakunin2_Open) */
-    winTask = ((Task *(*)(s32))func_6A3E28)(D_0059ADB0 - 1);
+    winTask = func_6A3E28(D_0059ADB0 - 1);
     win = (BmapWinWork *)winTask->state;
     D_0059AD98 = winTask;
     win->unk0 = 0;
@@ -28767,7 +29039,7 @@ s32 SosaGuide_Open(s32 camera)
     BmapWinWork *win;
 
     D_0059B690 = SYS_RgstTask(func_00583340, 0, (u16)D_0059B6A0);
-    task = ((Task *(*)(s32))func_6A3E28)(D_0059B6A0 - 1);
+    task = func_6A3E28(D_0059B6A0 - 1);
     win = (BmapWinWork *)task->state;
     D_0059B694 = task;
     win->unk0 = 0;
