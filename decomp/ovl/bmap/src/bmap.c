@@ -28328,7 +28328,108 @@ INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00576D50);
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00576DE0);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00576F90);
+/* from ovl/bmap/work/recovered/func_00576F90.c */
+/* After a line-break candidate at text, measures the following characters up to the next break point; returns 1 if they would overflow the line width. */
+s32 func_00576F90(MsfMsgContext *ctx, u8 *text, u8 *buf, s32 column, s32 width)
+{
+    u8 tmp[16];
+    u8 *str;
+    s32 len;
+    s32 index;
+    s32 printable;
+    u8 c;
+    MsfInsertCallBack callBack;
+    s32 result;
+
+    index = 0;
+    if (column == 0) {
+        return 0;
+    }
+    len = func_00577210(text[0], text[1]);
+    if (len == 0) {
+        return 0;
+    }
+    text += len;
+    for (;;) {
+        c = *text;
+        if (c >= 0xE9) {
+            if (c == 0xFF) {
+                break;
+            }
+            text++;
+            switch (c) {
+            case 0xFC:
+                text += 12;
+                break;
+            case 0xFB:
+                text += 5;
+                break;
+            case 0xEE:
+            case 0xF0:
+            case 0xFA:
+                text += 4;
+                break;
+            case 0xF6:
+                callBack = (MsfInsertCallBack)ctx->insertCallBack;
+                if (callBack != NULL) {
+                    result = callBack(ctx->msg, ctx->text, text[0] | (text[1] << 8), index++, &str);
+                    if (result == 1) {
+                        sprintf(buf, "%d", *(s32 *)str);
+                        str = buf;
+                    } else if (result != 0) {
+                        goto skip_arg;
+                    }
+                    while (*str != 0) {
+                        printable = func_00577590(ctx, str, buf, column, &len, NULL);
+                        func_00576DE0(ctx, str, printable, len, &column, &width);
+                        buf += len;
+                        str += len;
+                        if (ctx->attr & 0x10000000) {
+                            register s32 used __asm__("$3") = width;
+                            __asm__ ("" : "+r"(used));
+                            if (ctx->unk1A8 < used) {
+                                return 1;
+                            }
+                        }
+                        if (func_00577210(str[-len], str[1 - len]) != 0) {
+                            return 0;
+                        }
+                    }
+                }
+                /* fall through */
+            case 0xEC:
+            case 0xF8:
+            skip_arg:
+                text += 2;
+                break;
+            case 0xEA:
+            case 0xF3:
+            case 0xF4:
+                text += 1;
+                break;
+            case 0xFD:
+            case 0xFE:
+                return 0;
+            }
+        } else {
+            printable = func_00577590(ctx, text, tmp, column, &len, NULL);
+            func_00576DE0(ctx, text, printable, len, &column, &width);
+            text += len;
+            buf = tmp + len;
+            if (ctx->attr & 0x10000000) {
+                register s32 used __asm__("$3") = width;
+                __asm__ ("" : "+r"(used));
+                if (ctx->unk1A8 < used) {
+                    return 1;
+                }
+            }
+            if (func_00577210(text[-len], text[1 - len]) != 0) {
+                return 0;
+            }
+        }
+    }
+    return 0;
+}
 
 /* from ovl/bmap/work/recovered/func_00577210.c */
 extern char *D_0059ACEC;
@@ -28373,7 +28474,82 @@ s32 func_00577210(u8 c0, u8 c1)
     return found;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00577310);
+/* from ovl/bmap/work/recovered/func_00577310.c */
+/* Expands an insert code (text[0..1]) through the insert callback into buf, wrapping lines; returns the end of the written text. */
+u8 *func_00577310(MsfMsgContext *ctx, u8 *text, u8 *buf, s32 limit, s32 index, s32 *count, s32 *blanks, s32 *column, s32 *width, s32 *line, s32 *full)
+{
+    u8 *str;
+    u8 *cursor;
+    s32 len;
+    s32 result;
+    s32 printable;
+    s32 charWidth;
+    s32 lineWidth;
+    MsfInsertCallBack callBack;
+
+    if (full != NULL) {
+        *full = 0;
+    }
+    callBack = (MsfInsertCallBack)ctx->insertCallBack;
+    if (callBack == NULL) {
+        return buf;
+    }
+    result = callBack(ctx->msg, ctx->text, text[0] | (text[1] << 8), index, &str);
+    text += 2;
+    if (result == 1) {
+        sprintf(buf, "%d", *(s32 *)str);
+        str = buf;
+    } else if (result != 0) {
+        goto end;
+    }
+    cursor = str;
+    while (*cursor != 0) {
+        printable = func_00577590(ctx, cursor, buf, *column, &len, blanks);
+        *count += printable;
+        charWidth = func_00576DE0(ctx, str, printable, len, column, width);
+        buf += len;
+        str += len;
+        if ((ctx->attr & 0x10020000) == 0x10020000 && func_00576F90(ctx, str - len, buf, *column, *width) != 0) {
+            *buf++ = '\n';
+            goto newline;
+        }
+        if (ctx->attr & 0x10000000) {
+            lineWidth = *width;
+            if (ctx->unk8A != 0) {
+                lineWidth += 10;
+            }
+            if (ctx->unk1A8 < lineWidth) {
+                *width = charWidth;
+                str -= len;
+                buf -= len;
+        newline:
+                *column = 0;
+                *width = 0;
+                if (func_00576D50(ctx, str, line) == 0) {
+                    if (*count >= ctx->unk88) {
+                        ctx->flags |= 0x10000000;
+                        if (func_005776A0(ctx, (s32)text, 0xFF, NULL, NULL, NULL, NULL) == 0) {
+                            return buf;
+                        }
+                        ctx->unkA4 = text;
+                        ctx->unk18A = 1;
+                    }
+                    if (full != NULL) {
+                set_full:
+                        *full = 1;
+                    }
+                    break;
+                }
+            }
+        }
+        cursor = str;
+        if (*count >= limit && full != NULL) {
+            goto set_full;
+        }
+    }
+end:
+    return buf;
+}
 
 /* from ovl/bmap/work/recovered/func_00577590.c */
 s32 func_00577590(MsfMsgContext *ctx, u8 *src, u8 *dst, s32 x, s32 *len, s32 *blanks)

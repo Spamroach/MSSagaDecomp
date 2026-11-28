@@ -1758,7 +1758,7 @@ typedef struct MsfMsgAnim { u8 pad0[8]; MsfForm *form; MsfForm local; u8 pad1C[4
 typedef struct MsfPgcurMesh { u8 pad0[0x60]; MsfColor *colors; } MsfPgcurMesh;
 typedef struct MsfPgcurObj { u8 pad0[4]; MsfPgcurMesh *mesh; } MsfPgcurObj;
 typedef struct MsfPgcurAnim { u8 pad0[0x10]; MsfPgcurObj *obj; u8 pad14[0x10]; f32 speed; s16 amp; u16 frame; } MsfPgcurAnim;
-typedef struct MsfMsgContext { s32 msg; u8 pad4[0x28]; u32 flags; s32 text; u8 pad34[0x170]; s16 posX; s16 posY; u8 pad1A8[0x28]; u8 unk1D0; u8 pad1D1[0x37]; MsfMsgAnim anim; MsfPgcurAnim pgcur; u8 pad258[0x58]; } MsfMsgContext;
+typedef struct MsfMsgContext { s32 msg; u8 pad4[0x18]; void *insertCallBack; u8 pad20[0xC]; u32 flags; s32 text; u8 pad34[0x54]; s16 unk88; s16 unk8A; u8 pad8C[0x18]; u8 *unkA4; u8 padA8[0xDC]; u32 attr; s16 unk188; s16 unk18A; u8 pad18C[0x18]; s16 posX; s16 posY; u16 unk1A8; u8 pad1AA[0x26]; u8 unk1D0; u8 pad1D1[0x37]; MsfMsgAnim anim; MsfPgcurAnim pgcur; u8 pad258[0x58]; } MsfMsgContext;
 extern MsfMsgContext *MSF_MsgGetContext(s32 msg);
 typedef struct EvmfMsgTable { u8 pad0[4]; u16 count; u16 keySize; u8 data[1]; } EvmfMsgTable;
 extern s32 D_00597164;
@@ -1985,6 +1985,12 @@ extern FmapCokpitEntry D_0058DD30[];
 typedef struct EvpfPachiNode { u8 pad0[0x10]; B3dQuat rot; B3dV3d from; B3dV3d to; f32 duration; f32 time; s32 flags; } EvpfPachiNode;
 typedef struct EvpfPachiFace { s32 model; u8 pad4[0x19C]; EvpfPachiNode node[14]; } EvpfPachiFace;
 extern B3dQuat D_005A5EA8[3];
+typedef s32 (*MsfInsertCallBack)(s32 msg, s32 text, s32 code, s32 index, u8 **out);
+extern s32 func_00576DE0(MsfMsgContext *ctx, u8 *text, s32 visible, s32 len, s32 *pos, s32 *width);
+extern s32 func_00576F90(MsfMsgContext *ctx, u8 *text, u8 *buf, s32 pos, s32 width);
+extern s32 func_00576D50(MsfMsgContext *ctx, u8 *text, s32 *line);
+extern s32 func_005776A0(MsfMsgContext *ctx, s32 text, s32 count, s32 *lines, s32 *font, s32 *width, s32 *end);
+extern u8 *func_00577310(MsfMsgContext *ctx, u8 *text, u8 *buf, s32 limit, s32 index, s32 *count, s32 *blanks, s32 *column, s32 *width, s32 *line, s32 *full);
 /* END */
 
 #endif
