@@ -1566,7 +1566,7 @@ extern void func_0055E988(Task *task);
 extern s32 FMAP_statMotionModel(s16 id);
 extern void func_0055E9F8(Task *task);
 typedef struct EvpfPachiChara { s32 charaNo; u8 pad4[0x64]; } EvpfPachiChara;
-typedef struct EvpfPachiSlot { s32 handle; s16 state; u8 pad6[2]; u16 flags; u16 sleepTime; u8 padC[6]; s16 unk12; u8 pad14[8]; } EvpfPachiSlot;
+typedef struct EvpfPachiSlot { s32 handle; s16 state; u16 timer; u16 flags; s16 sleepTime; u8 *anim; s16 frame; s16 unk12; f32 duration; f32 time; } EvpfPachiSlot;
 typedef struct EvpfPachiWork { EvpfPachiChara chara[12]; u8 pad4E0[0x68]; EvpfPachiSlot slot[12]; } EvpfPachiWork;
 typedef struct EvpfPakWork { void *data; f32 speed; s32 unk8; s32 unkC; u32 flags; u8 pad14[0x34]; s16 charaNo; s16 unk4A; s16 unk4C; u8 pad4E[2]; } EvpfPakWork;
 typedef struct EvpfPakData { u8 pad0[8]; f32 rate; u16 frames; } EvpfPakData;
@@ -1933,6 +1933,8 @@ extern s32 D_0059AD14;
 extern s32 D_0059AD18;
 extern const u16 D_005A5BC8[2];
 extern s32 D_0059AD90;
+typedef struct EvpfPachiKey { u8 pad0[4]; u16 offset; u8 isPos; u8 index; } EvpfPachiKey;
+extern void func_0057CAF0(EvpfPachiChara *chara, EvpfPachiSlot *slot);
 /* END */
 
 #endif
