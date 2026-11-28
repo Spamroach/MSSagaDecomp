@@ -7,7 +7,7 @@ extern void TownNaibu_Kyukei(s32 credit);
 extern s32 func_0056D898(void);
 extern s32 func_0();
 /* code */
-void func_0056F368(u8 no)
+void func_0056F368(s16 no)
 {
     s32 credit[2];
 

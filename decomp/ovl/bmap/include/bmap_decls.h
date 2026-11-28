@@ -1834,7 +1834,7 @@ extern s32 MSF_MsgSetSoundCallBack(s32 id, void *callback);
 extern s32 MSF_MsgTriggerOn(s32 id, s32 enabled);
 extern void SNTEND_LoadReset(void);
 extern s32 func_0054A2C0(void);
-extern void func_0056F368(u8 no);
+extern void func_0056F368(s16 no);
 typedef struct BmapDispatchWork { u8 pad0[0x78]; s16 state; } BmapDispatchWork;
 extern s32 (*D_0059B590[])(BmapDispatchWork *work);
 extern void func_00580088(Task *task);

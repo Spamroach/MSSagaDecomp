@@ -769,4 +769,33 @@ s32 sceVu0ClipAll(f32 *lower, f32 *upper, f32 matrix[4][4], f32 *vertices, s32 r
     return result;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVpu0Reset);
+void sceVpu0Reset(void)
+{
+    extern u128 D_0059B6D0[];
+    s32 enabled = DIntr();
+
+    *(volatile u32 *)0x10003830 = 0;
+    *(volatile u32 *)0x10003820 = 0;
+    *(volatile u32 *)0x10003810 = 1;
+    __asm__ volatile(
+        "cfc2 $8, $vi28\n\t"
+        "ori $8, $8, 2\n\t"
+        "ctc2 $8, $vi28\n\t"
+        "sync.p"
+        : : : "$8", "memory");
+    /* Send both quadwords of the reset packet to the VIF0 FIFO. */
+    __asm__ volatile(
+        "lui $5, %%hi(%0)\n\t"
+        "lui $6, 0x1000\n\t"
+        "addiu $5, $5, %%lo(%0)\n\t"
+        "ori $6, $6, 0x4000\n\t"
+        "lq $3, 0($5)\n\t"
+        "sq $3, 0($6)\n\t"
+        "lq $4, 16($5)\n\t"
+        "sq $4, 0($6)"
+        : : "i"(D_0059B6D0) : "$3", "$4", "$5", "$6", "memory");
+    if (enabled) EIntr();
+}
+
+/* The next retail object starts on a 16-byte boundary. */
+__asm__(".balign 16");
