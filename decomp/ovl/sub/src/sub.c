@@ -785,7 +785,27 @@ s32 Naibu_GetCharJyotaiIjyo(u8 no, s8 *dst)
     return count;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", Naibu_CharJyotaiChk);
+/* from ovl/sub/work/recovered/Naibu_CharJyotaiChk.c */
+s32 Naibu_CharJyotaiChk(u8 no, s8 jyotai)
+{
+    s8 list[4];
+    s32 count;
+    s32 i;
+
+    count = Naibu_GetCharJyotaiIjyo(no, list);
+    if (count == -1) {
+        return -1;
+    }
+    if (jyotai == 0xA) {
+        return count > 0;
+    }
+    for (i = 0; i < count; i++) {
+        if (list[i] == jyotai) {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 /* from ovl/sub/work/n003/Naibu_SetMsJyotaiIjyo.c */
 /* Gives the unit's MS a status ailment: returns 1 if it was set, 2 if the unit already has it (or a stronger one), 3 if the MS is immune, -1 for an invalid unit or ailment. */
@@ -915,7 +935,15 @@ s32 Naibu_SetCharJyotaiIjyo(u8 no, s8 jyotai)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", Naibu_SetCharJyotaiFukusu);
+/* from ovl/sub/work/recovered/Naibu_SetCharJyotaiFukusu.c */
+void Naibu_SetCharJyotaiFukusu(u8 no, s8 *list)
+{
+    s32 i;
+
+    for (i = 0; i < 4 && list[i] != -1; i++) {
+        Naibu_SetCharJyotaiIjyo(no, list[i]);
+    }
+}
 
 /* from ovl/sub/work/n004/Naibu_SetMsJyotaiKaijyo.c */
 /* Cures one MS status ailment of a party member or enemy (22 = all of them); returns 1 if something was cured, 0 if not, -1 for an invalid unit or ailment. */
@@ -990,7 +1018,15 @@ s32 Naibu_SetMsJyotaiKaijyo(u8 id, s8 jyotai)
     return -1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", Naibu_SetMsKaijyoFukusu);
+/* from ovl/sub/work/recovered/Naibu_SetMsKaijyoFukusu.c */
+void Naibu_SetMsKaijyoFukusu(u8 no, s8 *list)
+{
+    s32 i;
+
+    for (i = 0; i < 6 && list[i] != -1; i++) {
+        Naibu_SetMsJyotaiKaijyo(no, list[i]);
+    }
+}
 
 /* from ovl/sub/work/n004/Naibu_SetCharJyotaiKaijyo.c */
 /* Cures a pilot status ailment of a party member or enemy (10 = all, 4 and 5 = the two stages of one ailment); returns 1 if something was cured, 0 if not, -1 for an invalid unit. */
@@ -1032,7 +1068,15 @@ s32 Naibu_SetCharJyotaiKaijyo(u8 id, s8 jyotai)
     return 0;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", Naibu_SetCharKaijyoFukusu);
+/* from ovl/sub/work/recovered/Naibu_SetCharKaijyoFukusu.c */
+void Naibu_SetCharKaijyoFukusu(u8 no, s8 *list)
+{
+    s32 i;
+
+    for (i = 0; i < 4 && list[i] != -1; i++) {
+        Naibu_SetCharJyotaiKaijyo(no, list[i]);
+    }
+}
 
 /* from ovl/sub/work/n004/Naibu_GetMsKakuto.c */
 /* Returns the melee attack value of the MS of a party member or of an enemy MS (-1 for an invalid unit). */
@@ -1051,7 +1095,21 @@ s32 Naibu_GetMsKakuto(u8 id)
     return kakuto;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", Naibu_GetMsShageki);
+/* from ovl/sub/work/recovered/Naibu_GetMsShageki.c */
+s32 Naibu_GetMsShageki(u8 id)
+{
+    s32 side = TekiMikataHantei(id);
+    s32 value;
+
+    if (side == 1) {
+        value = (s16)GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[id]].unk0].unk16[2];
+    } else if (side == 2) {
+        value = GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[id - 6].unk0].unk2].unk18[1];
+    } else {
+        return -1;
+    }
+    return value;
+}
 
 /* from ovl/sub/work/n004/Naibu_GetMsSoko.c */
 /* Returns the armour value of the MS of a party member or of an enemy MS, adjusted by the first armour up/down status found (-1 for an invalid unit). */
@@ -1119,7 +1177,21 @@ s32 Naibu_GetMsSoko(u8 id)
     return soko;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", Naibu_GetMsSpeed);
+/* from ovl/sub/work/recovered/Naibu_GetMsSpeed.c */
+s32 Naibu_GetMsSpeed(u8 id)
+{
+    s32 side = TekiMikataHantei(id);
+    s32 value;
+
+    if (side == 1) {
+        value = (s16)GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[id]].unk0].unk16[4];
+    } else if (side == 2) {
+        value = GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[id - 6].unk0].unk2].unk18[3];
+    } else {
+        return -1;
+    }
+    return value;
+}
 
 /* from ovl/sub/work/n004/Naibu_GetCharKakuto.c */
 /* Returns the melee skill of a party member or enemy pilot, reduced by the first weakening status found (-1 for an invalid unit). */
@@ -1154,7 +1226,37 @@ s32 Naibu_GetCharKakuto(u8 id)
     return kakuto;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", Naibu_GetCharShageki);
+/* from ovl/sub/work/recovered/Naibu_GetCharShageki.c */
+s32 Naibu_GetCharShageki(u8 id)
+{
+    s8 list[16];
+    s8 side;
+    s16 value;
+    s32 count;
+    s32 i;
+
+    side = TekiMikataHantei(id);
+    if (side == 1) {
+        value = GLB_DATA->unk1880[GLB_DATA->unkB90[GLB_DATA->unkB89[id]].unk0].unk14[2];
+        count = Naibu_GetCharJyotaiIjyo(id, list);
+    } else if (side == 2) {
+        value = GLB_DATA->unk144C8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[id - 6].unk0].unk4].unk10[2];
+        count = Naibu_GetCharJyotaiIjyo(id, list);
+    } else {
+        return -1;
+    }
+    for (i = 0; i < count; i++) {
+        if (list[i] == 5) {
+            value -= value / 2;
+            break;
+        }
+        if (list[i] == 4) {
+            value -= value * 30 / 100;
+            break;
+        }
+    }
+    return value;
+}
 
 /* from ovl/sub/work/n004/Naibu_GetCharHanno.c */
 /* Returns the reaction value of a party member or enemy pilot: reduced by the first weakening status found, plus a bonus from the special abilities of the MS (-1 for an invalid unit). */
@@ -1305,7 +1407,76 @@ s32 ComonNaibu_GetSobiPos(u8 no, u8 pos)
     return type;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", ComonNaibu_SetKakutokuExp);
+/* from ovl/sub/work/recovered/ComonNaibu_SetKakutokuExp.c */
+/* Lists the status ailments (bits 0-8 of the pilot status word) of a party member or enemy into dst (up to 4, -1 terminated) and returns their count, or -1 for an invalid unit. */
+extern s32 GetPartyMemberIdx(u16 charNo);
+extern s32 func_0067D740(s32 rate, s32 level);
+extern u32 glb_nextLvlExp[];
+extern s8 glb_lvUpStatus[][6];
+extern const s16 glb_lvSkTbl[][49];
+/* code */
+/* Adds the gained experience to every joined character (not to party members flagged 0x40), capped at 5000000, then applies the level-ups: stat growth and the skill or technique learned at each new level. */
+void ComonNaibu_SetKakutokuExp(s32 exp)
+{
+    s32 i;
+    s32 bit;
+    s32 idx;
+    s32 slot;
+    s32 skill;
+    GlbRec1880 *chara;
+
+    for (i = 0, bit = 1; i < 11; i++, bit <<= 1) {
+        if (!(bit & (s16)GLB_DATA->unk22D24) && i != 0) {
+            continue;
+        }
+        idx = GetPartyMemberIdx(i);
+        if (idx < 0) {
+            GLB_DATA->unk1880[i].unk10 += exp;
+            if ((u32)GLB_DATA->unk1880[i].unk10 > 5000000) {
+                GLB_DATA->unk1880[i].unk10 = 5000000;
+            }
+        } else if (!(GLB_DATA->unkB90[idx].unk8 & 0x40)) {
+            GLB_DATA->unk1880[i].unk10 += exp;
+            if ((u32)GLB_DATA->unk1880[i].unk10 > 5000000) {
+                GLB_DATA->unk1880[i].unk10 = 5000000;
+            }
+        }
+    }
+    for (i = 0; i < 11; i++) {
+        chara = &GLB_DATA->unk1880[i];
+        while (chara->unkE < 50 && (u32)chara->unk10 >= glb_nextLvlExp[chara->unkE + 1]) {
+            chara->unkE++;
+            chara->unk14[0] += func_0067D740(glb_lvUpStatus[chara->unk74][0], chara->unkE);
+            chara->unk14[1] += func_0067D740(glb_lvUpStatus[chara->unk74][1], chara->unkE);
+            chara->unk14[2] += func_0067D740(glb_lvUpStatus[chara->unk74][2], chara->unkE);
+            chara->unk14[3] += func_0067D740(glb_lvUpStatus[chara->unk74][3], chara->unkE);
+            chara->unk14[4] += func_0067D740(glb_lvUpStatus[chara->unk74][4], chara->unkE);
+            chara->unk14[5] += func_0067D740(glb_lvUpStatus[chara->unk74][5], chara->unkE);
+            skill = glb_lvSkTbl[chara->unk75][chara->unkE - 2];
+            if (skill != -1) {
+                if ((u32)skill < 0x6F) {
+                    for (slot = 0; slot < 14; slot++) {
+                        if (chara->unk58[slot] == 0xFFFF) {
+                            break;
+                        }
+                    }
+                    if (slot < 14) {
+                        chara->unk58[slot] = skill;
+                    }
+                } else if ((u32)(skill - 0x6F) < 0x46) {
+                    for (slot = 0; slot < 28; slot++) {
+                        if (chara->unk20[slot] == 0xFFFF) {
+                            break;
+                        }
+                    }
+                    if (slot < 28) {
+                        chara->unk20[slot] = skill - 0x6F;
+                    }
+                }
+            }
+        }
+    }
+}
 
 /* from ovl/sub/work/n006/ComonNaibu_PutOnNaizoParts.c */
 /* Rebuilds the built-in weapon list (6 type/part slots) of MS no after an equipment change: re-evaluates or removes the entry in slot pos (if pos >= 0), then makes sure the fist weapon (type 0) and the weapons built into parts 3, 4 and 0 (types 3, 4, 5) each have a slot. */
@@ -2274,7 +2445,17 @@ s32 func_0067D6E8(u16 charNo)
     return -1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0067D740);
+/* from ovl/sub/work/recovered/func_0067D740.c */
+/* Level-up gain of one status: base + (base + 1) * level / 60 plus a random -1..+1, never negative. */
+s32 func_0067D740(s32 base, s32 level)
+{
+    s32 random;
+    s32 gain;
+
+    random = ((RND_Godo0() >> 8) * 3 >> 24) - 1;
+    gain = base + (base + 1) * level / 60 + random;
+    return (gain >= 0) ? gain : 0;
+}
 
 /* from ovl/sub/work/n010/func_0067D7B8.c */
 /* Moves a party MS into a new stock-unit slot: name, parts, tuning levels and option data, then recomputes its parameters. */
@@ -2383,7 +2564,29 @@ s32 func_0067DAC8(u16 charNo)
     return value;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0067DB78);
+/* from ovl/sub/work/recovered/func_0067DB78.c */
+s32 func_0067DB78(u16 charNo)
+{
+    s32 base;
+    s32 value;
+    s32 idx;
+    s32 status;
+
+    base = (s16)GLB_DATA->unk1880[charNo].unk14[2];
+    idx = GetPartyMemberIdx(charNo);
+    if (idx >= 0) {
+        status = GLB_DATA->unkB90[idx].unk6;
+    } else {
+        status = 0;
+    }
+    value = base;
+    if (status & 0x20) {
+        value -= value / 2;
+    } else if (status & 0x10) {
+        value -= value * 30 / 100;
+    }
+    return value;
+}
 
 /* from ovl/sub/work/n010/func_0067DC28.c */
 /* Returns a character's parameter 5 adjusted by the party member's status (bit 5: -50%, bit 4: -30%) and the MS bonus flags (+1/5 or +1/10). */
@@ -2417,7 +2620,29 @@ s32 func_0067DC28(u16 charNo)
     return value;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0067DD20);
+/* from ovl/sub/work/recovered/func_0067DD20.c */
+s32 func_0067DD20(u16 charNo)
+{
+    s32 base;
+    s32 value;
+    s32 idx;
+    s32 status;
+
+    base = (s16)GLB_DATA->unk1880[charNo].unk14[4];
+    idx = GetPartyMemberIdx(charNo);
+    if (idx >= 0) {
+        status = GLB_DATA->unkB90[idx].unk6;
+    } else {
+        status = 0;
+    }
+    value = base;
+    if (status & 0x20) {
+        value -= value / 2;
+    } else if (status & 0x10) {
+        value -= value * 30 / 100;
+    }
+    return value;
+}
 
 /* from ovl/sub/work/n010/SubWinNaibu_ItemUse.c */
 /* Uses a tuning item (888-890) on a party member's MS: raises HP, attack or armour by one tuning step and counts the level. */
@@ -5094,9 +5319,60 @@ void WINCMN_DelTexture(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_GetCharaStatus);
+/* from ovl/sub/work/recovered/WINCMN_GetCharaStatus.c */
+/* Fills `list` (4 entries, -1 terminated) with the status ailments of a character. */
+void WINCMN_GetCharaStatus(u8 charaNo, s8 *list)
+{
+    s32 count;
+    s32 i;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_GetMSStatus);
+    count = Naibu_GetCharJyotaiIjyo(charaNo, list);
+    for (i = count; i < 4; i++) {
+        list[i] = -1;
+    }
+    if (Naibu_MsJyotaiChk(charaNo, 6) == 1) {
+        return;
+    }
+    if (Naibu_CharJyotaiChk(charaNo, 8) != 1) {
+        if (Naibu_GetMsTokushu(charaNo, 7) == 1) {
+            list[count] = 8;
+            count++;
+        }
+    }
+    if (Naibu_GetMsTokushu(charaNo, 9) == 1) {
+        list[count] = 9;
+    }
+}
+
+/* from ovl/sub/work/recovered/WINCMN_GetMSStatus.c */
+/* Fills `list` (6 entries, -1 terminated) with the status ailments of a mobile suit. */
+void WINCMN_GetMSStatus(u8 msNo, s8 *list)
+{
+    s32 count;
+    s32 i;
+
+    count = Naibu_GetMsJyotaiIjyo(msNo, list);
+    for (i = count; i < 6; i++) {
+        list[i] = -1;
+    }
+    if (Naibu_MsJyotaiChk(msNo, 1) != 1) {
+        if (Naibu_GetMsTokushu(msNo, 1) == 1) {
+            list[count] = 1;
+            count++;
+        }
+    }
+    if (Naibu_MsJyotaiChk(msNo, 3) != 1) {
+        if (Naibu_GetMsTokushu(msNo, 3) == 1) {
+            list[count] = 3;
+            count++;
+        }
+    }
+    if (Naibu_MsJyotaiChk(msNo, 5) != 1) {
+        if (Naibu_GetMsTokushu(msNo, 5) == 1) {
+            list[count] = 5;
+        }
+    }
+}
 
 /* from ovl/sub/work/port/WINCMN_GetTechnicSortList.c */
 /* Sorts a list of technique numbers into ascending order. */
@@ -5392,7 +5668,22 @@ void WINCMN_DrawG4(WincmnG4Param *param)
     ((B3d2DDrawPrim *)quad)->unkE = (u8)param->prio - data->prio;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WINCMN_DrawFT4);
+/* from ovl/sub/work/recovered/WINCMN_DrawFT4.c */
+void WINCMN_DrawFT4(WincmnFT4Param *param)
+{
+    B3d2DDrawPrim *prim = B3D_Get2DDrawPrim(param->primId);
+
+    prim->unk8 |= 1;
+    prim->unk38 = param->unk1C;
+    prim->color.r = param->data->color.r * param->bright / 255;
+    prim->color.g = param->data->color.g * param->bright / 255;
+    prim->color.b = param->data->color.b * param->bright / 255;
+    prim->color.a = param->data->color.a * param->alpha / 255;
+    prim->x = param->x;
+    prim->y = param->y;
+    prim->unk48 = 65535.0f;
+    prim->unkE = (u8)param->prio - param->data->prio;
+}
 
 /* from ovl/sub/work/port/WINCMN_DrawGT4.c */
 /* Sets up a textured gouraud window quad prim: tinted corner colours, texture-sized rectangle (upside down when the prim is flipped) and priority. */
@@ -5813,9 +6104,103 @@ void WIN_TitleDraw(WinNormalParam *param)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_ScrollDraw);
+/* from ovl/sub/work/recovered/WIN_ScrollDraw.c */
+void WIN_ScrollDraw(WinNormalParam *param)
+{
+    WincmnF4Param f4;
+    WincmnG4Param g4;
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    s32 g4Count;
+    s32 f4Count;
+    B3d2DDrawPrim *prim;
+    s32 knobHeight;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_NormalDraw);
+    typeNo = 0;
+    g4Count = 0;
+    f4Count = 0;
+    i = 0;
+    id = param->unk4;
+    f4.bright = g4.bright = param->unk18;
+    f4.unk1C = g4.scale = 1.0f;
+    f4.alpha = g4.alpha = param->unk1C;
+    f4.x = g4.x = param->unk8 + param->unk10 / 2;
+    f4.y = g4.y = param->unkC + param->unk14 / 2;
+    f4.prio = g4.prio = param->unk20;
+    g4.offX = -param->unk10 / 2;
+    g4.offY = -param->unk14 / 2;
+    for (; i < 8; typeNo++, i++, id++) {
+        switch (D_006A6BC8[typeNo]) {
+        case 0:
+            f4.primId = id;
+            f4.data = (WincmnF4Data *)param->unk38 + f4Count;
+            WINCMN_DrawF4(&f4);
+            f4Count++;
+            break;
+        case 1:
+            g4.primId = id;
+            g4.data = (WincmnG4Data *)param->unk3C + g4Count;
+            WINCMN_DrawG4(&g4);
+            g4Count++;
+            break;
+        }
+    }
+    if (param->unk30 == param->unk2C) {
+        prim = B3D_Get2DDrawPrim(param->unk4 + 5);
+        prim->unk8 &= ~1;
+        prim = B3D_Get2DDrawPrim(param->unk4 + 6);
+        prim->unk8 &= ~1;
+        prim = B3D_Get2DDrawPrim(param->unk4 + 7);
+        prim->unk8 &= ~1;
+    } else {
+        prim = B3D_Get2DDrawPrim(param->unk4 + 7);
+        knobHeight = (s16)((WincmnLinkF4 *)param->unk38)[6].h + 8;
+        prim->unk34 = -((u16)((WincmnLinkF4 *)param->unk38)[6].y + -param->unk14 / 2 + (param->unk28 - knobHeight) * param->unk34 / (param->unk30 - param->unk2C));
+    }
+}
+
+/* from ovl/sub/work/recovered/WIN_NormalDraw.c */
+void WIN_NormalDraw(WinNormalParam *param)
+{
+    WincmnF4Param f4;
+    WincmnG4Param g4;
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    s32 g4Count;
+    s32 f4Count;
+
+    typeNo = 0;
+    g4Count = 0;
+    f4Count = 0;
+    i = 0;
+    id = param->unk4;
+    f4.bright = g4.bright = param->unk18;
+    f4.unk1C = g4.scale = 1.0f;
+    f4.alpha = g4.alpha = param->unk1C;
+    f4.x = g4.x = param->unk8 + param->unk10 / 2;
+    f4.y = g4.y = param->unkC + param->unk14 / 2;
+    f4.prio = g4.prio = param->unk20;
+    g4.offX = -param->unk10 / 2;
+    g4.offY = -param->unk14 / 2;
+    for (; i < 5; typeNo++, i++, id++) {
+        switch (D_006A6BC0[typeNo]) {
+        case 0:
+            f4.primId = id;
+            f4.data = (WincmnF4Data *)param->unk38 + f4Count;
+            WINCMN_DrawF4(&f4);
+            f4Count++;
+            break;
+        case 1:
+            g4.primId = id;
+            g4.data = (WincmnG4Data *)param->unk3C + g4Count;
+            WINCMN_DrawG4(&g4);
+            g4Count++;
+            break;
+        }
+    }
+}
 
 /* from ovl/sub/work/port/WIN_TitleScrollDispON_OFF.c */
 /* Shows or hides the eleven draw prims of a title window with scroll bar. */
@@ -5851,7 +6236,38 @@ void WIN_TitleScrollDispON_OFF(WinNormalParam *param, s32 on)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", WIN_NormalDispON_OFF);
+/* from ovl/sub/work/recovered/WIN_NormalDispON_OFF.c */
+void WIN_NormalDispON_OFF(WinNormalParam *param, s32 on)
+{
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    B3d2DDrawPrim *prim;
+
+    typeNo = 0;
+    i = 0;
+    id = param->unk4;
+    for (; i < 5; typeNo++, i++, id++) {
+        switch (D_006A6BC0[typeNo]) {
+        case 0:
+            prim = B3D_Get2DDrawPrim(id);
+            if (on) {
+                prim->unk8 |= 1;
+            } else {
+                prim->unk8 &= ~1;
+            }
+            break;
+        case 1:
+            prim = B3D_Get2DDrawPrim(id);
+            if (on) {
+                prim->unk8 |= 1;
+            } else {
+                prim->unk8 &= ~1;
+            }
+            break;
+        }
+    }
+}
 
 /* from ovl/sub/work/port/WIN_NormalDrawEnd.c */
 /* Unlinks the five draw prims of a normal window. */
@@ -7728,7 +8144,15 @@ void SUBGAMEN_CharaPanelSuspendON(void)
     work->unk14 = 1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CharaPanelSuspendOFF);
+/* from ovl/sub/work/recovered/SUBGAMEN_CharaPanelSuspendOFF.c */
+void SUBGAMEN_CharaPanelSuspendOFF(void)
+{
+    CharaPanelWork *work = (CharaPanelWork *)D_006C3AB8->state;
+
+    work->state = 1;
+    work->unk14 = 0;
+    work->unk1C = -1;
+}
 
 /* from ovl/sub/work/recovered/SUBGAMEN_CharaPanelSetChangeMode.c */
 void SUBGAMEN_CharaPanelSetChangeMode(void)
@@ -8427,7 +8851,15 @@ void SUBGAMEN_CmdPanelSuspendON(void)
     work->unk1C = 1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_CmdPanelSuspendOFF);
+/* from ovl/sub/work/recovered/SUBGAMEN_CmdPanelSuspendOFF.c */
+void SUBGAMEN_CmdPanelSuspendOFF(void)
+{
+    CmdPanelWork *work = (CmdPanelWork *)D_006C3ABC->state;
+
+    work->state = 1;
+    work->unk1C = 0;
+    work->result = -1;
+}
 
 /* from ovl/sub/work/recovered/SUBGAMEN_CmdPanelClose.c */
 void SUBGAMEN_CmdPanelClose(void)
@@ -10166,7 +10598,27 @@ void SUBGAMEN_MasterTechWinInit(void)
     D_006C42E0 = NULL;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MasterTechWinOpen);
+/* from ovl/sub/work/recovered/SUBGAMEN_MasterTechWinOpen.c */
+void SUBGAMEN_MasterTechWinOpen(u8 chara)
+{
+    MasterTechWinWork *work;
+
+    if (D_006C42E0 != NULL) {
+        work = (MasterTechWinWork *)D_006C42E0->state;
+        work->state = 2;
+    } else {
+        D_006C42E0 = SYS_RgstTask(func_006906C0, sizeof(MasterTechWinWork), 0xFD);
+        if (D_006C42E0 == NULL) {
+            PS2_SysError2("SUBGAMEN_MASTERTECHNICWIN_OPEN::RGST TASK FAILED\n");
+        }
+        work = (MasterTechWinWork *)D_006C42E0->state;
+        work->chara = chara;
+        work->fade = 4;
+        work->state = 0;
+        work->closing = 0;
+        work->camera = 3;
+    }
+}
 
 /* from ovl/sub/work/recovered/SUBGAMEN_MasterTechWinChangeChara.c */
 void SUBGAMEN_MasterTechWinChangeChara(u8 chara)
@@ -10220,7 +10672,30 @@ void SUBGAMEN_MasterTechWinReset(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00690620);
+/* from ovl/sub/work/recovered/func_00690620.c */
+void func_00690620(void)
+{
+    MasterTechWinWork *work;
+
+    work = (MasterTechWinWork *)D_006C42E0->state;
+    D_006C42A0.unk0 = work->camera;
+    D_006C42A0.unk4 = 0x52A;
+    D_006C42A0.unk8 = 5;
+    D_006C42A0.unkC = 0x38;
+    D_006C42A0.unk10 = 0x1F0;
+    D_006C42A0.unk14 = 0x178;
+    D_006C42A0.unk1C = 0xFF;
+    D_006C42A0.unk18 = 0xFF;
+    D_006C42A0.unk20 = 0x94;
+    D_006C42A0.unk24 = 0;
+    D_006C42A0.unk28 = 0;
+    D_006C42A0.unk2C = 0;
+    D_006C42A0.unk30 = 0;
+    D_006C42A0.unk34 = 0;
+    D_006C42A0.unk38 = D_006C41E0;
+    D_006C42A0.unk3C = D_006C4228;
+    WIN_TitleDrawInit(&D_006C42A0);
+}
 
 /* from ovl/sub/work/n030/func_006906C0.c */
 /* Master technique window task: fades the frame in/out and lists the character's mastered techniques with their TP cost in two columns. */
@@ -10376,7 +10851,13 @@ void SUBGAMEN_MSInfoWinSetDispVal(s32 val0, s32 val1, s32 val2, s32 val3, s32 va
     work->val[6] = val6;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_MSInfoWinChangeChara);
+/* from ovl/sub/work/recovered/SUBGAMEN_MSInfoWinChangeChara.c */
+void SUBGAMEN_MSInfoWinChangeChara(s32 charaNo)
+{
+    MSInfoWinWork *work = (MSInfoWinWork *)D_006C43E8->state;
+
+    work->chara = charaNo;
+}
 
 /* from ovl/sub/work/recovered/SUBGAMEN_MSInfoWinSuspendON.c */
 void SUBGAMEN_MSInfoWinSuspendON(void)
@@ -10778,7 +11259,24 @@ void SUBGAMEN_MSWinReset(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00691F48);
+/* from ovl/sub/work/recovered/func_00691F48.c */
+void func_00691F48(void)
+{
+    WinDrawInitParam param;
+
+    param.unk0 = ((MSWinWork *)D_006C43F0->state)->scene;
+    param.unk4 = 0x5A4;
+    param.unk8 = 0x200;
+    param.unkC = 0x1C0;
+    param.unk10 = 5;
+    param.unk14 = D_006A8000;
+    param.unk18 = 0;
+    param.unk1C = D_006A7FA0;
+    param.unk20 = 0;
+    param.unk24 = 0;
+    param.unk28 = 0;
+    WIN_DrawInit(&param);
+}
 
 /* from ovl/sub/work/n032/func_00691FC0.c */
 /* Mobile suit window task: makes the sub raster, loads the suit model, lets the right stick turn it and draws the frame. */
@@ -11125,7 +11623,22 @@ void SUBGAMEN_SelectArmWinInit(void)
     SUBGAMEN_KakuninWinInit();
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectArmWinOpen);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectArmWinOpen.c */
+/* Opens the auto-equip window: a confirmation window with three choices. */
+void SUBGAMEN_SelectArmWinOpen(void)
+{
+    KakuninWinParam param;
+
+    param.unk0 = kakuninMsgStr[0];
+    param.choice[0] = D_006A8620[0];
+    param.choice[1] = D_006A8620[1];
+    param.choice[2] = D_006A8620[2];
+    param.choiceCount = 3;
+    param.msg16 = NULL;
+    param.msg32 = NULL;
+    *(s32 *)&param.type = 0;
+    SUBGAMEN_KakuninWinOpen(&param);
+}
 
 /* from ovl/sub/work/port/SUBGAMEN_SelectArmWinClose.c */
 /* Removes the fade task and its resources. */
@@ -11665,7 +12178,15 @@ void SUBGAMEN_SelectCharaWinSuspendON(void)
     work->unk18 = 1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectCharaWinSuspendOFF);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectCharaWinSuspendOFF.c */
+void SUBGAMEN_SelectCharaWinSuspendOFF(void)
+{
+    SelectCharaWinWork *work = (SelectCharaWinWork *)D_006C5120->state;
+
+    work->state = 1;
+    work->unk18 = 0;
+    work->result = -1;
+}
 
 /* from ovl/sub/work/recovered/SUBGAMEN_SelectCharaWinClose.c */
 void SUBGAMEN_SelectCharaWinClose(void)
@@ -12421,7 +12942,13 @@ void SUBGAMEN_SobiInfoWinOpen(s32 charaNo)
     work->camera = 3;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiInfoWinChangeChara);
+/* from ovl/sub/work/recovered/SUBGAMEN_SobiInfoWinChangeChara.c */
+void SUBGAMEN_SobiInfoWinChangeChara(s32 charaNo)
+{
+    SobiInfoWinWork *work = (SobiInfoWinWork *)D_006C5330->state;
+
+    work->charaNo = charaNo;
+}
 
 /* from ovl/sub/work/n040/SUBGAMEN_SobiInfoWinSetCursor.c */
 /* Sets the cursor row of the equipment info window (unk1; ignored while no character is set). */
@@ -12518,7 +13045,392 @@ void func_00696AA8(void)
     WIN_DrawInit(&init);
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_00696BD0);
+/* from ovl/sub/work/n041/func_00696BD0.c */
+/* Task of the equipment info window: draws the frame, the cursor and the part list (name, attack, EN cost) of a stock unit (charaNo < 0) or a party MS. */
+void func_00696BD0(Task *task)
+{
+    WinDrawParam param;
+    WinCursorParam cursor;
+    u16 exParts[3];
+    u16 exTex[3] = { 0x1C, 0x1D, 0x1A };
+    SobiInfoWinWork *work;
+    B3d2DDrawPrim *prim;
+    s32 alpha;
+    s32 type;
+    s32 prevCamera;
+    s32 no;
+    s32 line;
+    s32 fist;
+    s32 item;
+    s32 atk;
+    u16 part;
+    u8 kind;
+    s32 i;
+    s32 j;
+    f32 y;
+
+    work = (SobiInfoWinWork *)task->state;
+    switch (work->state) {
+    case 0:
+        func_00696AA8();
+        work->state = 2;
+        break;
+    case 2:
+        break;
+    case 4:
+        break;
+    }
+    if (work->state == 4) {
+        SUBGAMEN_SobiInfoWinReset();
+        return;
+    }
+    if (work->closing == 1) {
+        if (work->fade > 0) {
+            work->fade--;
+        }
+    } else {
+        if (work->fade < 4) {
+            work->fade++;
+        }
+    }
+    alpha = work->fade * 127 / 4 + 0x80;
+    D_006C52F0.unk18 = alpha;
+    WIN_NormalDraw(&D_006C52F0);
+    param.unk0 = 0x2DE;
+    param.unk4 = 9;
+    param.unk8 = 0x101;
+    param.unkC = 0xB2;
+    param.unk10 = 0xF7;
+    param.unk14 = 0xAD;
+    param.unk18 = alpha;
+    param.unk1C = 0xFF;
+    param.unk20 = 0x94;
+    param.unk24 = D_006A88F0;
+    param.unk28 = (s32)D_006A8908;
+    param.unk2C = (s32)D_006A8948;
+    param.unk30 = 0;
+    param.unk34 = (s32)D_006A89B8;
+    param.unk38 = D_006A89A8;
+    WIN_Draw(&param);
+    if (work->unk1 != 0xFF) {
+        cursor.x = 0x101;
+        cursor.prim = 0x2E6;
+        cursor.y = 0xB2;
+        cursor.w = 0xF7;
+        cursor.h = 0xAD;
+        cursor.alpha = alpha;
+        cursor.cursor = work->unk1;
+        cursor.lineHeight = 0x18;
+        cursor.anim = 0x20;
+        cursor.unk24 = D_006A8908 + 0x1E;
+        WIN_DrawCursor1(&cursor);
+    } else {
+        B3D_Get2DDrawPrim(0x2E6)->unk8 &= ~1;
+    }
+    FSF_SetDispArea(0x101, 0xB2, 0xF7, 0xAD, 0);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0x97);
+    prevCamera = FSF_ChangeCamera(work->camera);
+    FSF_SetFontColor(alpha, alpha, alpha, 0xFF);
+    FSF_MoveFocus(1, 6.0f, 5.0f);
+    FSF_Print("Equip");
+    FSF_MoveFocus(1, 174.0f, 5.0f);
+    FSF_Print("Attack");
+    FSF_MoveFocus(1, 225.0f, 5.0f);
+    FSF_Print("EN");
+    if (work->charaNo >= 0) {
+        no = work->charaNo;
+    } else {
+        no = -work->charaNo - 1;
+    }
+    if (work->charaNo < 0) {
+        line = 0;
+        fist = 1;
+        if (GLB_DATA->unkBD8[no].unk20[3] == 0xFFFF) {
+            fist = 0;
+        } else if (GLB_DATA->unkF6A8[GLB_DATA->unk22FC[GLB_DATA->unkBD8[no].unk20[3]].unk20].unk10 & 0x40000000) {
+            fist = -1;
+        } else {
+            part = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[GLB_DATA->unkBD8[no].unk20[3]].unk20].unkE;
+            if (part != 0xFFFF) {
+                kind = ITEM_INFO(part).unkF;
+                if (kind >= 1 && kind <= 4) {
+                    fist = 0;
+                }
+            }
+        }
+        if (fist != 0) {
+            FSF_SetFontColor(alpha, alpha, alpha, 0xFF);
+            if (fist == 1) {
+                FSF_SetFontColor(alpha, alpha, alpha, 0xFF);
+            } else {
+                FSF_SetFontColor(alpha * 0xE9 / 255, alpha * 0x1C / 255, alpha * 0x24 / 255, 0xFF);
+            }
+            prim = B3D_Get2DDrawPrim(0x2E0);
+            prim->unk28 = win_texHList[win_texHIdxList[GLB_DATA->unk22FC[0x261].unk1E + 0xC]];
+            FSF_MoveFocus(1, 26.0f, line * 0x18 + 0x1F);
+            if (GLB_DATA->unkBD8[no].unk20[3] == 0x75) {
+                item = 0x262;
+            } else if (GLB_DATA->unkBD8[no].unk20[3] == 0x7B) {
+                item = 0x265;
+            } else if (GLB_DATA->unkBD8[no].unk20[3] == 0x7E) {
+                item = 0x266;
+            } else if (GLB_DATA->unkBD8[no].unk20[3] == 0x6C) {
+                item = 0x267;
+            } else if (GLB_DATA->unkBD8[no].unk20[3] == 0x6D) {
+                item = 0x268;
+            } else if (GLB_DATA->unkBD8[no].unk20[3] == 0x73) {
+                item = 0x269;
+            } else if (GLB_DATA->unkBD8[no].unk20[3] == 0x78) {
+                item = 0x264;
+            } else if (GLB_DATA->unkBD8[no].unk20[3] == 0x7A) {
+                item = 0x263;
+            } else {
+                item = 0x261;
+            }
+            if (fist != -1) {
+                FSF_Print("%s", &GLB_DATA->unk22FC[item]);
+            } else {
+                FSF_Print("Punch (unusable)");
+            }
+            if ((s16)GLB_DATA->unkBD8[no].unk16[1] >= 0) {
+                atk = (s16)ITEM_INFO(item).unk2 + (s16)GLB_DATA->unkBD8[no].unk16[1];
+            } else {
+                atk = (s16)ITEM_INFO(item).unk2;
+            }
+            if (atk >= 10000) {
+                atk = 9999;
+            }
+            if (fist != -1) {
+                if (atk > 0) {
+                    FSF_SetRegion(0xC2, 0x1C, 1);
+                    FSF_MoveFocus(1, 194.0f, line * 0x18 + 0x1F);
+                    FSF_PrintNum(atk, 0x4000);
+                    FSF_SetRegion(0, 0, 0);
+                } else if (atk < 0) {
+                    FSF_SetRegion(0xC2, 0x1C, 1);
+                    FSF_MoveFocus(1, 194.0f, line * 0x18 + 0x1F);
+                    FSF_PrintNum(0, 0x4000);
+                    FSF_SetRegion(0, 0, 0);
+                } else {
+                    FSF_MoveFocus(1, 206.0f, line * 0x18 + 0x1F);
+                    FSF_Print("\201\174"); /* minus sign */
+                }
+                FSF_SetRegion(0xE2, 0xE, 1);
+                FSF_MoveFocus(1, 226.0f, line * 0x18 + 0x1F);
+                FSF_PrintNum(ITEM_INFO(item).unk0, 0x4000);
+                FSF_SetRegion(0, 0, 0);
+            } else {
+                y = line * 0x18 + 0x1F;
+                FSF_MoveFocus(1, 206.0f, y);
+                FSF_Print("\201\174");
+                FSF_MoveFocus(1, 226.0f, y);
+                FSF_Print("\201\174");
+            }
+            line = 1;
+        }
+        for (i = 0; i < 3; i++) {
+            switch (i) {
+            case 0:
+                if (GLB_DATA->unkBD8[no].unk20[3] == 0xFFFF) {
+                    continue;
+                }
+                part = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[GLB_DATA->unkBD8[no].unk20[3]].unk20].unkE;
+                if (part == 0xFFFF) {
+                    continue;
+                }
+                type = 3;
+                kind = ITEM_INFO(part).unkF;
+                if (kind >= 1 && kind <= 4) {
+                    type = 0;
+                }
+                break;
+            case 1:
+                if (GLB_DATA->unkBD8[no].unk20[4] == 0xFFFF) {
+                    continue;
+                }
+                part = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[GLB_DATA->unkBD8[no].unk20[4]].unk20].unkE;
+                if (part == 0xFFFF) {
+                    continue;
+                }
+                type = 4;
+                kind = ITEM_INFO(part).unkF;
+                if (kind >= 1 && kind <= 4) {
+                    type = 0;
+                }
+                break;
+            case 2:
+                part = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[GLB_DATA->unkBD8[no].unk20[0]].unk20].unkE;
+                if (part == 0xFFFF) {
+                    continue;
+                }
+                type = 5;
+                break;
+            }
+            FSF_SetFontColor(alpha * 0x6B / 255, alpha * 0xCA / 255, alpha * 0xF2 / 255, 0xFF);
+            prim = B3D_Get2DDrawPrim(line + 0x2E0);
+            if (type == 5) {
+                prim->unk28 = win_texHList[win_texHIdxList[exTex[i]]];
+            } else {
+                prim->unk28 = win_texHList[win_texHIdxList[GLB_DATA->unk22FC[part].unk1E + 0xC]];
+            }
+            FSF_MoveFocus(1, 26.0f, line * 0x18 + 0x1F);
+            FSF_Print("%s", &GLB_DATA->unk22FC[part]);
+            if ((ITEM_INFO(part).unkF >= 5 && ITEM_INFO(part).unkF <= 0x1A) || (ITEM_INFO(part).unkF >= 0x1F && ITEM_INFO(part).unkF <= 0x22) || ITEM_INFO(part).unkF == 0x24) {
+                if ((s16)GLB_DATA->unkBD8[no].unk16[2] >= 0) {
+                    atk = (s16)ITEM_INFO(part).unk2 + (s16)GLB_DATA->unkBD8[no].unk16[2];
+                } else {
+                    atk = (s16)ITEM_INFO(part).unk2;
+                }
+            } else if ((ITEM_INFO(part).unkF >= 1 && ITEM_INFO(part).unkF <= 4) || ITEM_INFO(part).unkF == 0x23 || ITEM_INFO(part).unkF == 0) {
+                atk = (s16)ITEM_INFO(part).unk2 + (s16)GLB_DATA->unkBD8[no].unk16[1];
+            } else {
+                atk = (s16)ITEM_INFO(part).unk2;
+            }
+            if (atk >= 10000) {
+                atk = 9999;
+            }
+            if (atk > 0) {
+                FSF_SetRegion(0xC2, 0x1C, 1);
+                FSF_MoveFocus(1, 194.0f, line * 0x18 + 0x1F);
+                FSF_PrintNum(atk, 0x4000);
+                FSF_SetRegion(0, 0, 0);
+            } else if (atk < 0) {
+                FSF_SetRegion(0xC2, 0x1C, 1);
+                FSF_MoveFocus(1, 194.0f, line * 0x18 + 0x1F);
+                FSF_PrintNum(0, 0x4000);
+                FSF_SetRegion(0, 0, 0);
+            } else {
+                FSF_MoveFocus(1, 206.0f, line * 0x18 + 0x1F);
+                FSF_Print("\201\174");
+            }
+            if (ITEM_INFO(part).unk0 != 0) {
+                FSF_SetRegion(0xE2, 0xE, 1);
+                FSF_MoveFocus(1, 226.0f, line * 0x18 + 0x1F);
+                FSF_PrintNum(ITEM_INFO(part).unk0, 0x4000);
+                FSF_SetRegion(0, 0, 0);
+            } else {
+                FSF_MoveFocus(1, 226.0f, line * 0x18 + 0x1F);
+                FSF_Print("\201\174");
+            }
+            line++;
+        }
+        for (i = line; i < 6; i++) {
+            prim = B3D_Get2DDrawPrim(i + 0x2E0);
+            prim->unk8 &= ~1;
+        }
+    } else {
+        /* leftover 6-step loop with an empty body (a for loop here gives i a different register) */
+        i = 5;
+    empty:
+        i--;
+        if (i >= 0) {
+            goto empty;
+        }
+        exParts[0] = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[GLB_DATA->unk1DA8[no].unk52[3]].unk20].unkE;
+        exParts[1] = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[GLB_DATA->unk1DA8[no].unk52[4]].unk20].unkE;
+        exParts[2] = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[GLB_DATA->unk1DA8[no].unk52[0]].unk20].unkE;
+        line = 0;
+        for (i = 0; i < 6; i++) {
+            part = GLB_DATA->unk1DA8[no].unk22[i].part;
+            if (part == 0xFFFF) {
+                continue;
+            }
+            fist = 0;
+            if (ITEM_INFO(part).unkE == 5 || part == 0x260) {
+                FSF_SetFontColor(alpha * 0x6B / 255, alpha * 0xCA / 255, alpha * 0xF2 / 255, 0xFF);
+            } else if (part >= 0x261 && part <= 0x26A) {
+                if (ComonNaibu_NackleSobiChk(&GLB_DATA->unk1DA8[no]) != -1) {
+                    fist = 1;
+                    FSF_SetFontColor(alpha, alpha, alpha, 0xFF);
+                } else {
+                    fist = -1;
+                    FSF_SetFontColor(alpha * 0xE9 / 255, alpha * 0x1C / 255, alpha * 0x24 / 255, 0xFF);
+                }
+            } else {
+                FSF_SetFontColor(alpha, alpha, alpha, 0xFF);
+            }
+            type = GLB_DATA->unk1DA8[no].unk22[i].type;
+            if (type == 0xFFFF) {
+                continue;
+            }
+            prim = B3D_Get2DDrawPrim(line + 0x2E0);
+            if (type != 5) {
+                prim->unk28 = win_texHList[win_texHIdxList[GLB_DATA->unk22FC[part].unk1E + 0xC]];
+            } else {
+                for (j = 0; j < 3; j++) {
+                    if (exParts[j] != 0xFFFF && exParts[j] == part) {
+                        prim->unk28 = win_texHList[win_texHIdxList[exTex[j]]];
+                        exParts[j] = 0xFFFF;
+                        break;
+                    }
+                }
+            }
+            FSF_MoveFocus(1, 26.0f, line * 0x18 + 0x1F);
+            if (fist != -1) {
+                FSF_Print("%s", &GLB_DATA->unk22FC[part]);
+            } else {
+                FSF_Print("Punch (unusable)");
+            }
+            if ((ITEM_INFO(part).unkF >= 5 && ITEM_INFO(part).unkF <= 0x1A) || (ITEM_INFO(part).unkF >= 0x1F && ITEM_INFO(part).unkF <= 0x22) || ITEM_INFO(part).unkF == 0x24) {
+                if ((s16)GLB_DATA->unk1DA8[no].unk16[2] >= 0) {
+                    atk = (s16)ITEM_INFO(part).unk2 + (s16)GLB_DATA->unk1DA8[no].unk16[2];
+                } else {
+                    atk = (s16)ITEM_INFO(part).unk2;
+                }
+            } else if ((ITEM_INFO(part).unkF >= 1 && ITEM_INFO(part).unkF <= 4) || ITEM_INFO(part).unkF == 0x23 || ITEM_INFO(part).unkF == 0) {
+                if ((s16)GLB_DATA->unk1DA8[no].unk16[1] >= 0) {
+                    atk = (s16)ITEM_INFO(part).unk2 + (s16)GLB_DATA->unk1DA8[no].unk16[1];
+                } else {
+                    atk = (s16)ITEM_INFO(part).unk2;
+                }
+            } else {
+                atk = (s16)ITEM_INFO(part).unk2;
+            }
+            if (atk >= 10000) {
+                atk = 9999;
+            }
+            if (fist != -1) {
+                if (atk > 0) {
+                    FSF_SetRegion(0xC2, 0x1C, 1);
+                    FSF_MoveFocus(1, 194.0f, line * 0x18 + 0x1F);
+                    FSF_PrintNum(atk, 0x4000);
+                    FSF_SetRegion(0, 0, 0);
+                } else if (atk < 0) {
+                    FSF_SetRegion(0xC2, 0x1C, 1);
+                    FSF_MoveFocus(1, 194.0f, line * 0x18 + 0x1F);
+                    FSF_PrintNum(0, 0x4000);
+                    FSF_SetRegion(0, 0, 0);
+                } else {
+                    FSF_MoveFocus(1, 206.0f, line * 0x18 + 0x1F);
+                    FSF_Print("\201\174");
+                }
+                if (ITEM_INFO(part).unk0 != 0) {
+                    FSF_SetRegion(0xE2, 0xE, 1);
+                    FSF_MoveFocus(1, 226.0f, line * 0x18 + 0x1F);
+                    FSF_PrintNum(ITEM_INFO(part).unk0, 0x4000);
+                    FSF_SetRegion(0, 0, 0);
+                } else {
+                    FSF_MoveFocus(1, 226.0f, line * 0x18 + 0x1F);
+                    FSF_Print("\201\174");
+                }
+            } else {
+                y = line * 0x18 + 0x1F;
+                FSF_MoveFocus(1, 206.0f, y);
+                FSF_Print("\201\174");
+                FSF_MoveFocus(1, 226.0f, y);
+                FSF_Print("\201\174");
+            }
+            line++;
+        }
+        for (i = line; i < 6; i++) {
+            prim = B3D_Get2DDrawPrim(i + 0x2E0);
+            prim->unk8 &= ~1;
+        }
+        FSF_ChangeCamera(prevCamera);
+    }
+}
 
 /* from ovl/sub/work/n042/func_006980C0.c */
 /* Unlinks the equipment set-up window's 2D prims (0x2D9..0x2E6). */
@@ -12598,7 +13510,15 @@ void SUBGAMEN_SobiSetUpWinBrightON(void)
     work->unk1C = 0;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SobiSetUpWinSuspendOFF);
+/* from ovl/sub/work/recovered/SUBGAMEN_SobiSetUpWinSuspendOFF.c */
+void SUBGAMEN_SobiSetUpWinSuspendOFF(void)
+{
+    SobiSetUpWinWork *work = (SobiSetUpWinWork *)D_006C53E0->state;
+
+    work->state = 3;
+    work->unk1C = 0;
+    work->result = -1;
+}
 
 /* from ovl/sub/work/recovered/SUBGAMEN_SobiSetUpWinClose.c */
 void SUBGAMEN_SobiSetUpWinClose(void)
@@ -13118,7 +14038,800 @@ void func_006997C0(void)
     WIN_DrawInit(&init);
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006998E8);
+/* from ovl/sub/work/n045/func_006998E8.c */
+/* Task of the equipment set-up window: loads the piece pictures, moves the cursor and the held piece over the board, handles the buttons and draws the board, the pieces, the cursor and the button guide. */
+void func_006998E8(Task *task)
+{
+    WinDrawParam param;
+    u16 warnParts[2];
+    u8 col;
+    u8 row;
+    s32 warnInfo;
+    s32 autoOn;
+    s32 stockOn;
+    SobiSetUpWinWork *work;
+    SobiSetUpPiece *piece;
+    SobiPieceSize *size;
+    B3d2DDrawPrim *prim;
+    WinQuadPrim *quad;
+    B3dRGBA *colors;
+    s32 canAuto;
+    s32 alpha;
+    s32 bright;
+    s32 prevCamera;
+    s32 handle;
+    s32 ret;
+    s32 id;
+    s32 i;
+    s32 j;
+    s16 oldX;
+    s16 oldY;
+    u16 item;
+    u8 c;
+
+    work = (SobiSetUpWinWork *)task->state;
+    if (work->memberNo != work->unk2) {
+        work->memberNo = work->unk2;
+        SUBGAMEN_SobiSetUpWinHukugen();
+        return;
+    }
+    canAuto = func_0069C680();
+    switch (work->state) {
+    case 0:
+        work->selPiece = 0xFF;
+        work->cursorX = 0x7A;
+        work->cursorY = 0xB8;
+        work->cols = SOBI_UNIT(work).unk20;
+        work->rows = SOBI_UNIT(work).unk21;
+        for (i = 0; i < 7; i++) {
+            work->pieces[i].item = 0xFFFF;
+            work->pieces[i].x = 0xFF;
+            work->pieces[i].y = 0xFF;
+            work->pieces[i].prim = 0xFFFF;
+            work->pieces[i].tex = -1;
+        }
+        for (i = 0; i < 8; i++) {
+            for (j = 0; j < 8; j++) {
+                work->grid[i][j].item = 0xFFFF;
+                work->grid[i][j].x = 0xFF;
+                work->grid[i][j].y = 0xFF;
+            }
+        }
+        for (i = 0; i < 6; i++) {
+            item = SOBI_UNIT(work).unk22[i].part;
+            if (item != 0xFFFF && SOBI_PIECE_KIND(item) != 0xFF) {
+                work->pieces[i].item = item;
+                work->pieces[i].prim = i + 0x4E3;
+                work->pieces[i].x = SOBI_UNIT(work).unk3A[i].type;
+                work->pieces[i].y = SOBI_UNIT(work).unk3A[i].part;
+                func_0069C138(work->pieces[i].item, work->pieces[i].x, work->pieces[i].y);
+            }
+        }
+        work->readId = -1;
+        work->state = 1;
+        work->loadIdx = 0;
+        break;
+    case 1:
+        for (;;) {
+            if (work->loadIdx == 7) {
+                if (work->unk20 != 0) {
+                    for (i = 0; i < 7; i++) {
+                        if (work->pieces[i].item != 0xFFFF) {
+                            SNDDRV_StartSound(0x100);
+                            break;
+                        }
+                    }
+                    work->unk20 = 0;
+                }
+                work->loadIdx = 0;
+                if (work->canChange != 0) {
+                    work->state = 3;
+                } else {
+                    work->state = 9;
+                }
+                break;
+            }
+            if (work->pieces[work->loadIdx].item != 0xFFFF) {
+                work->readId = _DISC_RegistReadFile(SOBI_PIECE_KIND(work->pieces[work->loadIdx].item) + 0x210, 4, 0xFFFFFFFF);
+                if (work->readId != -1) {
+                    work->state = 2;
+                }
+                break;
+            }
+            work->loadIdx++;
+        }
+        break;
+    case 2:
+        ret = DISC_ReadEndChk(work->readId);
+        if (ret == 1) {
+            handle = FIFO_GetHandle(DISC_GetFifoId(SOBI_PIECE_KIND(work->pieces[work->loadIdx].item) + 0x210));
+            FIFO_LockMemory(handle);
+            work->pieces[work->loadIdx].tex = B3D_SetImageTexture(FIFO_GetAddress(handle), 1, 0, -1, (s32)((u8 *)win_texHTop + (work->loadIdx + 0x4F)));
+            FIFO_UnLockMemory(handle);
+            FIFO_OpenMemory(handle);
+            work->readId = -1;
+            work->state = 1;
+            work->loadIdx++;
+        }
+        break;
+    case 3:
+        work->minX = -5;
+        work->minY = -0x38;
+        work->maxX = 0x1DB;
+        work->maxY = 0x168;
+        oldX = work->cursorX;
+        oldY = work->cursorY;
+        if (sys_padL3X[0] != 0) {
+            work->cursorX += sys_padL3X[0] / 16;
+            if (work->cursorX < work->minX) {
+                work->cursorX = work->minX;
+            }
+            if (work->cursorX > work->maxX) {
+                work->cursorX = work->maxX;
+            }
+        }
+        if (sys_padL3Y[0] != 0) {
+            work->cursorY += sys_padL3Y[0] / 16;
+            if (work->cursorY < work->minY) {
+                work->cursorY = work->minY;
+            }
+            if (work->cursorY > work->maxY) {
+                work->cursorY = work->maxY;
+            }
+        }
+        if (sys_pad[0] & 0x1000) {
+            work->cursorY -= 6;
+            if (work->cursorY < work->minY) {
+                work->cursorY = work->minY;
+            }
+        }
+        if (sys_pad[0] & 0x4000) {
+            work->cursorY += 6;
+            if (work->cursorY > work->maxY) {
+                work->cursorY = work->maxY;
+            }
+        }
+        if (sys_pad[0] & 0x8000) {
+            work->cursorX -= 6;
+            if (work->cursorX < work->minX) {
+                work->cursorX = work->minX;
+            }
+        }
+        if (sys_pad[0] & 0x2000) {
+            work->cursorX += 6;
+            if (work->cursorX > work->maxX) {
+                work->cursorX = work->maxX;
+            }
+        }
+        if (sys_padTrig[0] & 0x10) {
+            if (work->selPiece == 0xFF) {
+                if (canAuto != 0) {
+                    SNDDRV_StartSound(0xFD);
+                    work->state = 6;
+                    work->result = 3;
+                    work->unk7 = 1;
+                } else {
+                    SNDDRV_StartSound(0xFF);
+                }
+            }
+        } else if (sys_padTrig[0] & 0x80) {
+            if (work->selPiece == 0xFF) {
+                func_0069C090(work->cursorX, work->cursorY, &col, &row);
+                if (col != 0xFF && row != 0xFF) {
+                    func_0069C2A0(col, row);
+                    if (work->selPiece != 0xFF) {
+                        for (i = 0; i < 6; i++) {
+                            if (work->pieces[work->selPiece].item == SOBI_UNIT(work).unk22[i].part && work->pieces[work->selPiece].x == SOBI_UNIT(work).unk3A[i].type && work->pieces[work->selPiece].y == SOBI_UNIT(work).unk3A[i].part) {
+                                work->unk3F4 = i;
+                                break;
+                            }
+                        }
+                        func_0069C440();
+                        work->state = 6;
+                        work->result = 4;
+                        SNDDRV_StartSound(0xFE);
+                    }
+                }
+            } else {
+                if (work->pieces[work->selPiece].x != 0xFF && work->pieces[work->selPiece].y != 0xFF) {
+                    func_0069C440();
+                    work->state = 6;
+                    work->result = 4;
+                    SNDDRV_StartSound(0xFE);
+                } else {
+                    func_0069C440();
+                    SUBGAMEN_TokushuInfoWinChangeItem2(0xFFFF);
+                    work->state = 6;
+                    work->result = 4;
+                    SNDDRV_StartSound(0xFE);
+                }
+                work->unk3F4 = work->unk3EC;
+            }
+        } else if (sys_padTrig[0] & 0x20) {
+            if (work->selPiece != 0xFF) {
+                if (work->pieces[work->selPiece].x != 0xFF && work->pieces[work->selPiece].y != 0xFF) {
+                    work->cursorX = oldX;
+                    work->cursorY = oldY;
+                    work->unk24 = 3.1415927f;
+                    func_0069CBE0();
+                    oldX = work->cursorX;
+                    oldY = work->cursorY;
+                    if (work->selPiece != 0xFF) {
+                        for (i = 0; i < 6; i++) {
+                            if (work->pieces[work->selPiece].item == SOBI_UNIT(work).unk22[i].part && work->pieces[work->selPiece].x == SOBI_UNIT(work).unk3A[i].type && work->pieces[work->selPiece].y == SOBI_UNIT(work).unk3A[i].part) {
+                                if (work->unk3EC != i) {
+                                    work->unk3EC = i;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    func_0069C440();
+                    work->state = 6;
+                    work->result = 2;
+                    work->unk7 = 1;
+                }
+            } else {
+                work->state = 6;
+                work->result = 2;
+            }
+            SNDDRV_StartSound(0xFE);
+        } else if (sys_padTrig[0] & 0x40) {
+            if (work->selPiece != 0xFF) {
+                func_0069C090(work->pieceX + 0xE, work->pieceY + 0xE, &col, &row);
+                if (col != 0xFF && row != 0xFF) {
+                    if (func_0069C4D8(work->pieces[work->selPiece].item, col, row) == 1) {
+                        if (work->pieces[work->selPiece].x == 0xFF && work->pieces[work->selPiece].y == 0xFF) {
+                            if (canAuto > 0) {
+                                canAuto--;
+                            }
+                        }
+                        func_0069C138(work->pieces[work->selPiece].item, col, row);
+                        work->result = 1;
+                        work->unk3F0 = work->unk3EC;
+                        work->state = 6;
+                    } else if (func_0069C770() == 1) {
+                        work->unk3F0 = work->unk3EC;
+                        for (i = 0; i < 6; i++) {
+                            if (work->pieces[work->selPiece].item == SOBI_UNIT(work).unk22[i].part && work->pieces[work->selPiece].x == SOBI_UNIT(work).unk3A[i].type && work->pieces[work->selPiece].y == SOBI_UNIT(work).unk3A[i].part) {
+                                if (work->unk3EC != i) {
+                                    work->unk3EC = i;
+                                    break;
+                                }
+                            }
+                        }
+                        work->result = 1;
+                        work->unk24 = 3.1415927f;
+                        work->state = 6;
+                        oldX = work->cursorX;
+                        oldY = work->cursorY;
+                    }
+                }
+            } else {
+                if (work->cursorX >= 6 && work->cursorX <= 0x8A && work->cursorY >= 0x11 && work->cursorY <= 0x4E) {
+                    if (canAuto != 0) {
+                        work->state = 6;
+                        work->result = 3;
+                        SNDDRV_StartSound(0xFD);
+                        work->unk7 = 1;
+                    } else {
+                        SNDDRV_StartSound(0xFF);
+                    }
+                } else if (work->cursorX >= 0x90 && work->cursorX <= 0xEE && work->cursorY >= 0x11 && work->cursorY <= 0x4E) {
+                    if (canAuto != 0) {
+                        work->state = 6;
+                        work->result = 10;
+                        SNDDRV_StartSound(0xFD);
+                    } else {
+                        SNDDRV_StartSound(0xFF);
+                    }
+                } else {
+                    func_0069C090(work->cursorX, work->cursorY, &col, &row);
+                    if (col != 0xFF && row != 0xFF) {
+                        func_0069CB20();
+                        func_0069C2A0(col, row);
+                        if (work->selPiece != 0xFF) {
+                            SNDDRV_StartSound(0xFD);
+                            for (i = 0; i < 6; i++) {
+                                if (work->pieces[work->selPiece].item == SOBI_UNIT(work).unk22[i].part && work->pieces[work->selPiece].x == SOBI_UNIT(work).unk3A[i].type && work->pieces[work->selPiece].y == SOBI_UNIT(work).unk3A[i].part) {
+                                    if (work->unk3EC != i) {
+                                        work->unk3EC = i;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (sys_padTrig[0] & 0x800) {
+            if (work->selPiece == 0xFF) {
+                if (canAuto != 0) {
+                    work->result = 10;
+                    work->state = 6;
+                    SNDDRV_StartSound(0xFD);
+                } else {
+                    SNDDRV_StartSound(0xFF);
+                }
+            }
+        } else if (sys_padTrig[0] & 8) {
+            if (WINCMN_GetZeneiNum() + WINCMN_GetKoeiNum() >= 2 && work->selPiece == 0xFF) {
+                SNDDRV_StartSound(0xFC);
+                work->result = 6;
+                work->state = 6;
+            }
+        } else if (sys_padTrig[0] & 4) {
+            if (WINCMN_GetZeneiNum() + WINCMN_GetKoeiNum() >= 2 && work->selPiece == 0xFF) {
+                SNDDRV_StartSound(0xFC);
+                work->result = 5;
+                work->state = 6;
+            }
+        }
+        work->pieceX += work->cursorX - oldX;
+        work->pieceY += work->cursorY - oldY;
+        break;
+    case 4:
+        work->readId = _DISC_RegistReadFile(SOBI_PIECE_KIND(work->pieces[work->selPiece].item) + 0x210, 4, 0xFFFFFFFF);
+        if (work->readId != -1) {
+            work->state = 5;
+        }
+        break;
+    case 5:
+        if (DISC_ReadEndChk(work->readId) == 1) {
+            handle = FIFO_GetHandle(DISC_GetFifoId(SOBI_PIECE_KIND(work->pieces[work->selPiece].item) + 0x210));
+            FIFO_LockMemory(handle);
+            work->pieces[work->selPiece].tex = B3D_SetImageTexture(FIFO_GetAddress(handle), 1, 0, -1, (s32)((u8 *)win_texHTop + (work->selPiece + 0x4F)));
+            FIFO_UnLockMemory(handle);
+            FIFO_OpenMemory(handle);
+            work->readId = -1;
+            work->state = 6;
+        }
+        break;
+    case 9:
+        warnParts[0] = GLB_DATA->unkB90[GLB_DATA->unkB89[work->memberNo]].unk0;
+        warnParts[1] = 0xFFFF;
+        SUBGAMEN_WarningWinOpen(0x17, warnParts);
+        SUBGAMEN_SobiSetUpWinSuspendON();
+        SUBGAMEN_MSInfoWinSuspendON();
+        SUBGAMEN_SobiInfoWinSuspendON();
+        SUBGAMEN_TokushuInfoWinSuspendON();
+        work->state = 10;
+        break;
+    case 10:
+        SUBGAMEN_WarningWinGetInfo(&warnInfo);
+        if (warnInfo == 1 || warnInfo == 2) {
+            SUBGAMEN_WarningWinClose();
+            SUBGAMEN_SobiSetUpWinBrightON();
+            SUBGAMEN_MSInfoWinSuspendOFF();
+            SUBGAMEN_SobiInfoWinSuspendOFF();
+            SUBGAMEN_TokushuInfoWinSuspendOFF();
+            work->state = 6;
+            work->result = 2;
+        } else if (sys_padTrig[0] & 8) {
+            if (WINCMN_GetZeneiNum() + WINCMN_GetKoeiNum() >= 2) {
+                SUBGAMEN_WarningWinClose();
+                SUBGAMEN_SobiSetUpWinBrightON();
+                SUBGAMEN_MSInfoWinSuspendOFF();
+                SUBGAMEN_SobiInfoWinSuspendOFF();
+                SUBGAMEN_TokushuInfoWinSuspendOFF();
+                SNDDRV_StartSound(0xFC);
+                work->result = 6;
+                work->state = 6;
+            }
+        } else if (sys_padTrig[0] & 4) {
+            if (WINCMN_GetZeneiNum() + WINCMN_GetKoeiNum() >= 2) {
+                SUBGAMEN_WarningWinClose();
+                SUBGAMEN_SobiSetUpWinBrightON();
+                SUBGAMEN_MSInfoWinSuspendOFF();
+                SUBGAMEN_SobiInfoWinSuspendOFF();
+                SUBGAMEN_TokushuInfoWinSuspendOFF();
+                SNDDRV_StartSound(0xFC);
+                work->result = 5;
+                work->state = 6;
+            }
+        }
+        break;
+    }
+    if (work->state == 8) {
+        SUBGAMEN_SobiSetUpWinReset();
+        return;
+    }
+    if (work->unk1C == 1) {
+        if (work->unk4 > 0) {
+            work->unk4--;
+        }
+        work->unk24 = 0.0f;
+        work->unk3 = 0x20;
+    } else {
+        if (work->unk4 < 4) {
+            work->unk4++;
+        }
+        work->unk3 = (work->unk3 + 1) % 64;
+        work->unk24 += 0.06981317f;
+        if (work->unk24 > 6.2831855f) {
+            work->unk24 -= 6.2831855f;
+        }
+    }
+    alpha = work->unk4 * 127 / 4 + 0x80;
+    FSF_SetDispArea(5, 0x38, 0xF4, 0x170, 0);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0x98);
+    prevCamera = FSF_ChangeCamera(work->unk3FC);
+    FSF_SetFontColor(alpha * 0x40 / 255, alpha * 0x40 / 255, alpha * 0xE0 / 255, 0xFF);
+    FSF_MoveFocus(1, 9.0f, 343.0f);
+    FSF_Print("\201\176"); /* cross mark */
+    FSF_SetFontColor(alpha, alpha, alpha, 0xFF);
+    FSF_Print(" button:");
+    if (work->unk7 == 0) {
+        if (work->selPiece != 0xFF) {
+            work->unk6 = 1;
+        } else {
+            work->unk6 = 0;
+        }
+    } else if (work->unk7 == 1) {
+        if (SUBGAMEN_SelectBusoWinIsEnd() == 0) {
+            work->unk7 = 2;
+        }
+    } else if (work->state == 3) {
+        work->unk7 = 0;
+        if (work->selPiece == 0xFF) {
+            work->unk6 = 0;
+        } else {
+            work->unk6 = 1;
+        }
+    }
+    if (work->unk6 == 0) {
+        FSF_Print("Grab");
+    } else {
+        FSF_Print("Equip");
+    }
+    FSF_SetFontColor(alpha * 0xC2 / 255, alpha * 0x83 / 255, alpha * 0xCB / 255, 0xFF);
+    FSF_MoveFocus(1, 124.0f, 343.0f);
+    FSF_Print("\201\240"); /* square mark */
+    FSF_SetFontColor(alpha, alpha, alpha, 0xFF);
+    FSF_Print(" button:Remove");
+    FSF_SetFont(0);
+    FSF_SetCanning(-1);
+    if (work->selPiece != 0xFF || canAuto == 0) {
+        autoOn = 0;
+        bright = alpha / 2;
+    } else {
+        bright = alpha;
+        autoOn = 1;
+    }
+    FSF_SetFontColor(bright, bright, bright, 0xFF);
+    FSF_MoveFocus(1, 150.0f, 30.0f);
+    FSF_Print("Auto Equip");
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_MoveFocus(1, 148.0f, 59.0f);
+    FSF_Print("START button");
+    if (work->selPiece != 0xFF || canAuto == 0) {
+        stockOn = 0;
+        bright = alpha / 2;
+    } else {
+        bright = alpha;
+        stockOn = 1;
+    }
+    FSF_SetFont(0);
+    c = bright;
+    FSF_SetCanning(-1);
+    FSF_SetFontColor(c, c, c, 0xFF);
+    FSF_MoveFocus(1, 36.0f, 31.0f);
+    FSF_Print("Inventory");
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetFontColor(bright * 0x5E / 255, bright * 0xD9 / 255, bright * 0x92 / 255, 0xFF);
+    FSF_MoveFocus(1, 41.0f, 59.0f);
+    FSF_Print("\201\242"); /* triangle mark */
+    FSF_SetFontColor(c, c, c, 0xFF);
+    FSF_MoveFocus(1, 57.0f, 59.0f);
+    FSF_Print(" button");
+    FSF_ChangeCamera(prevCamera);
+    alpha = work->unk4 * 127 / 4 + 0x80;
+    if (work->state < 3) {
+        D_006C53A0.unk18 = alpha;
+        WIN_NormalDraw(&D_006C53A0);
+        param.unk0 = 0x48A;
+        param.unk4 = 0xA0;
+        param.unk8 = 5;
+        param.unkC = 0x38;
+        param.unk10 = 0xF4;
+        param.unk14 = 0x170;
+        param.unk18 = alpha;
+        param.unk1C = 0xFF;
+        param.unk20 = 0x94;
+        param.unk24 = D_006A8FA0;
+        param.unk28 = (s32)D_006A94C8;
+        param.unk2C = (s32)D_006A9650;
+        param.unk30 = (s32)D_006A9AD0;
+        param.unk34 = (s32)D_006A89C8;
+        param.unk38 = D_006A9B08;
+        WIN_Draw(&param);
+        prim = B3D_Get2DDrawPrim(0x4E2);
+        prim->unk8 &= ~1;
+        for (i = 0; i < 7; i++) {
+            prim = B3D_Get2DDrawPrim(i + 0x4E3);
+            prim->unk8 &= ~1;
+        }
+        id = 0x4EA;
+        for (row = 0; row < 8; row++) {
+            for (col = 0; col < 8; col++) {
+                prim = B3D_Get2DDrawPrim(id++);
+                prim->unk8 &= ~1;
+            }
+        }
+        quad = (WinQuadPrim *)B3D_Get2DDrawPrim(0x4E1);
+        quad->unk8 &= ~1;
+        prim = B3D_Get2DDrawPrim(0x4DB);
+        prim->unk32 = -(work->cols * 0x1D + -0x74);
+        prim->unk34 = 0x5E;
+        prim->unk2E = (8 - work->cols) * 0x1D;
+        prim->unk30 = work->rows * 0x1D;
+        prim = B3D_Get2DDrawPrim(0x4DC);
+        prim->unk32 = 0x74;
+        prim->unk34 = -(work->rows * 0x1D + -0x5E);
+        prim->unk2E = 0xE8;
+        prim->unk30 = (8 - work->rows) * 0x1D;
+        quad = (WinQuadPrim *)B3D_Get2DDrawPrim(0x492);
+        quad->x[2] = quad->x[1] = quad->x[0] + (f32)(work->cols * 0x1D);
+        quad->y[3] = quad->y[2] = quad->y[0] + (f32)(work->rows * 0x1D);
+        quad->color[0].r = 0;
+        quad->color[1].r = 0;
+        quad->color[2].r = 0;
+        quad->color[3].r = 0;
+        quad->color[0].g = 0;
+        quad->color[1].g = 0;
+        quad->color[2].g = 0;
+        quad->color[3].g = 0;
+        quad->color[0].b = 0;
+        quad->color[1].b = 0;
+        quad->color[2].b = 0;
+        quad->color[3].b = 0;
+        if (stockOn == 0) {
+            prim = B3D_Get2DDrawPrim(0x493);
+            SOBI_HALF_RGB(prim->color);
+            prim = B3D_Get2DDrawPrim(0x495);
+            SOBI_HALF_RGB(prim->color);
+            prim = B3D_Get2DDrawPrim(0x497);
+            SOBI_HALF_RGB(prim->color);
+            quad = (WinQuadPrim *)B3D_Get2DDrawPrim(0x496);
+            quad->color[0].r >>= 1;
+            quad->color[1].r >>= 1;
+            quad->color[2].r >>= 1;
+            quad->color[3].r >>= 1;
+            quad->color[0].g >>= 1;
+            quad->color[1].g >>= 1;
+            quad->color[2].g >>= 1;
+            quad->color[3].g >>= 1;
+            quad->color[0].b >>= 1;
+            quad->color[1].b >>= 1;
+            quad->color[2].b >>= 1;
+            quad->color[3].b >>= 1;
+        }
+        if (autoOn == 0) {
+            prim = B3D_Get2DDrawPrim(0x494);
+            SOBI_HALF_RGB(prim->color);
+            prim = B3D_Get2DDrawPrim(0x498);
+            SOBI_HALF_RGB(prim->color);
+            prim = B3D_Get2DDrawPrim(0x49A);
+            SOBI_HALF_RGB(prim->color);
+            quad = (WinQuadPrim *)B3D_Get2DDrawPrim(0x499);
+            quad->color[0].r >>= 1;
+            quad->color[1].r >>= 1;
+            quad->color[2].r >>= 1;
+            quad->color[3].r >>= 1;
+            quad->color[0].g >>= 1;
+            quad->color[1].g >>= 1;
+            quad->color[2].g >>= 1;
+            quad->color[3].g >>= 1;
+            quad->color[0].b >>= 1;
+            quad->color[1].b >>= 1;
+            quad->color[2].b >>= 1;
+            quad->color[3].b >>= 1;
+        }
+        return;
+    }
+    D_006C53A0.unk18 = alpha;
+    WIN_NormalDraw(&D_006C53A0);
+    param.unk0 = 0x48A;
+    param.unk4 = 0xA0;
+    param.unk8 = 5;
+    param.unkC = 0x38;
+    param.unk10 = 0xF4;
+    param.unk14 = 0x170;
+    param.unk1C = 0xFF;
+    param.unk20 = 0x94;
+    param.unk24 = D_006A8FA0;
+    param.unk28 = (s32)D_006A94C8;
+    param.unk2C = (s32)D_006A9650;
+    param.unk30 = (s32)D_006A9AD0;
+    param.unk34 = (s32)D_006A89C8;
+    param.unk38 = D_006A9B08;
+    if (SUBGAMEN_SelectBusoWinIsEnd() == 0) {
+        param.unk18 = alpha / 2;
+    } else {
+        param.unk18 = alpha;
+    }
+    WIN_Draw(&param);
+    prim = B3D_Get2DDrawPrim(0x4E2);
+    prim->unk32 = -(work->cursorX + -0x7A);
+    prim->unk34 = -(work->cursorY + -0xB8);
+    if (work->state != 3) {
+        prim->unk8 &= ~1;
+    }
+    for (i = 0; i < 7; i++) {
+        prim = B3D_Get2DDrawPrim(i + 0x4E3);
+        prim->unk8 &= ~1;
+    }
+    id = 0x4EA;
+    for (row = 0; row < 8; row++) {
+        for (col = 0; col < 8; col++) {
+            prim = B3D_Get2DDrawPrim(id++);
+            prim->unk8 &= ~1;
+        }
+    }
+    if (work->selPiece == 0xFF || SUBGAMEN_SelectBusoWinIsEnd() == 0) {
+        work->unk24 = 0.0f;
+    }
+    for (i = 0; i < 7; i++) {
+        piece = &work->pieces[i];
+        if (piece->item == 0xFFFF) {
+            continue;
+        }
+        prim = B3D_Get2DDrawPrim(piece->prim);
+        size = &D_006A89F0[SOBI_PIECE_KIND(piece->item)];
+        prim->unk28 = piece->tex;
+        prim->unk2A = size->u;
+        prim->unk2C = size->v;
+        prim->unk2E = size->width;
+        prim->unk30 = size->height;
+        prim->unk32 = -(piece->x * 0x1D + -0x74);
+        prim->unk34 = -(piece->y * 0x1D + -0x5E);
+        prim->unk48 = 65535.0f;
+        prim->unkE = 0x9C;
+        prim->unk8 |= 1;
+        if (work->selPiece == i) {
+            prim->color.r = alpha;
+            prim->color.g = alpha;
+            prim->color.b = alpha;
+            prim->color.a = (cosf(work->unk24) + 1.0f) * 0.5f * 127.0f + 128.0f;
+        }
+    }
+    if (work->selPiece != 0xFF) {
+        prim = B3D_Get2DDrawPrim(work->pieces[work->selPiece].prim);
+        if (work->pieces[work->selPiece].tex == -1) {
+            prim->unk8 &= ~1;
+        } else {
+            prim->unk32 = -(work->pieceX + -0x7A);
+            prim->unk34 = -(work->pieceY + -0xB8);
+            prim->unk48 = 65535.0f;
+            prim->unkE = 0x9E;
+        }
+        quad = (WinQuadPrim *)B3D_Get2DDrawPrim(0x4E1);
+        quad->unk8 &= ~1;
+    } else {
+        quad = (WinQuadPrim *)B3D_Get2DDrawPrim(0x4E1);
+        if (work->cursorX >= 6 && work->cursorX <= 0x8A && work->cursorY >= 0x11 && work->cursorY <= 0x4E) {
+            quad->x[0] = 11.0f;
+            quad->y[0] = 73.0f;
+            quad->x[1] = 143.0f;
+            quad->y[1] = 73.0f;
+            quad->x[2] = 143.0f;
+            quad->y[2] = 134.0f;
+            quad->x[3] = 11.0f;
+            quad->y[3] = 134.0f;
+            if (stockOn == 0) {
+                quad->unk8 &= ~1;
+            }
+        } else if (work->cursorX >= 0x90 && work->cursorX <= 0xEE && work->cursorY >= 0x11 && work->cursorY <= 0x4E) {
+            quad->x[0] = 149.0f;
+            quad->y[0] = 73.0f;
+            quad->x[1] = 243.0f;
+            quad->y[1] = 73.0f;
+            quad->x[2] = 243.0f;
+            quad->y[2] = 134.0f;
+            quad->x[3] = 149.0f;
+            quad->y[3] = 134.0f;
+            if (autoOn == 0) {
+                quad->unk8 &= ~1;
+            }
+        } else {
+            quad->unk8 &= ~1;
+        }
+    }
+    WIN_CursorAnim(0x4E1, (B3dRGBA *)(D_006A94C8 + 0x168), work->unk3, alpha);
+    if (stockOn == 0) {
+        prim = B3D_Get2DDrawPrim(0x493);
+        SOBI_HALF_RGB(prim->color);
+        prim = B3D_Get2DDrawPrim(0x495);
+        SOBI_HALF_RGB(prim->color);
+        prim = B3D_Get2DDrawPrim(0x497);
+        SOBI_HALF_RGB(prim->color);
+        quad = (WinQuadPrim *)B3D_Get2DDrawPrim(0x496);
+        quad->color[0].r >>= 1;
+        quad->color[1].r >>= 1;
+        quad->color[2].r >>= 1;
+        quad->color[3].r >>= 1;
+        quad->color[0].g >>= 1;
+        quad->color[1].g >>= 1;
+        quad->color[2].g >>= 1;
+        quad->color[3].g >>= 1;
+        quad->color[0].b >>= 1;
+        quad->color[1].b >>= 1;
+        quad->color[2].b >>= 1;
+        quad->color[3].b >>= 1;
+    }
+    if (autoOn == 0) {
+        prim = B3D_Get2DDrawPrim(0x494);
+        SOBI_HALF_RGB(prim->color);
+        prim = B3D_Get2DDrawPrim(0x498);
+        SOBI_HALF_RGB(prim->color);
+        prim = B3D_Get2DDrawPrim(0x49A);
+        SOBI_HALF_RGB(prim->color);
+        quad = (WinQuadPrim *)B3D_Get2DDrawPrim(0x499);
+        quad->color[0].r >>= 1;
+        quad->color[1].r >>= 1;
+        quad->color[2].r >>= 1;
+        quad->color[3].r >>= 1;
+        quad->color[0].g >>= 1;
+        quad->color[1].g >>= 1;
+        quad->color[2].g >>= 1;
+        quad->color[3].g >>= 1;
+        quad->color[0].b >>= 1;
+        quad->color[1].b >>= 1;
+        quad->color[2].b >>= 1;
+        quad->color[3].b >>= 1;
+    }
+    prim = B3D_Get2DDrawPrim(0x4DB);
+    colors = (B3dRGBA *)(D_006A94C8 + 0xD2);
+    prim->unk32 = -(work->cols * 0x1D + -0x74);
+    prim->unk34 = 0x5E;
+    prim->unk2E = (8 - work->cols) * 0x1D;
+    prim->unk30 = work->rows * 0x1D;
+    prim = B3D_Get2DDrawPrim(0x4DC);
+    prim->unk32 = 0x74;
+    prim->unk34 = -(work->rows * 0x1D + -0x5E);
+    prim->unk2E = 0xE8;
+    prim->unk30 = (8 - work->rows) * 0x1D;
+    quad = (WinQuadPrim *)B3D_Get2DDrawPrim(0x492);
+    quad->x[2] = quad->x[1] = quad->x[0] + (f32)(work->cols * 0x1D);
+    quad->y[3] = quad->y[2] = quad->y[0] + (f32)(work->rows * 0x1D);
+    if (work->unk1C != 0 || SUBGAMEN_SelectBusoWinIsEnd() == 0) {
+        work->unk8 = 0;
+    } else {
+        work->unk8 = (work->unk8 + 1) % 180;
+    }
+    if (work->unk8 < 90) {
+        quad->color[0].r = colors[0].r * work->unk8 / 90 * alpha / 255;
+        quad->color[1].r = colors[3].r * work->unk8 / 90 * alpha / 255;
+        quad->color[2].r = colors[2].r * work->unk8 / 90 * alpha / 255;
+        quad->color[3].r = colors[1].r * work->unk8 / 90 * alpha / 255;
+        quad->color[0].g = colors[0].g * work->unk8 / 90 * alpha / 255;
+        quad->color[1].g = colors[3].g * work->unk8 / 90 * alpha / 255;
+        quad->color[2].g = colors[2].g * work->unk8 / 90 * alpha / 255;
+        quad->color[3].g = colors[1].g * work->unk8 / 90 * alpha / 255;
+        quad->color[0].b = colors[0].b * work->unk8 / 90 * alpha / 255;
+        quad->color[1].b = colors[3].b * work->unk8 / 90 * alpha / 255;
+        quad->color[2].b = colors[2].b * work->unk8 / 90 * alpha / 255;
+        quad->color[3].b = colors[1].b * work->unk8 / 90 * alpha / 255;
+    } else {
+        quad->color[0].r = colors[0].r * (180 - work->unk8) / 90 * alpha / 255;
+        quad->color[1].r = colors[3].r * (180 - work->unk8) / 90 * alpha / 255;
+        quad->color[2].r = colors[2].r * (180 - work->unk8) / 90 * alpha / 255;
+        quad->color[3].r = colors[1].r * (180 - work->unk8) / 90 * alpha / 255;
+        quad->color[0].g = colors[0].g * (180 - work->unk8) / 90 * alpha / 255;
+        quad->color[1].g = colors[3].g * (180 - work->unk8) / 90 * alpha / 255;
+        quad->color[2].g = colors[2].g * (180 - work->unk8) / 90 * alpha / 255;
+        quad->color[3].g = colors[1].g * (180 - work->unk8) / 90 * alpha / 255;
+        quad->color[0].b = colors[0].b * (180 - work->unk8) / 90 * alpha / 255;
+        quad->color[1].b = colors[3].b * (180 - work->unk8) / 90 * alpha / 255;
+        quad->color[2].b = colors[2].b * (180 - work->unk8) / 90 * alpha / 255;
+        quad->color[3].b = colors[1].b * (180 - work->unk8) / 90 * alpha / 255;
+    }
+}
 
 /* from ovl/sub/work/n046/func_0069C090.c */
 /* Converts a screen position to the set-up board's cell (0xFF, 0xFF when it is outside the board). */
@@ -13622,9 +15335,46 @@ void SUBGAMEN_StatusWinOpen(u8 memberNo)
     work->unk3 = 0;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_StatusWinClose);
+/* from ovl/sub/work/recovered/SUBGAMEN_StatusWinClose.c */
+/* Starts closing the status window and the sub-windows of its current page. */
+void SUBGAMEN_StatusWinClose(void)
+{
+    StatusWinWork *work;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_StatusWinGetInfo);
+    work = (StatusWinWork *)D_006C53E8->state;
+    work->state = 4;
+    switch (work->unk2) {
+    case 0:
+        SUBGAMEN_PilotInfoWinClose();
+        SUBGAMEN_MSInfoWinClose();
+        SUBGAMEN_SobiInfoWinClose();
+        SUBGAMEN_KaizoLvInfoWinClose();
+        break;
+    case 1:
+        SUBGAMEN_MSWinClose();
+        SUBGAMEN_MSInfoWinClose();
+        SUBGAMEN_PartsInfoWinClose();
+        break;
+    case 2:
+        SUBGAMEN_MasterTechWinClose();
+        break;
+    case 3:
+        SUBGAMEN_MasterChargeWinClose();
+        break;
+    }
+}
+
+/* from ovl/sub/work/recovered/SUBGAMEN_StatusWinGetInfo.c */
+/* Returns the result code, current page and current party member of the status window. */
+void SUBGAMEN_StatusWinGetInfo(s32 *info)
+{
+    StatusWinWork *work;
+
+    work = (StatusWinWork *)D_006C53E8->state;
+    info[0] = work->unk4;
+    info[1] = work->unk2;
+    info[2] = work->memberNo;
+}
 
 /* from ovl/sub/work/port/SUBGAMEN_StatusWinIsEnd.c */
 /* Returns 1 when the info window task is gone. */
@@ -13649,11 +15399,155 @@ void SUBGAMEN_StatusWinReset(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0069D580);
+/* from ovl/sub/work/recovered/func_0069D580.c */
+/* Status window task: cancel, page change (pad left/right and one button), member change and the parameter display toggle of the MS page. */
+void func_0069D580(Task *task)
+{
+    StatusWinWork *work;
+    u8 next;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0069D778);
+    work = (StatusWinWork *)task->state;
+    switch (work->state) {
+    case 0:
+        work->state = 1;
+        break;
+    case 1:
+        if (sys_padTrig[0] & 0x20) {
+            work->state = work->unk4 = 2;
+            SNDDRV_StartSound(0xFE);
+        } else if (sys_padTrig[0] & 0x40) {
+            next = (work->unk2 + 1) % 4;
+            func_0069D990(work->unk2, next);
+            SNDDRV_StartSound(0xFD);
+            work->unk2 = next;
+        } else if (sys_padTrig2[0] & 0x8000) {
+            next = (work->unk2 + 3) % 4;
+            func_0069D990(work->unk2, next);
+            work->unk2 = next;
+            SNDDRV_StartSound(0xFD);
+        } else if (sys_padTrig2[0] & 0x2000) {
+            next = (work->unk2 + 1) % 4;
+            func_0069D990(work->unk2, next);
+            work->unk2 = next;
+            SNDDRV_StartSound(0xFD);
+        } else if (sys_padTrig[0] & 4) {
+            next = func_0069DD28(work->memberNo);
+            if (next != work->memberNo) {
+                func_0069D778(next);
+                work->memberNo = next;
+                SNDDRV_StartSound(0xFC);
+            }
+            work->unk4 = 5;
+        } else if (sys_padTrig[0] & 8) {
+            next = func_0069DCB0(work->memberNo);
+            if (next != work->memberNo) {
+                func_0069D778(next);
+                work->memberNo = next;
+                SNDDRV_StartSound(0xFC);
+            }
+            work->unk4 = 6;
+        } else if (sys_padTrig[0] & 0x10) {
+            if (work->unk2 == 1) {
+                SNDDRV_StartSound(0xFD);
+                work->unk3 = 1 - work->unk3;
+                SUBGAMEN_PartsInfoWinParamDispON_OFF(work->unk3);
+            }
+        }
+        break;
+    case 2:
+        break;
+    }
+    if (work->state == 4) {
+        SUBGAMEN_StatusWinReset();
+    }
+}
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_0069D990);
+/* from ovl/sub/work/recovered/func_0069D778.c */
+/* Switches the sub-windows of the current status window page to another party member. */
+void func_0069D778(u8 member)
+{
+    s32 param[7];
+    StatusWinWork *work;
+
+    work = (StatusWinWork *)D_006C53E8->state;
+    switch (work->unk2) {
+    case 0:
+        SUBGAMEN_PilotInfoWinChangeChara(GLB_DATA->unkB90[GLB_DATA->unkB89[member]].unk0);
+        SUBGAMEN_MSInfoWinChangeChara(GLB_DATA->unkB90[GLB_DATA->unkB89[member]].unk0);
+        ComonNaibu_GetMsParam(GLB_DATA->unkB90[GLB_DATA->unkB89[member]].unk0, param, 0);
+        SUBGAMEN_MSInfoWinSetDispVal((s16)param[0], (s16)param[1], (s16)param[2], (s16)param[3], (s16)param[5], (s16)param[4], (s16)param[6]);
+        SUBGAMEN_SobiInfoWinChangeChara(GLB_DATA->unkB90[GLB_DATA->unkB89[member]].unk0);
+        SUBGAMEN_KaizoLvInfoWinChangeChara(GLB_DATA->unkB90[GLB_DATA->unkB89[member]].unk0);
+        break;
+    case 1:
+        SUBGAMEN_MSWinChangeChara(GLB_DATA->unkB90[GLB_DATA->unkB89[member]].unk0);
+        SUBGAMEN_MSInfoWinChangeChara(GLB_DATA->unkB90[GLB_DATA->unkB89[member]].unk0);
+        ComonNaibu_GetMsParam(GLB_DATA->unkB90[GLB_DATA->unkB89[member]].unk0, param, 0);
+        SUBGAMEN_MSInfoWinSetDispVal((s16)param[0], (s16)param[1], (s16)param[2], (s16)param[3], (s16)param[5], (s16)param[4], (s16)param[6]);
+        SUBGAMEN_PartsInfoWinChangeChara(GLB_DATA->unkB90[GLB_DATA->unkB89[member]].unk0);
+        break;
+    case 2:
+        SUBGAMEN_MasterTechWinChangeChara(member);
+        break;
+    case 3:
+        SUBGAMEN_MasterChargeWinChangeChara(member);
+        break;
+    }
+    work->memberNo = member;
+}
+
+/* from ovl/sub/work/recovered/func_0069D990.c */
+/* Changes the status window page: closes the sub-windows of oldPage and opens those of newPage. */
+void func_0069D990(u8 oldPage, u8 newPage)
+{
+    s32 param[7];
+    StatusWinWork *work;
+
+    work = (StatusWinWork *)D_006C53E8->state;
+    switch (oldPage) {
+    case 0:
+        SUBGAMEN_PilotInfoWinClose();
+        SUBGAMEN_MSInfoWinClose();
+        SUBGAMEN_SobiInfoWinClose();
+        SUBGAMEN_KaizoLvInfoWinClose();
+        break;
+    case 1:
+        SUBGAMEN_MSWinClose();
+        SUBGAMEN_MSInfoWinClose();
+        SUBGAMEN_PartsInfoWinClose();
+        break;
+    case 2:
+        SUBGAMEN_MasterTechWinClose();
+        break;
+    case 3:
+        SUBGAMEN_MasterChargeWinClose();
+        break;
+    }
+    switch (newPage) {
+    case 0:
+        SUBGAMEN_PilotInfoWinOpen(GLB_DATA->unkB90[GLB_DATA->unkB89[work->memberNo]].unk0);
+        SUBGAMEN_MSInfoWinOpen(GLB_DATA->unkB90[GLB_DATA->unkB89[work->memberNo]].unk0, 0x101, 0x38, 0);
+        ComonNaibu_GetMsParam(GLB_DATA->unkB90[GLB_DATA->unkB89[work->memberNo]].unk0, param, 0);
+        SUBGAMEN_MSInfoWinSetDispVal((s16)param[0], (s16)param[1], (s16)param[2], (s16)param[3], (s16)param[5], (s16)param[4], (s16)param[6]);
+        SUBGAMEN_SobiInfoWinOpen(GLB_DATA->unkB90[GLB_DATA->unkB89[work->memberNo]].unk0);
+        SUBGAMEN_KaizoLvInfoWinOpen(GLB_DATA->unkB90[GLB_DATA->unkB89[work->memberNo]].unk0, 0x101, 0x15D);
+        break;
+    case 1:
+        SUBGAMEN_MSWinOpen(GLB_DATA->unkB90[GLB_DATA->unkB89[work->memberNo]].unk0);
+        SUBGAMEN_MSInfoWinOpen(GLB_DATA->unkB90[GLB_DATA->unkB89[work->memberNo]].unk0, 0x101, 0x38, 0);
+        ComonNaibu_GetMsParam(GLB_DATA->unkB90[GLB_DATA->unkB89[work->memberNo]].unk0, param, 0);
+        SUBGAMEN_MSInfoWinSetDispVal((s16)param[0], (s16)param[1], (s16)param[2], (s16)param[3], (s16)param[5], (s16)param[4], (s16)param[6]);
+        SUBGAMEN_PartsInfoWinOpen(GLB_DATA->unkB90[GLB_DATA->unkB89[work->memberNo]].unk0, 0x101, 0xB1, 0);
+        SUBGAMEN_PartsInfoWinParamDispON_OFF(work->unk3);
+        break;
+    case 2:
+        SUBGAMEN_MasterTechWinOpen(work->memberNo);
+        break;
+    case 3:
+        SUBGAMEN_MasterChargeWinOpen(work->memberNo);
+        break;
+    }
+}
 
 /* from ovl/sub/work/n048/func_0069DCB0.c */
 /* Returns the next occupied party slot after member (wrapping around), or 0xFF if there is none. */
@@ -13910,9 +15804,22 @@ void SUBGAMEN_SelectItemWinSuspendON(void)
     work->closing = 1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectItemWinSuspendOFF);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectItemWinSuspendOFF.c */
+void SUBGAMEN_SelectItemWinSuspendOFF(void)
+{
+    SelectItemWinWork *work = (SelectItemWinWork *)D_006C6448->state;
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectItemWinDispOff);
+    work->state = 1;
+    work->closing = 0;
+    work->result = -1;
+}
+
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectItemWinDispOff.c */
+void SUBGAMEN_SelectItemWinDispOff(void)
+{
+    D_006C6490 = 1;
+    ((SelectItemWinWork *)D_006C6448->state)->state = 2;
+}
 
 /* from ovl/sub/work/recovered/SUBGAMEN_SelectItemWinDispOn.c */
 void SUBGAMEN_SelectItemWinDispOn(void)
@@ -14418,7 +16325,15 @@ void SUBGAMEN_SelectTechWinSuspendON(void)
     work->unk2 = 1;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", SUBGAMEN_SelectTechWinSuspendOFF);
+/* from ovl/sub/work/recovered/SUBGAMEN_SelectTechWinSuspendOFF.c */
+void SUBGAMEN_SelectTechWinSuspendOFF(void)
+{
+    SelectTechWinWork *work = (SelectTechWinWork *)D_006C65E4->state;
+
+    work->state = 1;
+    work->unk2 = 0;
+    work->result = -1;
+}
 
 /* from ovl/sub/work/n051/SUBGAMEN_SelectTechWinClose.c */
 /* Closes the technique select window and remembers the character's cursor position. */
@@ -15098,7 +17013,43 @@ void SUBGAMEN_TokushuInfoWinReset(void)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006A0A88);
+/* from ovl/sub/work/recovered/func_006A0A88.c */
+void func_006A0A88(void)
+{
+    WinDrawInitParam init;
+    TokushuInfoWinWork *work;
+
+    work = (TokushuInfoWinWork *)D_006C66D8->state;
+    D_006C6698.unk0 = work->unkC;
+    D_006C6698.unk4 = 0x47F;
+    D_006C6698.unk8 = 0x101;
+    D_006C6698.unkC = 0x15D;
+    D_006C6698.unk10 = 0xF7;
+    D_006C6698.unk14 = 0x4B;
+    D_006C6698.unk1C = 0xFF;
+    D_006C6698.unk18 = 0xFF;
+    D_006C6698.unk20 = 0x94;
+    D_006C6698.unk24 = 0;
+    D_006C6698.unk28 = 0;
+    D_006C6698.unk2C = 6;
+    D_006C6698.unk30 = 6;
+    D_006C6698.unk34 = 0;
+    D_006C6698.unk38 = D_006C6630;
+    D_006C6698.unk3C = D_006C6678;
+    WIN_NormalDrawInit(&D_006C6698);
+    init.unk0 = work->unkC;
+    init.unk4 = 0x484;
+    init.unk8 = 0xF7;
+    init.unkC = 0x4B;
+    init.unk10 = 1;
+    init.unk14 = D_006AA090;
+    init.unk18 = 0;
+    init.unk1C = 0;
+    init.unk20 = (s32)D_006AA070;
+    init.unk24 = 0;
+    init.unk28 = 0;
+    WIN_DrawInit(&init);
+}
 
 /* from ovl/sub/work/n054/func_006A0B98.c */
 /* Special-ability info window task: fades the frame in/out and prints the selected part's slot, name, power, hit count and special effect. */
@@ -15601,7 +17552,97 @@ void ZUKAN_Init(void)
     D_006C6C80 = 0;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", ZUKAN_Main);
+/* from ovl/sub/work/n055/ZUKAN_Main.c */
+/* Enemy encyclopedia main: enemy list, then the enemy's data window and model viewer (L1/R1 step to the previous/next known enemy); returns 1 when left. */
+s32 ZUKAN_Main(void)
+{
+    ZukanListWinResult win;
+    s32 old;
+    s32 id;
+    s32 kind;
+
+    if (D_006C6C78 == 0) {
+        if (D_006C6C34 != NULL) {
+            PS2_SysError2("zukan:task error 1 (ZUKAN_Start)\n");
+        }
+        if (D_006C6C30 != NULL) {
+            PS2_SysError2("zukan:task error 2 (ZUKAN_Start)\n");
+        }
+        func_006A20D0(D_006C6D98);
+        D_006C6C78 = 1;
+    } else if (D_006C6C78 == 1) {
+        func_006A4110(&win);
+        if (win.result == 2) {
+            func_006A39D0();
+            func_006A2268();
+            return 1;
+        }
+        if (win.result == 1) {
+            func_006A40F8();
+            D_006C6D98 = win.index;
+            func_006A2078(win.index);
+            D_006C6C78 = 2;
+        }
+    } else if (D_006C6C78 == 2) {
+        if (func_006A3598() == 2) {
+            func_006A4148(D_006C6D98);
+            D_006C6C78 = 3;
+        }
+    } else if (D_006C6C78 == 3) {
+        if (func_006A4148(D_006C6D98) != 0) {
+            func_006A35C0();
+            func_517EF8(2);
+            D_006C6C78 = 4;
+        } else {
+            if (sys_padTrig[0] & 4) {
+                old = D_006C6D98;
+                do {
+                    D_006C6D98--;
+                    if (D_006C6D98 < 0) {
+                        D_006C6D98 = 0x10D;
+                    }
+                    id = D_006ACD00[D_006C6D98].id;
+                    kind = 0x67;
+                    if (id >= 0x100) {
+                        id -= 0x100;
+                        kind = 0x68;
+                    }
+                } while (EvtGetHairetsu(kind, id) == 0);
+                if (old != D_006C6D98) {
+                    ((Sub6A2358Work *)D_006C6C34->state)->unk2 = D_006C6D98;
+                    func_517EF8(2);
+                    B3D_DelAnimation(0x16);
+                    SNDDRV_StartSound(0xFC);
+                }
+            } else if (sys_padTrig[0] & 8) {
+                old = D_006C6D98;
+                do {
+                    D_006C6D98++;
+                    if (D_006C6D98 >= 0x10E) {
+                        D_006C6D98 = 0;
+                    }
+                    id = D_006ACD00[D_006C6D98].id;
+                    kind = 0x67;
+                    if (id >= 0x100) {
+                        id -= 0x100;
+                        kind = 0x68;
+                    }
+                } while (EvtGetHairetsu(kind, id) == 0);
+                if (old != D_006C6D98) {
+                    ((Sub6A2358Work *)D_006C6C34->state)->unk2 = D_006C6D98;
+                    func_517EF8(2);
+                    B3D_DelAnimation(0x16);
+                    SNDDRV_StartSound(0xFC);
+                }
+            }
+        }
+    } else if (D_006C6C78 == 4) {
+        D_006C6C78 = 1;
+        B3D_DelAnimation(0x16);
+        func_006A20D0(D_006C6D98);
+    }
+    return 0;
+}
 
 /* from ovl/sub/work/n055/func_006A2078.c */
 /* Opens the enemy data window for one enemy (TEKIDATA_Start). */
@@ -15614,7 +17655,66 @@ void func_006A2078(u32 enemyNo)
     ((Sub6A2358Work *)D_006C6C34->state)->unk1 = 0;
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006A20D0);
+/* from ovl/sub/work/n055/func_006A20D0.c */
+/* Opens the encyclopedia's enemy list window with the cursor on the given entry; marks which enemies are known. */
+void func_006A20D0(s32 cursor)
+{
+    ZukanListWinWork *work;
+    s32 i;
+    s32 kind;
+    s32 id;
+
+    if (D_006C6C30 != NULL) {
+        work = (ZukanListWinWork *)D_006C6C30->state;
+        work->state = 1;
+        work->result = -1;
+    } else {
+        D_006C6C30 = SYS_RgstTask(func_006A3B48, 0x20, 0xFE);
+        work = (ZukanListWinWork *)D_006C6C30->state;
+        for (i = 0; i < 0x10E; i++) {
+            if (D_006ACD00[i].id < 0x100) {
+                kind = 0x67;
+                id = D_006ACD00[i].id;
+            } else {
+                kind = 0x68;
+                id = D_006ACD00[i].id - 0x100;
+            }
+            if (EvtGetHairetsu(kind, id) != 0) {
+                D_006C6C88[i] = 1;
+            } else {
+                D_006C6C88[i] = 0;
+            }
+        }
+        work->fade = 4;
+        work->result = -1;
+        work->camera = 3;
+        work->pad.unk0 = 0xD;
+        work->pad.unk2 = 0x87;
+        work->state = 0;
+        work->unk3 = 0;
+        work->unk2 = 0;
+        work->unk1C = 0;
+        if (0x87 - cursor / 2 >= 0xD) {
+            if (cursor & 1) {
+                work->pad.unk6 = cursor - 1;
+                work->pad.cursor = 1;
+                work->pad.unk4 = cursor - 1;
+                work->pad.unk8 = 1;
+            } else {
+                work->pad.unk6 = cursor;
+                work->pad.cursor = 0;
+                work->pad.unk4 = cursor;
+                work->pad.unk8 = 0;
+            }
+        } else {
+            work->pad.unk6 = 0xF4;
+            work->pad.cursor = cursor - 0xF4;
+            work->pad.unk4 = 0xF4;
+            work->pad.unk8 = cursor - 0xF4;
+        }
+        INFOW_ChangeMessage(0x1A, NULL);
+    }
+}
 
 /* from ovl/sub/work/port/func_006A2268.c */
 /* Removes the info window task and its draw prims. */
@@ -15811,7 +17911,290 @@ void func_006A2580(Task *task)
     }
 }
 
-INCLUDE_ASM("ovl/sub/asm/nonmatchings/sub", func_006A27B0);
+/* from ovl/sub/work/n057/func_006A27B0.c */
+/* Draws the enemy data window: frame and panels, the enemy's summary line, its weapons (melee, ranged), boost and technique lists with their values, and the experience, credit and salvage rewards. */
+void func_006A27B0(Sub6A2358Work *work)
+{
+    WinDrawParam param;
+    s16 slideX[8] = { 0, 65, 121, 167, 202, 227, 242, 248 };
+    s32 ids[32];
+    s32 values[32];
+    s32 sorted[32];
+    u16 items[8];
+    u16 counts[8];
+    s32 i;
+    s32 id;
+    GlbRec144C8 *pilot;
+    s32 oldCamera;
+    s32 color = 0xFF;
+    GlbRec1BAE8 *ms;
+    s32 weaponNum;
+    u8 kind;
+    f32 lineY;
+    s32 num;
+    s32 alpha;
+    s32 y;
+
+    alpha = work->fade * 0xFF / 8;
+    param.unk0 = 0x297;
+    param.unk4 = 9;
+    param.unk8 = 8;
+    param.unkC = 0;
+    param.unk10 = 0x1F0;
+    param.unk14 = 0x3C;
+    param.unk18 = color;
+    param.unk1C = alpha;
+    param.unk20 = 0x94;
+    param.unk24 = D_006AD588;
+    param.unk28 = 0;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = (s32)D_006AD570;
+    param.unk38 = D_006AD868;
+    WIN_Draw(&param);
+
+    param.unk0 = 0x2A0;
+    param.unk4 = 1;
+    param.unk8 = work->unk1 ? slideX[work->fade - 1] - 0xF0 : 8;
+    param.unkC = 0x42;
+    param.unk10 = 0xF6;
+    param.unk14 = 0xD3;
+    param.unk18 = color;
+    param.unk1C = alpha;
+    param.unk20 = 0x94;
+    param.unk24 = D_006AD62A;
+    param.unk28 = 0;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = (s32)D_006AD570;
+    param.unk38 = D_006AD872;
+    WIN_Draw(&param);
+
+    param.unk0 = 0x2A1;
+    param.unk4 = 1;
+    param.unk8 = 8;
+    param.unkC = 0x18A;
+    param.unk10 = 0xB6;
+    param.unk14 = 0x14;
+    param.unk18 = color;
+    param.unk1C = alpha;
+    param.unk20 = 0x94;
+    param.unk24 = D_006AD62A + 0x12;
+    param.unk28 = 0;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = (s32)D_006AD570;
+    param.unk38 = D_006AD872 + 1;
+    WIN_Draw(&param);
+
+    param.unk0 = 0x2A2;
+    param.unk4 = 1;
+    param.unk8 = 8;
+    param.unkC = 0x18A;
+    param.unk10 = 0xB6;
+    param.unk14 = 0x14;
+    param.unk18 = color;
+    param.unk1C = alpha;
+    param.unk20 = 0x94;
+    param.unk24 = D_006AD62A + 0x24;
+    param.unk28 = 0;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = (s32)D_006AD570;
+    param.unk38 = D_006AD872 + 2;
+    WIN_Draw(&param);
+
+    param.unk0 = 0x2A3;
+    param.unk4 = 1;
+    param.unk8 = 0xC2;
+    param.unkC = 0x18A;
+    param.unk10 = 0x136;
+    param.unk14 = 0x28;
+    param.unk18 = color;
+    param.unk1C = alpha;
+    param.unk20 = 0x94;
+    param.unk24 = D_006AD62A + 0x36;
+    param.unk28 = 0;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = (s32)D_006AD570;
+    param.unk38 = D_006AD872 + 3;
+    WIN_Draw(&param);
+
+    param.unk0 = 0x2A4;
+    param.unk4 = 1;
+    param.unk8 = 0;
+    param.unkC = 0;
+    param.unk10 = 0x200;
+    param.unk14 = 0x1C0;
+    param.unk18 = color;
+    param.unk1C = alpha;
+    param.unk20 = 0x94;
+    param.unk24 = D_006AD62A + 0x48;
+    param.unk28 = 0;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = (s32)D_006AD570;
+    param.unk38 = D_006AD872 + 4;
+    WIN_Draw(&param);
+
+    FSF_SetDispArea(8, 0, 0x1F0, 0x3C, 0);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0x96);
+    FSF_SetFontColor(color, color, color, alpha);
+    oldCamera = FSF_ChangeCamera(0x12);
+    func_006A3668(work->unk2, 2.0f, 16.0f);
+    FSF_ChangeCamera(oldCamera);
+
+    FSF_SetDispArea(work->unk1 ? slideX[work->fade - 1] - 0xF0 : 8, 0x42, 0xF6, 0xD3, 0);
+    y = 8;
+    weaponNum = 0;
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0x96);
+    FSF_SetFontColor(color, color, color, alpha);
+    oldCamera = FSF_ChangeCamera(0x12);
+
+    ms = &GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[D_006ACD00[work->unk2].id].unk2];
+    for (; weaponNum < 6 && ms->unk22[weaponNum].type != 0xFFFF; weaponNum++) {
+    }
+    for (i = 0; i < weaponNum; i++) {
+        kind = GLB_DATA->unkBFA8[GLB_DATA->unk22FC[ms->unk22[i].part].unk20].unkF;
+        if (kind < 5 || kind == 0x23) {
+            lineY = y;
+            y += 0x14;
+            FSF_MoveFocus(1, 6.0f, lineY);
+            FSF_Print("MEL");
+            FSF_MoveFocus(1, 38.0f, lineY);
+            FSF_Print("%s", &GLB_DATA->unk22FC[ms->unk22[i].part]);
+            FSF_SetRegion(0xD6, 0x15, 1);
+            FSF_MoveFocus(1, 214.0f, lineY);
+            FSF_PrintNum(GLB_DATA->unkBFA8[GLB_DATA->unk22FC[ms->unk22[i].part].unk20].unk0, 0x4000);
+            FSF_SetRegion(0, 0, 0);
+        }
+    }
+
+    num = 0;
+    for (i = 0; i < weaponNum; i++) {
+        kind = GLB_DATA->unkBFA8[GLB_DATA->unk22FC[ms->unk22[i].part].unk20].unkF;
+        if ((kind >= 5 && kind < 0x1B) || (kind >= 0x1F && kind < 0x23) || kind == 0x24) {
+            ids[num] = ms->unk22[i].part;
+            values[num] = GLB_DATA->unkBFA8[GLB_DATA->unk22FC[ms->unk22[i].part].unk20].unk0;
+            num++;
+        }
+    }
+    func_006A4950(ids, values, sorted, num);
+    for (i = 0; i < num; i++) {
+        lineY = y;
+        y += 0x14;
+        FSF_MoveFocus(1, 6.0f, lineY);
+        FSF_Print("RNG");
+        FSF_MoveFocus(1, 38.0f, lineY);
+        FSF_Print("%s", &GLB_DATA->unk22FC[sorted[i]]);
+        FSF_SetRegion(0xD6, 0x15, 1);
+        FSF_MoveFocus(1, 214.0f, lineY);
+        FSF_PrintNum(GLB_DATA->unkBFA8[GLB_DATA->unk22FC[sorted[i]].unk20].unk0, 0x4000);
+        FSF_SetRegion(0, 0, 0);
+    }
+
+    pilot = &GLB_DATA->unk144C8[GLB_DATA->unk12FB0[D_006ACD00[work->unk2].id].unk4];
+    num = 0;
+    for (i = 0; i < 14 && (id = pilot->unk54[i]) != 0xFFFF; i++) {
+        ids[num] = id;
+        values[num] = GLB_DATA->unk12024[id].unk18;
+        num++;
+    }
+    func_006A4950(ids, values, sorted, num);
+    for (i = 0; i < num; i++) {
+        lineY = y;
+        y += 0x14;
+        FSF_MoveFocus(1, 6.0f, lineY);
+        FSF_Print("BST");
+        FSF_MoveFocus(1, 38.0f, lineY);
+        FSF_Print("%s", &GLB_DATA->unk12024[sorted[i]]);
+        FSF_SetRegion(0xD6, 0x15, 1);
+        FSF_MoveFocus(1, 214.0f, lineY);
+        FSF_PrintNum(GLB_DATA->unk12024[sorted[i]].unk18, 0x4000);
+        FSF_SetRegion(0, 0, 0);
+    }
+
+    num = 0;
+    for (i = 0; i < 28 && (id = pilot->unk1C[i]) != 0xFFFF; i++) {
+        ids[num] = id;
+        values[num] = GLB_DATA->unk116D8[id].unk18;
+        num++;
+    }
+    func_006A4950(ids, values, sorted, num);
+    for (i = 0; i < num; i++) {
+        lineY = y;
+        y += 0x14;
+        FSF_MoveFocus(1, 6.0f, lineY);
+        FSF_Print("TEC");
+        FSF_MoveFocus(1, 38.0f, lineY);
+        FSF_Print("%s", &GLB_DATA->unk116D8[sorted[i]]);
+        FSF_SetRegion(0xD6, 0x15, 1);
+        FSF_MoveFocus(1, 214.0f, lineY);
+        FSF_PrintNum(GLB_DATA->unk116D8[sorted[i]].unk18, 0x4000);
+        FSF_SetRegion(0, 0, 0);
+    }
+
+    FSF_SetDispArea(0xE, 0x18C, 0xC8, 0x20, 0);
+    FSF_SetFont(1);
+    FSF_SetPriority(0xFE);
+    FSF_ChangeCamera(0x12);
+    FSF_Print("Experience");
+    FSF_SetRegion(0x5C, 0x30, 1);
+    FSF_PrintRegion("%d", GLB_DATA->unk12FB0[D_006ACD00[work->unk2].id].unkC);
+    FSF_SetDispArea(0xA0, 0x18C, 0xC8, 0x20, 0);
+    FSF_SetFont(1);
+    FSF_SetPriority(0xFE);
+    FSF_ChangeCamera(0x12);
+    FSF_Print("EXP");
+
+    FSF_SetDispArea(0xE, 0x1A0, 0xC8, 0x20, 0);
+    FSF_SetFont(1);
+    FSF_SetPriority(0xFE);
+    FSF_ChangeCamera(0x12);
+    FSF_Print("CREDIT");
+    FSF_SetRegion(0x5C, 0x30, 1);
+    FSF_PrintRegion("%d", GLB_DATA->unk12FB0[D_006ACD00[work->unk2].id].unkE);
+    FSF_SetDispArea(0xA0, 0x1A0, 0xC8, 0x20, 0);
+    FSF_SetFont(1);
+    FSF_SetPriority(0xFE);
+    FSF_ChangeCamera(0x12);
+    FSF_Print("Ct");
+
+    FSF_SetDispArea(0xC8, 0x18C, 0xC8, 0x10, 0);
+    FSF_SetFont(1);
+    FSF_SetPriority(0xFE);
+    FSF_ChangeCamera(0x12);
+    FSF_Print("Salvage");
+    if (GLB_DATA->unk12FB0[D_006ACD00[work->unk2].id].unk6 != 0xFFFF) {
+        items[0] = GLB_DATA->unk12FB0[D_006ACD00[work->unk2].id].unk6;
+        items[1] = GLB_DATA->unk12FB0[D_006ACD00[work->unk2].id].unk8;
+        items[2] = 0xFFFF;
+        counts[0] = 1;
+        counts[1] = 1;
+        counts[2] = 0;
+        func_006A4A28(items, counts);
+        if (items[0] != 0xFFFF && counts[0] != 0) {
+            FSF_SetDispArea(0x10A, 0x18C, 0xC8, 0x10, 0);
+            FSF_SetFont(1);
+            FSF_SetPriority(0xFE);
+            FSF_ChangeCamera(0x12);
+            FSF_Print("%s", &GLB_DATA->unk22FC[items[0]]);
+        }
+        if (items[1] != 0xFFFF && counts[1] != 0) {
+            FSF_SetDispArea(0x10A, 0x1A0, 0xC8, 0x10, 0);
+            FSF_SetFont(1);
+            FSF_SetPriority(0xFE);
+            FSF_ChangeCamera(0x12);
+            FSF_Print("%s", &GLB_DATA->unk22FC[items[1]]);
+        }
+    }
+    FSF_ChangeCamera(oldCamera);
+}
 
 /* from ovl/sub/work/n058/func_006A3598.c */
 /* Returns the state byte of the task in D_006C6C34 (0 when that task does not exist). */

@@ -222,11 +222,11 @@ extern void SUBGAMEN_SobiSetUpWinDelSobiPiece(s32 idx);
 extern void SUBGAMEN_SobiSetUpWinUpdateGetSobiIdx(void);
 extern void SUBGAMEN_MSInfoWinOpen(s32 chara, s32 x, s32 y, u8 mode);
 extern void SUBGAMEN_MSInfoWinClose(void);
-extern void SUBGAMEN_MSInfoWinChangeChara(u8 charaNo);
+extern void SUBGAMEN_MSInfoWinChangeChara(s32 charaNo);
 extern void SUBGAMEN_MSInfoWinSuspendOFF(void);
 extern void SUBGAMEN_SobiInfoWinOpen(s32 charaNo);
 extern void SUBGAMEN_SobiInfoWinClose(void);
-extern void SUBGAMEN_SobiInfoWinChangeChara(u8 charaNo);
+extern void SUBGAMEN_SobiInfoWinChangeChara(s32 charaNo);
 extern void SUBGAMEN_SobiInfoWinSetCursor(u8 cursor);
 extern void SUBGAMEN_SobiInfoWinSuspendOFF(void);
 extern void SUBGAMEN_TokushuInfoWinOpen(u8 slot);
@@ -437,7 +437,7 @@ extern void SUBGAMEN_MSInfoWinReset(void);
 typedef struct MSWinWork { u8 state; s8 fade; u8 pad2[2]; s32 closing; s32 scene; s32 texture; s32 model; s32 chara; u8 pad18[8]; f32 pos[3]; f32 rot[3]; } MSWinWork;
 extern Task *D_006C43F0;
 extern s32 SUBGAMEN_IsChangeMS(void);
-extern void func_517EF8(s16 model);
+extern s32 func_517EF8(s16 model);
 extern void SUBGAMEN_MSWinChangeChara(s32 chara);
 extern void func_00691FC0(Task *task);
 extern s32 func_517748(s32 arg0, s16 texture, f32 arg2);
@@ -551,7 +551,7 @@ extern u8 D_006A89B8[];
 extern void func_00696AA8(void);
 typedef struct SobiSetUpPiece { s32 tex; u16 prim; u16 item; u16 x; u16 y; } SobiSetUpPiece;
 typedef struct SobiSetUpCell { u16 item; u16 x; u16 y; } SobiSetUpCell;
-typedef struct SobiSetUpWinWork { u8 state; u8 memberNo; u8 unk2; u8 unk3; u8 unk4; u8 pad5; u8 unk6; u8 unk7; s16 unk8; s16 pieceX; s16 pieceY; s16 cursorX; s16 cursorY; u8 pad12[0xA]; s32 unk1C; s32 unk20; s32 unk24; u8 pad28[2]; u8 cols; u8 rows; u8 selPiece; u8 holdPiece; u8 pad2E[2]; s32 result; s32 readId; SobiSetUpPiece pieces[7]; SobiSetUpCell grid[8][8]; u16 saveSelPiece; u16 savePieceX; u16 savePieceY; u16 saveCursorX; u16 saveCursorY; u8 pad216[2]; SobiSetUpPiece savePieces[7]; SobiSetUpCell saveGrid[8][8]; s32 unk3EC; s32 unk3F0; s32 unk3F4; s32 canChange; s32 unk3FC; } SobiSetUpWinWork;
+typedef struct SobiSetUpWinWork { u8 state; u8 memberNo; u8 unk2; s8 unk3; s8 unk4; s8 loadIdx; u8 unk6; u8 unk7; s16 unk8; s16 pieceX; s16 pieceY; s16 cursorX; s16 cursorY; s16 minX; s16 minY; s16 maxX; s16 maxY; u8 pad1A[2]; s32 unk1C; s32 unk20; f32 unk24; u8 pad28[2]; u8 cols; u8 rows; u8 selPiece; u8 holdPiece; u8 pad2E[2]; s32 result; s32 readId; SobiSetUpPiece pieces[7]; SobiSetUpCell grid[8][8]; u16 saveSelPiece; u16 savePieceX; u16 savePieceY; u16 saveCursorX; u16 saveCursorY; u8 pad216[2]; SobiSetUpPiece savePieces[7]; SobiSetUpCell saveGrid[8][8]; s32 unk3EC; s32 unk3F0; s32 unk3F4; s32 canChange; s32 unk3FC; } SobiSetUpWinWork;
 extern Task *D_006C53E0;
 typedef struct SobiPieceSize { u8 pad0[2]; s16 u; s16 v; s16 width; s16 height; } SobiPieceSize;
 extern SobiPieceSize D_006A89F0[];
@@ -708,7 +708,7 @@ typedef struct ZukanEnemyEntry { char *name; u16 id; s8 unk6; u8 pad7; } ZukanEn
 extern ZukanEnemyEntry D_006ACD00[];
 extern char *sntwin_msStatusStr[];
 extern void func_006A3668(u32 enemyNo, f32 x, f32 y);
-typedef struct ZukanListWinWork { u8 state; s8 fade; s8 unk2; s8 unk3; WinPadWork pad; s32 unk10; s32 result; s32 camera; } ZukanListWinWork;
+typedef struct ZukanListWinWork { u8 state; s8 fade; s8 unk2; s8 unk3; WinPadWork pad; s32 unk10; s32 result; s32 camera; s32 unk1C; } ZukanListWinWork;
 typedef struct ZukanListMarkParam { u8 *unk0; s32 prim; s32 unk8; s32 unkC; s32 priority; s32 color; s32 alpha; f32 scale; } ZukanListMarkParam;
 extern void func_006A3A08(void);
 extern WinNormalParam D_006C6C38;
@@ -932,6 +932,33 @@ extern void SUBGAMEN_SelectCharaWinSuspendON(void);
 extern void SUBGAMEN_SelectTownWinSuspendON(void);
 extern void SUBGAMEN_TimePanelSuspendOFF(void);
 extern void SUBGAMEN_TimePanelSuspendON(void);
+extern s32 Naibu_CharJyotaiChk(u8 no, s8 jyotai);
+extern void Naibu_SetCharJyotaiFukusu(u8 no, s8 *list);
+extern void Naibu_SetMsKaijyoFukusu(u8 no, s8 *list);
+extern void Naibu_SetCharKaijyoFukusu(u8 no, s8 *list);
+extern s32 Naibu_GetMsShageki(u8 id);
+extern s32 Naibu_GetMsSpeed(u8 id);
+extern s32 Naibu_GetCharShageki(u8 id);
+extern void WINCMN_GetCharaStatus(u8 charaNo, s8 *list);
+extern void WINCMN_GetMSStatus(u8 msNo, s8 *list);
+extern void WIN_NormalDispON_OFF(WinNormalParam *param, s32 on);
+extern void SUBGAMEN_MasterTechWinOpen(u8 chara);
+#define ITEM_INFO(item) (GLB_DATA->unkBFA8[GLB_DATA->unk22FC[item].unk20])
+#define SOBI_UNIT(work) (GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[(work)->memberNo]].unk0])
+#define SOBI_PIECE_KIND(item) (GLB_DATA->unkBFA8[GLB_DATA->unk22FC[item].unk20].unk1C)
+#define SOBI_HALF_RGB(c) (c).r >>= 1; (c).g >>= 1; (c).b >>= 1
+extern void func_006A20D0(s32 cursor);
+extern u8 D_006AD62A[];
+extern u8 D_006AD872[];
+extern void ComonNaibu_SetKakutokuExp(s32 exp);
+extern s32 func_0067D740(s32 base, s32 level);
+extern u8 D_006C41E0[];
+extern u8 D_006C4228[];
+extern s32 D_006A8620[];
+extern void func_0069D778(u8 member);
+extern void func_0069D990(u8 oldPage, u8 newPage);
+extern u8 D_006C6678[];
+extern u8 D_006C6630[];
 /* END */
 
 #endif
