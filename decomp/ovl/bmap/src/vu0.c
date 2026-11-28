@@ -36,7 +36,38 @@ void sceVu0ApplyMatrix(f32 *out, f32 matrix[4][4], f32 *vector)
     if (enabled) EIntr();
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0MulMatrix);
+void sceVu0MulMatrix(f32 dst[4][4], f32 left[4][4], f32 vertices[4][4])
+{
+    register f32 *dstCursor __asm__("$18") = (f32 *)dst;
+    register f32 *verticesCursor __asm__("$16") = (f32 *)vertices;
+    s32 enabled = DIntr();
+
+    /* Transform each column of the right matrix with the left matrix. */
+    __asm__ volatile(
+        ".set push\n\t"
+        ".set noreorder\n\t"
+        "lqc2 $vf4, 0x0(%2)\n\t"
+        "lqc2 $vf5, 0x10(%2)\n\t"
+        "lqc2 $vf6, 0x20(%2)\n\t"
+        "lqc2 $vf7, 0x30(%2)\n\t"
+        "addiu $7, $0, 0x4\n\t"
+        "1:\n\t"
+        "lqc2 $vf8, 0x0(%1)\n\t"
+        "vmulax.xyzw ACC, $vf4, $vf8x\n\t"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n\t"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n\t"
+        "vmaddw.xyzw $vf9, $vf7, $vf8w\n\t"
+        "sqc2 $vf9, 0x0(%0)\n\t"
+        "addi $7, $7, -0x1\n\t"
+        "addi %1, %1, 0x10\n\t"
+        "bne $0, $7, 1b\n\t"
+        "addi %0, %0, 0x10\n\t"
+        ".set pop"
+        : "+r"(dstCursor), "+r"(verticesCursor)
+        : "r"(left)
+        : "$7", "memory");
+    if (enabled) EIntr();
+}
 
 void sceVu0OuterProduct(f32 *out, f32 *left, f32 *right)
 {
@@ -125,7 +156,46 @@ void sceVu0TransposeMatrix(f32 out[4][4], f32 in[4][4])
     if (enabled) EIntr();
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0InversMatrix);
+void sceVu0InversMatrix(f32 out[4][4], f32 in[4][4])
+{
+    s32 enabled = DIntr();
+
+    /* Transpose the rotation and apply its negative to the translation. */
+    __asm__ volatile(
+        ".set push\n\t"
+        ".set noreorder\n\t"
+        "lq $8, 0x0(%1)\n\t"
+        "lq $9, 0x10(%1)\n\t"
+        "lq $10, 0x20(%1)\n\t"
+        "lqc2 $vf4, 0x30(%1)\n\t"
+        "vmove.xyzw $vf5, $vf4\n\t"
+        "vsub.xyz $vf4, $vf4, $vf4\n\t"
+        "vmove.xyzw $vf9, $vf4\n\t"
+        "qmfc2 $11, $vf4\n\t"
+        "pextlw $12, $9, $8\n\t"
+        "pextuw $13, $9, $8\n\t"
+        "pextlw $14, $11, $10\n\t"
+        "pextuw $15, $11, $10\n\t"
+        "pcpyld $8, $14, $12\n\t"
+        "pcpyud $9, $12, $14\n\t"
+        "pcpyld $10, $15, $13\n\t"
+        "qmtc2 $8, $vf6\n\t"
+        "qmtc2 $9, $vf7\n\t"
+        "qmtc2 $10, $vf8\n\t"
+        "vmulax.xyz ACC, $vf6, $vf5x\n\t"
+        "vmadday.xyz ACC, $vf7, $vf5y\n\t"
+        "vmaddz.xyz $vf4, $vf8, $vf5z\n\t"
+        "vsub.xyz $vf4, $vf9, $vf4\n\t"
+        "sq $8, 0x0(%0)\n\t"
+        "sq $9, 0x10(%0)\n\t"
+        "sq $10, 0x20(%0)\n\t"
+        "sqc2 $vf4, 0x30(%0)\n\t"
+        ".set pop"
+        :
+        : "r"(out), "r"(in)
+        : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
+    if (enabled) EIntr();
+}
 
 void sceVu0DivVector(f32 *out, f32 *in, f32 scalar)
 {
@@ -447,9 +517,79 @@ INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0ViewScreenMatrix);
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0DropShadowMatrix);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0RotTransPersN);
+void sceVu0RotTransPersN(s32 *dst, f32 matrix[4][4], f32 *vertices, s32 remaining, s32 mode)
+{
+    register s32 *dstCursor __asm__("$20") = dst;
+    register f32 *matrixCursor __asm__("$19") = (f32 *)matrix;
+    register f32 *verticesCursor __asm__("$18") = (f32 *)vertices;
+    register s32 remainingCursor __asm__("$17") = remaining;
+    register s32 modeCursor __asm__("$16") = mode;
+    s32 enabled = DIntr();
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0RotTransPers);
+    /* Project successive vertices using the same transform and conversion mode. */
+    __asm__ volatile(
+        ".set push\n\t"
+        ".set noreorder\n\t"
+        "lqc2 $vf4, 0x0(%3)\n\t"
+        "lqc2 $vf5, 0x10(%3)\n\t"
+        "lqc2 $vf6, 0x20(%3)\n\t"
+        "lqc2 $vf7, 0x30(%3)\n\t"
+        "1:\n\t"
+        "lqc2 $vf8, 0x0(%1)\n\t"
+        "vmulax.xyzw ACC, $vf4, $vf8x\n\t"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n\t"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n\t"
+        "vmaddw.xyzw $vf9, $vf7, $vf8w\n\t"
+        "vdiv Q, $vf0w, $vf9w\n\t"
+        "vwaitq\n\t"
+        "vmulq.xyz $vf9, $vf9, Q\n\t"
+        "beqz %4, 2f\n\t"
+        "vftoi4.xyzw $vf10, $vf9\n\t"
+        "vftoi0.zw $vf10, $vf9\n\t"
+        "2:\n\t"
+        "sqc2 $vf10, 0x0(%0)\n\t"
+        "addi %2, %2, -0x1\n\t"
+        "addi %1, %1, 0x10\n\t"
+        "bne $0, %2, 1b\n\t"
+        "addi %0, %0, 0x10\n\t"
+        ".set pop"
+        : "+r"(dstCursor), "+r"(verticesCursor), "+r"(remainingCursor)
+        : "r"(matrixCursor), "r"(modeCursor)
+        : "memory");
+    if (enabled) EIntr();
+}
+
+void sceVu0RotTransPers(s32 *out, f32 matrix[4][4], f32 *vertex, s32 mode)
+{
+    s32 enabled = DIntr();
+
+    /* Transform the vertex, divide by W, and convert to screen coordinates. */
+    __asm__ volatile(
+        ".set push\n\t"
+        ".set noreorder\n\t"
+        "lqc2 $vf4, 0x0(%1)\n\t"
+        "lqc2 $vf5, 0x10(%1)\n\t"
+        "lqc2 $vf6, 0x20(%1)\n\t"
+        "lqc2 $vf7, 0x30(%1)\n\t"
+        "lqc2 $vf8, 0x0(%2)\n\t"
+        "vmulax.xyzw ACC, $vf4, $vf8x\n\t"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n\t"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n\t"
+        "vmaddw.xyzw $vf9, $vf7, $vf8w\n\t"
+        "vdiv Q, $vf0w, $vf9w\n\t"
+        "vwaitq\n\t"
+        "vmulq.xyz $vf9, $vf9, Q\n\t"
+        "beqz %3, 1f\n\t"
+        "vftoi4.xyzw $vf10, $vf9\n\t"
+        "vftoi0.zw $vf10, $vf9\n\t"
+        "1:\n\t"
+        "sqc2 $vf10, 0x0(%0)\n\t"
+        ".set pop"
+        :
+        : "r"(out), "r"(matrix), "r"(vertex), "r"(mode)
+        : "memory");
+    if (enabled) EIntr();
+}
 
 void sceVu0CopyVectorXYZ(f32 *out, f32 *in)
 {
@@ -495,10 +635,138 @@ void sceVu0ScaleVectorXYZ(f32 *out, f32 *in, f32 scalar)
     if (enabled) EIntr();
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0ClipScreen);
+s32 sceVu0ClipScreen(f32 *vertex)
+{
+    s32 result;
+    register s32 clipped __asm__("$3");
+    s32 enabled = DIntr();
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0ClipScreen3);
+    /* Test the screen coordinates against the VU clipping bounds. */
+    __asm__ volatile(
+        ".set push\n\t"
+        ".set noreorder\n\t"
+        "vsub.xyzw $vf4, $vf0, $vf0\n\t"
+        "lui %0, 0x4580\n\t"
+        "dsll %0, %0, 16\n\t"
+        "ori %0, %0, 0x4580\n\t"
+        "dsll %0, %0, 16\n\t"
+        "lqc2 $vf7, 0x0(%1)\n\t"
+        "qmtc2 %0, $vf6\n\t"
+        "ctc2 $0, $vi16\n\t"
+        "vsub.xyw $vf5, $vf7, $vf4\n\t"
+        "vsub.xy $vf5, $vf6, $vf7\n\t"
+        "vnop\n\t"
+        "vnop\n\t"
+        "vnop\n\t"
+        "vnop\n\t"
+        "vnop\n\t"
+        "cfc2 %0, $vi16\n\t"
+        "andi %0, %0, 0xC0\n\t"
+        ".set pop"
+        : "=r"(clipped)
+        : "r"(vertex)
+        : "memory");
+    result = clipped;
+    if (enabled) EIntr();
+    return result;
+}
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0ClipAll);
+s32 sceVu0ClipScreen3(f32 *first, f32 *second, f32 *third)
+{
+    s32 result;
+    register s32 clipped __asm__("$3");
+    s32 enabled = DIntr();
+
+    /* Test the screen coordinates against the VU clipping bounds. */
+    __asm__ volatile(
+        ".set push\n\t"
+        ".set noreorder\n\t"
+        "vsub.xyzw $vf4, $vf0, $vf0\n\t"
+        "lui %0, 0x4580\n\t"
+        "dsll %0, %0, 16\n\t"
+        "ori %0, %0, 0x4580\n\t"
+        "dsll %0, %0, 16\n\t"
+        "lqc2 $vf6, 0x0(%1)\n\t"
+        "lqc2 $vf8, 0x0(%2)\n\t"
+        "lqc2 $vf9, 0x0(%3)\n\t"
+        "qmtc2 %0, $vf7\n\t"
+        "ctc2 $0, $vi16\n\t"
+        "vsub.xyw $vf5, $vf6, $vf4\n\t"
+        "vsub.xy $vf5, $vf7, $vf6\n\t"
+        "vsub.xyw $vf5, $vf8, $vf4\n\t"
+        "vsub.xy $vf5, $vf7, $vf8\n\t"
+        "vsub.xyw $vf5, $vf9, $vf4\n\t"
+        "vsub.xy $vf5, $vf7, $vf9\n\t"
+        "vnop\n\t"
+        "vnop\n\t"
+        "vnop\n\t"
+        "vnop\n\t"
+        "vnop\n\t"
+        "cfc2 %0, $vi16\n\t"
+        "andi %0, %0, 0xC0\n\t"
+        ".set pop"
+        : "=r"(clipped)
+        : "r"(first), "r"(second), "r"(third)
+        : "memory");
+    result = clipped;
+    if (enabled) EIntr();
+    return result;
+}
+
+s32 sceVu0ClipAll(f32 *lower, f32 *upper, f32 matrix[4][4], f32 *vertices, s32 remaining)
+{
+    s32 result;
+    register s32 clipped __asm__("$3");
+    register f32 *verticesCursor __asm__("$17") = (f32 *)vertices;
+    register s32 remainingCursor __asm__("$16") = remaining;
+    s32 enabled = DIntr();
+
+    /* Stop at the first vertex inside the transformed bounds. */
+    __asm__ volatile(
+        ".set push\n\t"
+        ".set noreorder\n\t"
+        "lqc2 $vf8, 0x0(%1)\n\t"
+        "lqc2 $vf4, 0x0(%5)\n\t"
+        "lqc2 $vf5, 0x10(%5)\n\t"
+        "lqc2 $vf6, 0x20(%5)\n\t"
+        "lqc2 $vf7, 0x30(%5)\n\t"
+        "lqc2 $vf9, 0x0(%3)\n\t"
+        "lqc2 $vf10, 0x0(%4)\n\t"
+        "lqc2 $vf11, 0x0(%3)\n\t"
+        "lqc2 $vf12, 0x0(%4)\n\t"
+        "1:\n\t"
+        "vmulax.xyzw ACC, $vf4, $vf8x\n\t"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n\t"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n\t"
+        "vmaddw.xyzw $vf8, $vf7, $vf8w\n\t"
+        "vmulw.xyz $vf11, $vf9, $vf8w\n\t"
+        "vmulw.xyz $vf12, $vf10, $vf8w\n\t"
+        "vnop\n\t"
+        "vnop\n\t"
+        "ctc2 $0, $vi16\n\t"
+        "vsub.xyw $vf11, $vf8, $vf11\n\t"
+        "vsub.xyw $vf12, $vf12, $vf8\n\t"
+        "vmove.w $vf11, $vf9\n\t"
+        "vmove.w $vf12, $vf10\n\t"
+        "vnop\n\t"
+        "addi %1, %1, 0x10\n\t"
+        "lqc2 $vf8, 0x0(%1)\n\t"
+        "addi %2, %2, -0x1\n\t"
+        "cfc2 %0, $vi16\n\t"
+        "andi %0, %0, 0xC0\n\t"
+        "beqz %0, 2f\n\t"
+        "nop\n\t"
+        "bne $0, %2, 1b\n\t"
+        "nop\n\t"
+        "addi %0, $0, 0x1\n\t"
+        "2:\n\t"
+        ".set pop"
+        : "=r"(clipped), "+r"(verticesCursor), "+r"(remainingCursor)
+        : "r"(lower), "r"(upper), "r"(matrix)
+        : "memory");
+    result = clipped;
+    if (enabled) EIntr();
+    return result;
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVpu0Reset);
