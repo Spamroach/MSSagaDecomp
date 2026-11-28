@@ -1935,6 +1935,10 @@ extern const u16 D_005A5BC8[2];
 extern s32 D_0059AD90;
 typedef struct EvpfPachiKey { u8 pad0[4]; u16 offset; u8 isPos; u8 index; } EvpfPachiKey;
 extern void func_0057CAF0(EvpfPachiChara *chara, EvpfPachiSlot *slot);
+typedef struct CptUnit { u8 pad0[5]; u8 layout; u8 pad6[0xA]; s32 model; u8 pad14[4]; s32 unk18; s32 unk1C; u8 pad20[0x68]; } CptUnit;
+typedef struct CptScreen { u8 slot[3]; u8 pad3; CptUnit unit[3]; } CptScreen;
+extern s16 D_00596800[];
+extern s16 D_00596840[][8];
 /* END */
 
 #endif
