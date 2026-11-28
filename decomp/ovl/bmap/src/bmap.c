@@ -9394,7 +9394,158 @@ void func_00539250(s32 handle)
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00539468);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00539610);
+/* from ovl/bmap/work/recovered/func_00539610.c */
+/* Per-frame water animation: scrolls the water textures, keeps the water planes centred on the camera's 105-unit cell, and cycles the wave textures wt100j17..26. */
+void func_00539610(void)
+{
+    FmapMapData *map;
+    FmapMdlObj *mdl;
+    FmapMdlObj *next;
+    FmapCamera *cam;
+    s16 cellX;
+    s16 cellZ;
+    f32 posX;
+    f32 posZ;
+    register f32 u __asm__("$f12");
+    register f32 v __asm__("$f13");
+    register f32 zero __asm__("$f20");
+    register f32 speed __asm__("$f21");
+    register s32 handle __asm__("$4");
+    register s32 channel __asm__("$5");
+    s32 alpha;
+    s32 texDic;
+    const char *texName;
+
+    map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    if (map->type == 1) {
+        return;
+    }
+    next = (FmapMdlObj *)map->mdlList;
+    while (mdl = next = (FmapMdlObj *)FMAP_MdlSerch((s32)next, -1, 0x30C9, -1), !func_0053CB90(mdl)) {
+        zero = 0.0f;
+        speed = 0.01f;
+        B3D_TransformGeometryTextureUV(mdl->model, 1, zero, 0.005f);
+        handle = mdl->model;
+        __asm__ ("mov.s %0, %2\n\tmov.s %1, %3" : "=f"(u), "=f"(v) : "f"(zero), "f"(speed));
+        channel = 2;
+        B3D_TransformGeometryTextureUV(handle, channel, u, v);
+        B3D_TransformGeometryTextureUV(mdl->model, 3, zero, speed);
+        next = (FmapMdlObj *)func_0053CB98(mdl);
+    }
+
+    cam = &FMAP_glb_camera;
+    cellX = cam->unk20[0] * 8400.0f / 8400.0f;
+    cellZ = cam->unk20[2] * 4725.0f / 4800.0f;
+    posX = (f32)(cellX - cellX % 105) + (cam->unk20[0] * 0.0f) / 8400.0 + 52.5;
+    posZ = (f32)(cellZ - cellZ % 105) + (cam->unk20[2] * 75.0f) / 4800.0 + 24.0 + 10.0 + 32.0 + 10.0;
+
+    if (++D_0058ECE0 >= 120) {
+        D_0058ECE0 = 0;
+    }
+
+    alpha = ((D_0058ECE0 < 60) ? D_0058ECE0 : 120 - D_0058ECE0) / 60;
+    alpha = 200;
+    next = (FmapMdlObj *)map->mdlList;
+    while (mdl = next = (FmapMdlObj *)FMAP_MdlSerch((s32)next, -1, 0x3011, -1), !func_0053CB90(mdl)) {
+        B3D_TransformGeometryTextureUV(mdl->model, 1, 0.0f, 1.0f / 900.0f);
+        B3D_ModelSetMaterialAlpha(alpha, mdl->model, -1);
+        mdl->pos[0] = posX;
+        mdl->pos[1] = 3.5f;
+        mdl->pos[2] = posZ;
+        next = (FmapMdlObj *)func_0053CB98(mdl);
+    }
+    alpha = ((D_0058ECE0 < 60) ? D_0058ECE0 : 120 - D_0058ECE0) / 60;
+    alpha = 1;
+    next = (FmapMdlObj *)map->mdlList;
+    while (mdl = next = (FmapMdlObj *)FMAP_MdlSerch((s32)next, -1, 0x3012, -1), !func_0053CB90(mdl)) {
+        B3D_TransformGeometryTextureUV(mdl->model, 1, 0.0f, 1.0f / 990.0f);
+        B3D_ModelSetMaterialAlpha(alpha, mdl->model, -1);
+        mdl->pos[0] = posX;
+        mdl->pos[1] = 3.5f;
+        mdl->pos[2] = posZ;
+        next = (FmapMdlObj *)func_0053CB98(mdl);
+    }
+    alpha = ((D_0058ECE0 < 60) ? D_0058ECE0 : 120 - D_0058ECE0) / 60;
+    alpha = 1;
+    next = (FmapMdlObj *)map->mdlList;
+    while (mdl = next = (FmapMdlObj *)FMAP_MdlSerch((s32)next, -1, 0x3013, -1), !func_0053CB90(mdl)) {
+        B3D_TransformGeometryTextureUV(mdl->model, 1, 0.0f, 1.0f / 1080.0f);
+        B3D_ModelSetMaterialAlpha(alpha, mdl->model, -1);
+        mdl->pos[0] = posX;
+        mdl->pos[1] = 3.5f;
+        mdl->pos[2] = posZ;
+        next = (FmapMdlObj *)func_0053CB98(mdl);
+    }
+    alpha = ((D_0058ECE0 < 60) ? D_0058ECE0 : 120 - D_0058ECE0) / 60;
+    alpha = 1;
+    next = (FmapMdlObj *)map->mdlList;
+    while (mdl = next = (FmapMdlObj *)FMAP_MdlSerch((s32)next, -1, 0x3014, -1), !func_0053CB90(mdl)) {
+        B3D_TransformGeometryTextureUV(mdl->model, 1, 0.0f, 1.0f / 1170.0f);
+        B3D_ModelSetMaterialAlpha(alpha, mdl->model, -1);
+        mdl->pos[0] = posX;
+        mdl->pos[1] = 3.5f;
+        mdl->pos[2] = posZ;
+        next = (FmapMdlObj *)func_0053CB98(mdl);
+    }
+
+    texDic = FMAP_TxHandleSerch(0x3000);
+    if (texDic == -1) {
+        return;
+    }
+    if (++D_00630D38 < 6) {
+        return;
+    }
+    D_00630D38 = 0;
+    if (++D_00630D3A >= 5) {
+        D_00630D3A = 0;
+    }
+    next = (FmapMdlObj *)map->mdlList;
+    while (mdl = next = (FmapMdlObj *)FMAP_MdlSerch((s32)next, 0x3001, -1, -1), !func_0053CB90(mdl)) {
+        switch (D_00630D3A) {
+        case 0:
+            texName = "wt100j17";
+            break;
+        case 1:
+        case 7:
+            texName = "wt100j18";
+            break;
+        case 2:
+        case 6:
+            texName = "wt100j19";
+            break;
+        case 3:
+        case 5:
+            texName = "wt100j20";
+            break;
+        case 4:
+            texName = "wt100j21";
+            break;
+        }
+        B3D_ModelSetTexture(texDic, texName, mdl->model, 0);
+        switch (D_00630D3A) {
+        case 0:
+            texName = "wt100j22";
+            break;
+        case 1:
+        case 7:
+            texName = "wt100j23";
+            break;
+        case 2:
+        case 6:
+            texName = "wt100j24";
+            break;
+        case 3:
+        case 5:
+            texName = "wt100j25";
+            break;
+        case 4:
+            texName = "wt100j26";
+            break;
+        }
+        B3D_ModelSetTexture(texDic, texName, mdl->model, 5);
+        next = (FmapMdlObj *)func_0053CB98(mdl);
+    }
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00539CA8);
 

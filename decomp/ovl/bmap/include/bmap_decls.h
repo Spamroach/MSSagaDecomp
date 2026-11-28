@@ -2000,6 +2000,9 @@ typedef struct MsModelLightDef { u8 unk0; u8 kind; u8 pad2[0xE]; f32 rot[4]; u8 
 extern MsModelLightDef D_00586620[4];
 extern B3dV3d D_00586720;
 extern B3dV3d D_00586730;
+extern u8 D_0058ECE0;
+extern u16 D_00630D38;
+extern u16 D_00630D3A;
 /* END */
 
 #endif
