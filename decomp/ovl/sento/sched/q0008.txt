@@ -1,0 +1,2 @@
+func_005266F8 0x005266F8 732 fix ovl/sento/work/n015/func_005266F8.c
+func_005269D8 0x005269D8 1180 retry ovl/sento/work/n015/nonmatching/func_005269D8.c

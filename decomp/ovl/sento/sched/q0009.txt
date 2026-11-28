@@ -1,0 +1,4 @@
+func_00527268 0x00527268 2132 fix ovl/sento/work/n016/func_00527268.c
+BLGF_GetTechnicCategory 0x00527B70 156 fix ovl/sento/work/n016/BLGF_GetTechnicCategory.c
+BLGF_GetTechnicAttckDamage 0x00527C10 104 fix ovl/sento/work/n016/BLGF_GetTechnicAttckDamage.c
+BLGF_GetChargeCategory 0x00527C78 132 fix ovl/sento/work/n016/BLGF_GetChargeCategory.c

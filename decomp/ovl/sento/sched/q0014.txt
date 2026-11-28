@@ -1,0 +1,3 @@
+func_0052BD48 0x0052BD48 768 fix ovl/sento/work/n024/func_0052BD48.c
+func_0052C048 0x0052C048 196 fix ovl/sento/work/n024/func_0052C048.c
+func_0052C268 0x0052C268 252 fix ovl/sento/work/n024/func_0052C268.c

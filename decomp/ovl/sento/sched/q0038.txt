@@ -1,0 +1,3 @@
+func_005528B0 0x005528B0 1936 retry ovl/sento/work/n055/nonmatching/func_005528B0.c
+EVMF_SetInsVal 0x00554728 48 fix ovl/sento/work/port/EVMF_SetInsVal.c
+EVMF_MsgAnimCallBack_Edcur 0x00555700 248 fix ovl/sento/work/port/EVMF_MsgAnimCallBack_Edcur.c

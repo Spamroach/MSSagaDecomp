@@ -1,0 +1,2 @@
+func_00528A40 0x00528A40 1112 fix ovl/sento/work/n019/func_00528A40.c
+func_00528E98 0x00528E98 316 fix ovl/sento/work/n019/func_00528E98.c

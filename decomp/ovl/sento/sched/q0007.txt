@@ -1,0 +1,4 @@
+SentoNaibu_SentoTokushuKaijyo 0x00523BA8 496 fix ovl/sento/work/n009/SentoNaibu_SentoTokushuKaijyo.c
+SentoNaibu_TameruCmdChk 0x00524238 308 new
+SentoNaibu_GetShagekiCritical 0x005249B8 72 new
+func_00525BD0 0x00525BD0 2044 retry ovl/sento/work/n014/nonmatching/func_00525BD0.c

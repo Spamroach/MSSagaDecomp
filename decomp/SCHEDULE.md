@@ -1,0 +1,64 @@
+# Scheduled decompilation run - runbook
+
+A scheduled task starts a fresh session every 2 hours and follows this file. One run = verify, merge what is
+staged, port between modules, decompile the next batches with a workflow, merge again, record progress.
+Background: `../NOTES.md` item 45 (history, tool behaviour, pitfalls) and `README.md` (rules and tools).
+Run every command from `decomp/` with `py -3`.
+
+## Hard rules
+- Verification is the only truth: `py -3 tools/check.py [--module M]` must print `OK: ...` for the main
+  executable and all 8 overlays (`staff title emov sub sento bmap fmap tmap`). Never weaken `tools/check.py`,
+  `tools/merge.py` or `tools/shortloop.py` to make something pass. If a module that was OK no longer verifies
+  and the cause is not obvious and local, stop and report; do not "repair" by reverting other people's work.
+- Do not commit, push, or otherwise use git to change history (read-only git is fine). The user decides
+  about commits.
+- New code: plain C. No inline asm, no `register ... __asm__("$n")` pinning, no `__asm__("")` barriers.
+  (Some functions in `ovl/bmap/src/bmap.c` written by another tool use them; leave those, do not add more.)
+- Never run two merges of the same module at the same time, and never run `tools/merge.py` while workflow
+  agents are working (they use `tools/trymerge.py`, which is safe). Never delete `build/stage_tmp` or
+  `build/try` while agents run.
+- Do not touch the game, the recomp build (`../recomp`), or any running game process. No screen capture.
+- If a usage limit stops the agents, finish the bookkeeping steps (merge, cycle, notes, lock) and end the run.
+
+## Steps
+1. **Lock.** If `build/schedule.lock` exists and is younger than 4 hours, another run is still working:
+   say so and end the run without doing anything. Otherwise write the current time into it.
+2. **Verify and collect.** `py -3 tools/cycle.py` merges every staging file that matches and merges, ports
+   decompiled functions into the modules that share the code (repeats while it helps), verifies everything
+   and writes `PROGRESS.md`. It must end with every row `OK`. (It can take 30+ minutes: bmap, sento, fmap and
+   tmap are large. Run it in the background and wait for it.)
+3. **Pick work.** `py -3 tools/next_batches.py --limit 40` prints what is left per module and, on its last
+   line, the JSON list of the next batches (`[{"mod": "sento", "id": "q0012"}, ...]`). It creates
+   `ovl/MOD/sched/<id>.txt` and `ovl/MOD/work/<id>/` for each. If the list is empty, the overlays are done:
+   go to step 6 and say so.
+4. **Decompile.** Run the Workflow tool with `scriptPath` = the absolute path of
+   `tools/workflows/decomp_batches.js` and `args` = `{"items": <that JSON list>}`. The user asked for this
+   multi-agent workflow on a schedule; it is the standing instruction for these runs. Wait for it to finish.
+5. **Merge and verify again.** `py -3 tools/cycle.py` once more. Every row must be `OK`.
+5b. **Fix wrong shared declarations.** Agents may not edit merged code, so a function whose real prototype
+   or struct contradicts a caller's guess that was merged earlier stays blocked ("matches_but_conflicts",
+   and the `problems` entries that name a wrong declaration). After the cycle, start ONE agent (Agent tool,
+   general-purpose; never two at once, and not while a workflow or a merge runs) that is allowed to edit
+   `ovl/*/src/*.c`, `ovl/*/include/*_decls.h`, `src/game.c` and `include/game_decls.h`. Give it the
+   `not_done` and `problems` lists from the workflow result and this brief: for each reported wrong
+   declaration, correct the merged definition/prototype/struct and every merged use of it (the same wrong
+   guess is often in several modules' headers: fix all of them), remove casts that only existed to work
+   around it, and run `py -3 tools/check.py [--module M]` after every edit - it must stay OK, otherwise
+   undo that edit; then merge the blocked staging files with `py -3 tools/merge.py --module M <file>`.
+   Plain C only, no asm tricks, no git. When it is done, run `py -3 tools/cycle.py` once more.
+   Reports from earlier runs that nobody acted on yet are in `build/pending_problems.json`: include them in
+   the brief and delete the file once the agent has dealt with them. If you cannot run this step (usage
+   limit), write this run's `not_done` and `problems` into that file instead (append, keep it valid JSON).
+6. **Record.** Append one dated line to `../NOTES.md` item 45 (inside that item, before `## Status`): the
+   totals from `PROGRESS.md`, what the workflow returned (counts), and anything the agents reported under
+   `problems` that needs a tool or declaration fix. Fix small tool problems yourself if the fix is safe and
+   the checks stay OK; otherwise note them.
+7. **Unlock.** Delete `build/schedule.lock`. End with a short report: the progress table, what this run
+   added, what is blocked.
+
+## What is left after the overlays
+- `func_00103B30` in the main executable (draft in `work/b007/nonmatching/`), crt and six handwritten-asm
+  functions stay assembly.
+- Clean-up passes: the `bmap` functions that only match with register pinning or inline asm, prettifying
+  the one-declaration-per-line headers, and splitting the big units into per-subsystem files.
+- Then: data-section migration, a real link, and the native PC port (see `../NOTES.md`).

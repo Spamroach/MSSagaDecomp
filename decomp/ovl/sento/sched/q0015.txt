@@ -1,0 +1,3 @@
+func_0052C478 0x0052C478 2092 retry ovl/sento/work/n025/nonmatching/func_0052C478.c
+func_0052CCA8 0x0052CCA8 80 fix ovl/sento/work/n025/func_0052CCA8.c
+func_0052CCF8 0x0052CCF8 460 fix ovl/sento/work/n025/func_0052CCF8.c

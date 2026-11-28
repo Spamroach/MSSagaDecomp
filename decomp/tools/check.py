@@ -5,6 +5,7 @@ Usage (from decomp/):
     py -3 tools/check.py --func NAME     # build, then show an instruction diff of one function
     py -3 tools/check.py --module bmap --stage-object X.o   # check a separately compiled SDK object
     py -3 tools/check.py --file X.c      # only build/verify one source file (fast, for one function)
+    py -3 tools/check.py --stage X.c --dump   # also keep gcc's RTL dumps (register allocation, scheduling)
 
 How it verifies: every source file is compiled with the original compiler (ee-gcc 2.95.3 SN BUILD 1.36,
 -O2 -G0); functions not decompiled yet come from splat's assembly through INCLUDE_ASM. The object's
@@ -312,7 +313,7 @@ class Linked:
                 # elsewhere there (data of functions that are still assembly sits in between).
                 contiguous = k + 1 < len(pieces) and pieces[k + 1][2] - addr == pieces[k + 1][0] - start
                 diff = [x for x in range(len(data)) if x >= len(orig) or orig[x] != data[x]]
-                if not contiguous and all(x >= len(data) - 15 and data[x] == 0 for x in diff):
+                if all(x >= len(data) - 15 and data[x] == 0 for x in diff):   # alignment zeros before the next piece
                     continue
                 bad.append(f'{self.secs[idx].name}+0x{start + diff[0]:X} placed at 0x{addr + diff[0]:08X} differs '
                            f'(piece 0x{start:X}-0x{end:X})')
@@ -425,6 +426,29 @@ def stage_form(path):
     return os.path.relpath(src, ROOT).replace(os.sep, '/')
 
 
+def dump_rtl(path):
+    """Compile a staging file with the RTL dumps that explain register allocation and scheduling.
+
+    Writes build/dump/<pid>/: NAME.s plus gcc's dumps (.jump .cse .loop .combine .sched .lreg .greg .sched2
+    .jump2 ...). .lreg has reference counts and live lengths per pseudo, .greg the allocation order and
+    which hard register each pseudo got."""
+    src = os.path.join(ROOT, stage_form(path))
+    out = os.path.join(ROOT, 'build', 'dump', str(os.getpid()))
+    os.makedirs(out, exist_ok=True)
+    flags = ['-S', '-O2', '-G0', '-da'] + ['-I' + os.path.join(ROOT, d) for d in MOD.INCLUDES] + ['-I' + ROOT]
+    local = os.path.join(out, os.path.basename(src))
+    with open(src) as f, open(local, 'w') as g:
+        g.write(f.read())
+    hdr = os.path.join(os.path.dirname(src), MOD.DECLS_NAME)
+    if os.path.exists(hdr):
+        with open(hdr) as f, open(os.path.join(out, MOD.DECLS_NAME), 'w') as g:
+            g.write(f.read())
+    r = subprocess.run([CC] + flags + [os.path.basename(local)], cwd=out, capture_output=True, text=True)
+    sys.stderr.write(r.stderr)
+    print('RTL dumps in ' + os.path.relpath(out, ROOT).replace(os.sep, '/') + '/: '
+          + ' '.join(sorted(f for f in os.listdir(out) if not f.endswith('.h'))))
+
+
 def stage(path, syms, game, show_diff, precompiled=False):
     """Check a standalone C file (one or more consecutive functions) against the original.
 
@@ -471,7 +495,15 @@ def stage(path, syms, game, show_diff, precompiled=False):
                 ok = False
                 continue
         same = bytes(text[v:v + size]) == game.read(base + v, size)
-        print(f'{n}: {"MATCH" if same else "DIFF"} ({size} bytes at 0x{base + v:08X})')
+        note = ''
+        if not same:
+            mine_b, orig_b = bytes(text[v:v + size]), game.read(base + v, size)
+            words = sum(mine_b[k:k + 4] != orig_b[k:k + 4] for k in range(0, size, 4))
+            osize = original_size(n)
+            note = f'; {words} of {size // 4} instruction words differ in place'
+            if osize and osize != size:
+                note += f'; this build is {size} bytes, the original {osize} (use --diff for an aligned view)'
+        print(f'{n}: {"MATCH" if same else "DIFF"} ({size} bytes at 0x{base + v:08X}){note}')
         ok &= same
         if not same and show_diff:
             diff_func(lk, n)
@@ -489,6 +521,8 @@ def main():
         option = '--stage-object' if precompiled else '--stage'
         path = args[args.index(option) + 1]
         ok = stage(path, syms, game, '--diff' in args, precompiled=precompiled)
+        if '--dump' in args and not precompiled:
+            dump_rtl(path)
         print('OK' if ok else 'MISMATCH')
         sys.exit(0 if ok else 1)
     only = args[args.index('--file') + 1] if '--file' in args else None

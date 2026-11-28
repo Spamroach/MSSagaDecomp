@@ -1,0 +1,2 @@
+func_0053C2E8 0x0053C2E8 1604 retry ovl/sento/work/n043/nonmatching/func_0053C2E8.c
+func_0053C930 0x0053C930 204 retry ovl/sento/work/n043/nonmatching/func_0053C930.c

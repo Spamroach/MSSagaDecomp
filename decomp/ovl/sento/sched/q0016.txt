@@ -1,0 +1,8 @@
+BLGF_LogicRevise 0x0052D090 632 fix ovl/sento/work/n026/BLGF_LogicRevise.c
+func_0052D308 0x0052D308 456 fix ovl/sento/work/n026/func_0052D308.c
+SES_PlayStop 0x0052DB40 20 fix ovl/sento/work/port/SES_PlayStop.c
+SES_KotaiDataLoadEndCheck 0x0052E598 24 new
+SES_KotaiDataLoadTaskEnd 0x0052E5B0 36 fix ovl/sento/work/port/SES_KotaiDataLoadTaskEnd.c
+SES_EnshutsuSaiseDataLoadTaskStart 0x0052E5D8 88 new
+SES_EnshutsuSaiseDataLoadEndCheck 0x0052E630 24 new
+SES_EnshutsuSaiseDataLoadTaskEnd 0x0052E648 36 fix ovl/sento/work/port/SES_EnshutsuSaiseDataLoadTaskEnd.c

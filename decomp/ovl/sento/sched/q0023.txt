@@ -1,0 +1,1 @@
+func_00536BC0 0x00536BC0 10008 retry ovl/sento/work/n037/nonmatching/func_00536BC0.c

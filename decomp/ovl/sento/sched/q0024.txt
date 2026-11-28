@@ -1,0 +1,2 @@
+func_00539FB0 0x00539FB0 1208 fix ovl/sento/work/n039/func_00539FB0.c
+func_0053A468 0x0053A468 1240 fix ovl/sento/work/n039/func_0053A468.c

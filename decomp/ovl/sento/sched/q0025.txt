@@ -1,0 +1,2 @@
+func_0053A940 0x0053A940 2440 fix ovl/sento/work/n040/func_0053A940.c
+func_0053B2C8 0x0053B2C8 308 fix ovl/sento/work/n040/func_0053B2C8.c

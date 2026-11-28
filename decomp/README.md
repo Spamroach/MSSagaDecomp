@@ -30,6 +30,18 @@ Later the same source is meant to build natively for PC (instead of the static r
   inserted/missing instructions; `!!` differs, `+` only in this build, `-` only in the original.
   Data the function owns (string literals, jump tables, float constants) is placed where the original code
   points and must match there too.
+- Without `--diff`, a `DIFF` line also says how many instruction words differ in place (and both sizes when
+  they differ): use that number as the score in scripted searches. `--stage X.c --dump` additionally keeps
+  gcc's RTL dumps in `build/dump/<pid>/` (`.lreg`: reference counts and live lengths per pseudo; `.greg`:
+  allocation order and the hard register each pseudo got; `.sched`/`.sched2`/`.loop` for ordering).
+- `py -3 tools/permute.py [--module M] path/NAME.c [--time 600] [-j 8]` - runs decomp-permuter on a staging
+  file that is close but not matching: it randomly rewrites the function (statement order, temporaries, types,
+  expression shapes), compiles every variant with the real toolchain and keeps those whose disassembly is
+  closer to the original. Improved variants land in `build/permuter/<module>_<NAME>/output-<score>-<n>/`
+  (`diff.txt` shows what changed). The score counts changed instructions heavily and changed registers
+  lightly; 0 means identical. Port the idea of the best variant into the staging file by hand and confirm
+  with `check.py --stage`. Useful when a handful of instructions differ; start it early and let it run
+  while you reason about the diff yourself. One permuter per function at a time.
 - `py -3 tools/m2c.py NAME` - m2c first draft of a function (uses `include/game_decls.h` as context).
 - `py -3 tools/merge.py work/.../NAME.c` (or `--all`) - moves matching staging files into `src/game.c` and
   their new declarations into `include/game_decls.h`, then re-checks the whole segment (reverts on failure).

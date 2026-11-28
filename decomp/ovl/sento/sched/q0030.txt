@@ -1,0 +1,4 @@
+func_0053D448 0x0053D448 704 fix ovl/sento/work/n045/func_0053D448.c
+func_0053D788 0x0053D788 264 fix ovl/sento/work/n045/func_0053D788.c
+func_0053EB28 0x0053EB28 880 retry ovl/sento/work/n047/nonmatching/func_0053EB28.c
+func_0053EE98 0x0053EE98 204 fix ovl/sento/work/n047/func_0053EE98.c

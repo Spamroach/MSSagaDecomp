@@ -1,0 +1,3 @@
+Naibu_ItemZogen 0x005170E0 324 fix ovl/sento/work/port/Naibu_ItemZogen.c
+Naibu_ItemUse 0x005175A0 2288 fix ovl/sento/work/port/Naibu_ItemUse.c
+Naibu_CharJyotaiChk 0x005184D8 132 fix ovl/sento/work/port/Naibu_CharJyotaiChk.c

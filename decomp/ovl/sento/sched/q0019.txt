@@ -1,0 +1,2 @@
+SES_OpeningEnshutsuDataMake 0x0052F948 504 retry ovl/sento/work/n030/nonmatching/SES_OpeningEnshutsuDataMake.c
+SES_KotaiEnshutsuDataCnv 0x0052FF60 588 retry ovl/sento/work/n030/nonmatching/SES_KotaiEnshutsuDataCnv.c

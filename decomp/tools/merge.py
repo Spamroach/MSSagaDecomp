@@ -39,6 +39,20 @@ KEYWORDS = {'struct', 'union', 'enum', 'typedef', 'extern', 'static', 'const', '
             'signed', 'int', 'char', 'short', 'long', 'float', 'double', 'void'}
 
 
+def write_file(path, text, newline=None):
+    """Write a file, retrying when Windows briefly refuses (a scanner or a child process still has it open)."""
+    import time
+    for tries in range(40):
+        try:
+            with open(path, 'w', newline=newline) as f:
+                f.write(text)
+            return
+        except OSError:
+            if tries == 39:
+                raise
+            time.sleep(0.25)
+
+
 def split_statements(text):
     """Top-level declarations (ending in ';' at brace depth 0), comments stripped."""
     text = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
@@ -160,7 +174,7 @@ def write_decls(decls_in_order, path=None):
     lines += ['/* BEGIN */']
     lines += [s if s.endswith(';') or s.startswith('#') else s + ';' for s in decls_in_order]
     lines += ['/* END */', '', '#endif', '']
-    open(path or DECLS_H, 'w').write('\n'.join(lines))
+    write_file(path or DECLS_H, '\n'.join(lines))
 
 
 def split_entries(text):
@@ -269,6 +283,7 @@ def culprits(log, game, decl_src):
     for line_no, rel in marks:
         func_file[os.path.splitext(os.path.basename(rel))[0]] = rel
     hdr = open(DECLS_H).read().split('\n')
+    src_lines = game.split('\n')
     for line in log.splitlines():
         if 'warning:' in line or 'previous declaration' in line:
             continue
@@ -278,6 +293,16 @@ def culprits(log, game, decl_src):
             owner = [rel for ln, rel in marks if ln <= n]
             if owner:
                 bad.add(owner[-1])
+            # The error may be in older code that calls a function merged in this pass with another
+            # prototype: blame the staging files of the functions the message and the line name.
+            words = set(re.findall(r'[A-Za-z_]\w*', line))
+            if n <= len(src_lines):
+                words |= set(re.findall(r'[A-Za-z_]\w*', src_lines[n - 1]))
+            if n + 1 <= len(src_lines) and n >= 2:
+                words |= set(re.findall(r'[A-Za-z_]\w*', src_lines[n - 2]))
+            for w in words:
+                if w in func_file:
+                    bad.add(func_file[w])
             continue
         m = re.match(re.escape(MOD.DECLS) + r':(\d+): ', line)
         if m:
@@ -320,10 +345,8 @@ def attempt(files, ok, exclude, base_game, base_decls):
                 protos[n] = sig
     tmp_dir = os.path.join(WORK, '_merge_tmp')
     os.makedirs(tmp_dir, exist_ok=True)
-    for n, sig in protos.items():             # a caller's guess already in the header gives way
-        if n in decls and norm(decls[n]) != norm(sig):
-            order[order.index(decls[n])] = sig
-            decls[n] = sig
+    # (A definition's prototype replaces a caller's guess in the header only when that definition is
+    # merged: it is then one of the file's own declarations and goes through the override trial below.)
     seen_funcs = set()
     unit_funcs = set(defined_functions(base_game))
     main_names = set(main_decls())
@@ -395,7 +418,7 @@ def attempt(files, ok, exclude, base_game, base_decls):
                 inc = '#include "%s"' % MOD.DECLS_NAME
                 if inc not in g2:
                     g2 = g2.replace('#include "common.h"', '#include "common.h"' + chr(10) + inc, 1)
-                open(GAME_C, 'w', newline='').write(g2)
+                write_file(GAME_C, g2, newline='')
                 r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'check.py')], cwd=ROOT,
                                    capture_output=True, text=True)
                 if r.returncode != 0:
@@ -440,11 +463,11 @@ def main():
         ok = dict(zip(files, pool.map(rel_ok, files)))
 
     def restore():
-        open(GAME_C, 'w', newline='').write(base_game)
+        write_file(GAME_C, base_game, newline='')
         if backup_h is None:
             os.remove(DECLS_H)
         else:
-            open(DECLS_H, 'w').write(backup_h)
+            write_file(DECLS_H, backup_h)
 
     exclude = {}
     skipped = []
@@ -459,7 +482,7 @@ def main():
         inc = '#include "%s"' % MOD.DECLS_NAME
         if inc not in game:
             game = game.replace('#include "common.h"', '#include "common.h"\n' + inc, 1)
-        open(GAME_C, 'w', newline='').write(game)
+        write_file(GAME_C, game, newline='')
         r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'check.py')], cwd=ROOT,
                            capture_output=True, text=True)
         log = r.stdout + r.stderr

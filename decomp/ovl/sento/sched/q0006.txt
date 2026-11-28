@@ -1,0 +1,6 @@
+SentoNaibu_GetSobiBuki 0x005216F8 1020 retry ovl/sento/work/n006/nonmatching/SentoNaibu_GetSobiBuki.c
+SentoNaibu_ChargeBukiChk 0x00521BA0 432 retry ovl/sento/work/n006/nonmatching/SentoNaibu_ChargeBukiChk.c
+SentoNaibu_SelectTechTaishoChk 0x00522558 624 retry ovl/sento/work/n007/nonmatching/SentoNaibu_SelectTechTaishoChk.c
+SentoNaibu_ItemShiyoChk 0x005227C8 204 retry ovl/sento/work/n007/nonmatching/SentoNaibu_ItemShiyoChk.c
+SentoNaibu_SentoTokushuChk 0x005239A0 192 fix ovl/sento/work/n009/SentoNaibu_SentoTokushuChk.c
+SentoNaibu_SetSentoTokushu 0x00523A60 324 fix ovl/sento/work/n009/SentoNaibu_SetSentoTokushu.c

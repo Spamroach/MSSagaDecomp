@@ -1,0 +1,3 @@
+SES_WinningDataLoadTaskStart 0x0052E670 88 new
+SES_WinningDataLoadEndCheck 0x0052E6C8 24 new
+SES_WinningDataLoadTaskEnd 0x0052E6E0 36 fix ovl/sento/work/port/SES_WinningDataLoadTaskEnd.c

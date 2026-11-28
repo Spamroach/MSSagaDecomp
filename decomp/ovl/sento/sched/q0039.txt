@@ -1,0 +1,2 @@
+SK_SentoKeisanMain 0x00555848 2184 retry ovl/sento/work/n061/nonmatching/SK_SentoKeisanMain.c
+SK_GetChargeEnemy 0x005568D0 12 new

@@ -1,0 +1,7 @@
+Naibu_GetMsSpeed 0x00519130 204 fix ovl/sento/work/port/Naibu_GetMsSpeed.c
+Naibu_GetCharShageki 0x00519378 376 fix ovl/sento/work/port/Naibu_GetCharShageki.c
+ComonNaibu_SetKakutokuExp 0x00519BD8 872 fix ovl/sento/work/port/ComonNaibu_SetKakutokuExp.c
+func_0051BDA0 0x0051BDA0 268 fix ovl/sento/work/port/func_0051BDA0.c
+func_0051C478 0x0051C478 172 fix ovl/sento/work/port/func_0051C478.c
+func_0051C620 0x0051C620 172 fix ovl/sento/work/port/func_0051C620.c
+func_0051CC28 0x0051CC28 628 retry ovl/sento/work/n001/nonmatching/func_0051CC28.c

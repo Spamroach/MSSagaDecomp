@@ -1,0 +1,8 @@
+Naibu_SetMsJyotaiIjyo 0x00518560 540 fix ovl/sento/work/port/Naibu_SetMsJyotaiIjyo.c
+Naibu_SetCharJyotaiIjyo 0x005187F8 388 fix ovl/sento/work/port/Naibu_SetCharJyotaiIjyo.c
+Naibu_SetCharJyotaiFukusu 0x00518980 120 fix ovl/sento/work/port/Naibu_SetCharJyotaiFukusu.c
+Naibu_SetMsJyotaiKaijyo 0x005189F8 424 fix ovl/sento/work/port/Naibu_SetMsJyotaiKaijyo.c
+Naibu_SetMsKaijyoFukusu 0x00518BA0 120 fix ovl/sento/work/port/Naibu_SetMsKaijyoFukusu.c
+Naibu_SetCharJyotaiKaijyo 0x00518C18 316 fix ovl/sento/work/port/Naibu_SetCharJyotaiKaijyo.c
+Naibu_SetCharKaijyoFukusu 0x00518D58 120 fix ovl/sento/work/port/Naibu_SetCharKaijyoFukusu.c
+Naibu_GetMsShageki 0x00518EA0 204 fix ovl/sento/work/port/Naibu_GetMsShageki.c
