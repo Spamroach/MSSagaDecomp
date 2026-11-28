@@ -3,6 +3,7 @@
 Usage (from decomp/):
     py -3 tools/check.py                 # build src/*.c, verify the whole game segment, print progress
     py -3 tools/check.py --func NAME     # build, then show an instruction diff of one function
+    py -3 tools/check.py --module bmap --stage-object X.o   # check a separately compiled SDK object
     py -3 tools/check.py --file X.c      # only build/verify one source file (fast, for one function)
 
 How it verifies: every source file is compiled with the original compiler (ee-gcc 2.95.3 SN BUILD 1.36,
@@ -424,13 +425,13 @@ def stage_form(path):
     return os.path.relpath(src, ROOT).replace(os.sep, '/')
 
 
-def stage(path, syms, game, show_diff):
+def stage(path, syms, game, show_diff, precompiled=False):
     """Check a standalone C file (one or more consecutive functions) against the original.
 
     The file is compiled on its own; its .text is placed at the original address of its first function.
     Prints MATCH/DIFF per function and returns True if every function and every placed data section match.
     """
-    obj = compile_unit(stage_form(path))
+    obj = path if precompiled else compile_unit(stage_form(path))
     addrs = func_addresses()
     for name, a in syms.items():
         addrs.setdefault(name, a)
@@ -457,6 +458,18 @@ def stage(path, syms, game, show_diff):
             print(f'{n}: compiled at 0x{base + v:08X} but the original is at 0x{want:08X} (functions must be consecutive, in original order)')
             ok = False
             continue
+        if precompiled:
+            asm_path = os.path.join(ROOT, MOD.ASM, n + '.s')
+            if want is None or not os.path.isfile(asm_path):
+                print(f'{n}: no original function range for standalone object verification')
+                ok = False
+                continue
+            with open(asm_path) as reference:
+                extent = re.search(r'^nonmatching\s+' + re.escape(n) + r',\s*(0x[0-9a-fA-F]+|\d+)', reference.read(), re.M)
+            if not extent or size != int(extent[1], 0):
+                print(f'{n}: object size {size} differs from the original function range')
+                ok = False
+                continue
         same = bytes(text[v:v + size]) == game.read(base + v, size)
         print(f'{n}: {"MATCH" if same else "DIFF"} ({size} bytes at 0x{base + v:08X})')
         ok &= same
@@ -471,9 +484,11 @@ def stage(path, syms, game, show_diff):
 def main():
     args = sys.argv[1:]
     syms, game = load_symbols(), Game()
-    if '--stage' in args:
-        path = args[args.index('--stage') + 1]
-        ok = stage(path, syms, game, '--diff' in args)
+    if '--stage' in args or '--stage-object' in args:
+        precompiled = '--stage-object' in args
+        option = '--stage-object' if precompiled else '--stage'
+        path = args[args.index(option) + 1]
+        ok = stage(path, syms, game, '--diff' in args, precompiled=precompiled)
         print('OK' if ok else 'MISMATCH')
         sys.exit(0 if ok else 1)
     only = args[args.index('--file') + 1] if '--file' in args else None
