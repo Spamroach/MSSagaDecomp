@@ -24512,7 +24512,221 @@ s32 func_005699B0(BmapPartsShopWork *work)
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00569E28);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0056A098);
+/* from ovl/bmap/work/recovered/func_0056A098.c */
+/* Map menu pilot list step: pick a pilot, then an MS to put it in (swap pilots between MS, reloading models if needed). */
+s32 func_0056A098(MnmfMapMenuWork *work)
+{
+    BmapMsgParam pilotParam;
+    BmapMsgParam msParam;
+    BmapMsgParam32 swapParam;
+    register s32 swapResult __asm__("$17");
+    register s32 *selection __asm__("$5");
+    register s32 msgBase __asm__("$4");
+    s32 selectedPilot;
+    s32 pilot;
+    s32 result;
+    s32 msg;
+    s16 pilotMs;
+
+    switch (work->step) {
+    case 0:
+        if (func_0056CCE8(work) == 0) {
+            break;
+        }
+        result = work->unk20;
+        if (result == 1) {
+            work->unk10 = work->unk24;
+            if (work->unk28 < 0) {
+                PilotList_Bright(50);
+                pilotParam.no = work->unk10;
+                pilotParam.arg = 0xFFFF;
+                func_6BDB50(0x28, &pilotParam);
+                work->step = 6;
+            } else {
+                MSList_Open(4, work->unk10, 3);
+                PilotList_Disp(0);
+                MSF_MsgOn(work->unk44, work->unk48 + 12);
+                work->step = 2;
+            }
+        } else if (result == 2) {
+            PilotList_Close();
+            work->mode = result;
+            work->step = 0;
+            return 1;
+        } else if (result == 3) {
+            work->unk10 = work->unk24;
+            TMENU_StatusWinOpen(func_0056D8A8(work->unk10));
+            func_0056D508(work);
+            work->unk40 |= 0x400;
+        status_open:
+            work->step = 1;
+            ShopMenu_Disp(0);
+            MSF_MsgOff(work->unk44);
+            return 1;
+        } else {
+            return 1;
+        }
+        break;
+    case 6:
+        func_6BDBF8(&work->unk20);
+        if ((u32)(work->unk20 - 1) < 2) {
+            func_6BDBD8();
+            PilotList_Bright(100);
+            PilotList_Suspend(0);
+            work->step = 0;
+            break;
+        }
+        return 1;
+    case 1:
+        func_0056CE88(work);
+        if (work->unk20 != 2) {
+            return 1;
+        }
+        TMENU_StatusWinClose();
+        work->unk40 &= ~0x400;
+    list_resume:
+        ShopMenu_Disp(1);
+        ShopMenu_Refresh();
+        if (work->unk40 & 0x800) {
+            work->unk40 &= ~0x800;
+            func_0056D478(work);
+            work->step = 2;
+            msg = 12;
+            goto msg_on;
+        } else {
+        pilot_resume:
+            func_0056D4D8(work);
+            work->step = 0;
+            msg = (work->unk42 & 0x10) ? 11 : 10;
+            goto msg_on;
+        }
+    case 2:
+        if (func_0056CBE8(work) == 0) {
+            break;
+        }
+        if (work->unk20 == 1) {
+            work->unkE = work->unk24;
+            if (work->unk28 < 0) {
+                MSList_Bright(50);
+                msParam.no = work->unkE;
+                msParam.arg = 0xFFFF;
+                func_6BDB50(0x29, &msParam);
+                work->step = 7;
+                break;
+            }
+            work->unk50 = func_0056F158(work->unkE);
+            if (work->unk50 == -1) {
+                if (work->unkE < 0 && func_0056F1F0(work->unk10) != 0) {
+                    MSList_Bright(50);
+                    swapParam.no = work->unkE;
+                    swapParam.arg = 0xFFFF;
+                    func_6BE020(0x23, &swapParam);
+                    work->step = 4;
+                    break;
+                }
+            swap:
+                work->unk42 |= 0x10;
+                if (func_0056DB90(work->unk10) == 0) {
+                    work->unk4E = 1;
+                }
+                if (func_0056DB90(work->unkE) == 0) {
+                    work->unk4E = 1;
+                }
+                swapResult = func_0056F1A8(work->unk10, work->unkE);
+                if (work->unk4E != 0 && work->map == 2) {
+                    FMAP_MsReload();
+                    pilot = work->unk10;
+                } else {
+                    PilotList_Refresh();
+                    MSList_Close();
+                    PilotList_Disp(1);
+                    pilot = work->unk10;
+                }
+                __asm__ ("" : : "r"(swapResult));
+                selection = D_00598920;
+                __asm__ ("" : "+r"(selection));
+                D_00598920[0] = pilot;
+                __asm__ ("" : : "r"(selection));
+                /* Fetch the selected pilot between forming and writing the message address. */
+                msg = 13;
+                __asm__ ("lui %0, %%hi(D_00657078)" : "=r"(msgBase) : "r"(msg));
+                __asm__ ("lh %0, %1" : "=r"(selectedPilot) : "m"(work->unk10), "r"(msgBase));
+                __asm__ volatile ("sw %0, %%lo(D_00657078)(%1)" : : "r"(msg), "r"(msgBase) : "memory");
+                selection[1] = selectedPilot;
+            } else {
+                msg = 14;
+            }
+            if (work->unk4E != 0) {
+                work->step = 5;
+            } else {
+                MSF_MsgOn(work->unk44, work->unk48 + msg);
+                work->step = 3;
+            }
+            MSF_MsgSetFlag(work->unk44, 0x20600000, 1);
+            return 1;
+        } else if (work->unk20 == 2) {
+            MSList_Close();
+            goto list_resume;
+        } else if (work->unk20 == 3) {
+            work->unkE = work->unk24;
+            TMENU_StatusWinOpen(work->unkE);
+            work->step = 1;
+            func_0056D4A8(work);
+            work->unk40 |= 0x800;
+            goto status_open;
+        }
+        return 1;
+    case 7:
+        func_6BDBF8(&work->unk20);
+        if ((u32)(work->unk20 - 1) < 2) {
+            func_6BDBD8();
+            MSList_Bright(100);
+            MSList_Suspend(0);
+            work->step = 2;
+            break;
+        }
+        return 1;
+    case 3:
+        if (MSF_MsgGetStatus(work->unk44) != 0) {
+            return 1;
+        }
+        MSF_MsgSetFlag(work->unk44, 0x20600000, 0);
+        if (work->unk50 == -1) {
+            goto pilot_resume;
+        }
+        MSList_Suspend(0);
+        work->step = 2;
+        msg = 12;
+    msg_on:
+        MSF_MsgOn(work->unk44, work->unk48 + msg);
+        return 1;
+    case 4:
+        func_6BE0F0(&work->unk20);
+        if ((u32)(work->unk20 - 1) < 2) {
+            func_6BE0D0();
+            MSList_Bright(100);
+            if (work->unk20 == 1) {
+                goto swap;
+            }
+            MSList_Suspend(0);
+            work->step = 2;
+            break;
+        }
+        return 1;
+    case 5:
+        if (FMAP_chkMsReloadIsEnd() == 0) {
+            return 1;
+        }
+        work->unk4E = 0;
+        PilotList_Refresh();
+        MSList_Close();
+        PilotList_Disp(1);
+        MSF_MsgOn(work->unk44, work->unk48 + D_00657078);
+        work->step = 3;
+        break;
+    }
+    return 1;
+}
 
 /* from ovl/bmap/work/n120/func_0056A5F0.c */
 /* Map menu MS/pilot shop mode: opens the shop menu, waits for a choice and opens the MS or pilot list, or leaves. */

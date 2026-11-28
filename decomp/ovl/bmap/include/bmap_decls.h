@@ -1339,7 +1339,7 @@ extern s32 MSF_MsgOn(s32 id, s32 msg);
 extern s32 MSF_MsgOff(s32 id);
 extern s32 MSF_MsgGetStatus(s32 id);
 extern s32 func_005688C0(MnmfMapMenuWork *work);
-extern s32 MSList_Open(s32 mode, s32 curMs, s32 camera);
+extern s32 MSList_Open(s32 list, s32 arg1, s32 arg2);
 extern s32 PilotList_Open(s32 mode, s32 camera);
 typedef struct MnmfGSysMenuWork { s16 mode; s16 step; s16 menu; u8 pad6[4]; u16 flags; u8 padC[0x24]; s32 param; u8 pad34[4]; } MnmfGSysMenuWork;
 extern Task *D_0059891C;
@@ -1534,7 +1534,7 @@ extern s32 D_00657E28;
 extern s32 MSM_AttrForm(Task *task, s32 mask);
 extern Task *D_0059AD74;
 extern Task *D_0059AD98;
-extern s32 PilotList_Bright(s32 brightness);
+extern s32 PilotList_Bright(s32 bright);
 extern s32 D_0059ADA0;
 extern s32 PilotList_ButtonMode(s32 mode);
 extern Task *D_0059AD94;
@@ -1993,6 +1993,9 @@ extern s32 func_005776A0(MsfMsgContext *ctx, s32 text, s32 count, s32 *lines, s3
 extern u8 *func_00577310(MsfMsgContext *ctx, u8 *text, u8 *buf, s32 limit, s32 index, s32 *count, s32 *blanks, s32 *column, s32 *width, s32 *line, s32 *full);
 extern s32 D_00598908;
 extern s32 D_00598910;
+typedef struct BmapMsgParam32 { s32 no; s32 arg; } BmapMsgParam32;
+extern s32 D_00657078;
+extern s32 func_0056A098(MnmfMapMenuWork *work);
 /* END */
 
 #endif
