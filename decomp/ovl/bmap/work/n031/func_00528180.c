@@ -23,7 +23,6 @@ extern f32 func_00527F10(f32 from, f32 to);
 extern f32 func_00528010(f32 cur, f32 target, f32 step);
 extern s32 FMAP_ChkID(s16 id);
 extern s16 func_0052E240(s16 id, s32 kind);
-extern s32 func_0052E820(void *anim, s32 id, s32 mode, f32 speed, f32 start);
 extern void func_0052E308(void *anim);
 extern void func_00525740(void);
 extern void func_005269E8(s16 id);

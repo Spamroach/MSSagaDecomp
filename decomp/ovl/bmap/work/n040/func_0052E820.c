@@ -7,8 +7,10 @@ typedef struct FmapAnimBlend { u16 flags; s16 cur; s16 curSub; s16 next; s16 nex
 extern f32 D_00586780[];
 /* code */
 /* Requests animation `id` on an animation blend slot: mode 1 forces a restart, a blend time of 999 means "use the table default", short blends switch at once; returns the current animation. */
-s32 func_0052E820(FmapAnimBlend *anim, s16 id, s32 mode, f32 speed, f32 blendTime)
+s32 func_0052E820(FmapAnimBlend *anim, s32 id, s32 mode, f32 speed, f32 blendTime)
 {
+    id = (s16)id;
+
     if (mode != 1) {
         if (anim->next != -1) {
             if (anim->next == id) {
