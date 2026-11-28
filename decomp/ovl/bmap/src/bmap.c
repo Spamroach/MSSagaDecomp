@@ -5213,7 +5213,489 @@ void func_0052C458(FmapModelObj *obj, u8 *data)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0052CAC8);
+/* from ovl/bmap/work/recovered/func_0052CAC8.c */
+/* Updates a map model object: places its model/particle/effect at the object's position (wrapping on loop maps), its shadow and its animation. */
+void func_0052CAC8(FmapModelObj *obj, u8 noAnim)
+{
+    f32 m[4][4];
+    f32 rotX[4][4];
+    f32 rotZ[4][4];
+    f32 pos[4];
+    f32 vec[4];
+    B3dAlignedMatrix ltm;
+    B3dV3d scale;
+    f32 height;
+    FmapTaskWork *work;
+    FmapMapData *map;
+    B3dMatrix *frameMtx;
+    B3dMatrix *mtx;
+    B3dV3d *v;
+    FmapB3dModel *model;
+    FmapEffectWork *eff;
+    FmapEffectWork *smoke;
+    FmapHitFace *face;
+    FmapHitFace *alt;
+    FmapHitFace *face2;
+    f32 x;
+    f32 z;
+    f32 d;
+    s16 i;
+    u16 id;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    map = FMAP_maddress(work->unk68);
+    if (obj->type == 1) {
+        return;
+    }
+    if (obj->type == 2) {
+        B3dFrame *frame = B3D_GetParticle(obj->handle)->clump->frame;
+        frameMtx = &frame->modelling;
+        if (D_00587F2F & 2) {
+            return;
+        }
+        if (obj->rot[3] <= -1.5f) {
+            sceVu0UnitMatrix(m);
+            sceVu0RotMatrixZ(m, m, obj->rot[2]);
+            sceVu0RotMatrixX(m, m, obj->rot[0]);
+            sceVu0RotMatrixY(m, m, obj->rot[1]);
+            v = &frameMtx->right;
+            v->x = m[0][0];
+            v->y = m[0][1];
+            v->z = m[0][2];
+            v = &frameMtx->up;
+            v->x = m[1][0];
+            v->y = m[1][1];
+            v->z = m[1][2];
+            v = &frameMtx->at;
+            v->x = m[2][0];
+            v->y = m[2][1];
+            v->z = m[2][2];
+        } else {
+            B3D_QuatConvertToMatrix(frameMtx, obj->rot[0], obj->rot[1], obj->rot[2], obj->rot[3]);
+        }
+        v = &frameMtx->pos;
+        switch (map->unk11) {
+        case 0:
+            if (obj->pos[0] - FMAP_glb_player.pos[0] > D_00630BE8) {
+                v->x = obj->pos[0] - D_00630BE0;
+            } else if (obj->pos[0] - FMAP_glb_player.pos[0] < -D_00630BE8) {
+                v->x = D_00630BE0 + obj->pos[0];
+            } else {
+                v->x = obj->pos[0];
+            }
+            v->y = obj->pos[1];
+            if (obj->pos[2] - FMAP_glb_player.pos[2] > D_00630BEC) {
+                v->z = obj->pos[2] - D_00630BE4;
+            } else if (obj->pos[2] - FMAP_glb_player.pos[2] < -D_00630BEC) {
+                v->z = D_00630BE4 + obj->pos[2];
+            } else {
+                v->z = obj->pos[2];
+            }
+            break;
+        case 1:
+            v->x = obj->pos[0];
+            v->y = obj->pos[1];
+            v->z = obj->pos[2];
+            break;
+        }
+        B3D_MatrixUpdate(frameMtx);
+        return;
+    }
+
+    switch ((s8)FMAP_ChkID(obj->id)) {
+    case 5:
+        if ((FMAP_glb_player.unk0 & 1) && obj->id >= 0x779) {
+            goto common;
+        }
+        if (obj->handle == -2) {
+            break;
+        }
+        if (func_00532248(obj->cond)) {
+            if (obj->handle == -1) {
+                id = obj->id;
+                if (obj->id >= 0x779) {
+                    obj->handle = -2;
+                    break;
+                }
+                for (i = 0; D_00586FF8[i].id != -1 && D_00586FF8[i].id != (s16)id; i++) {
+                }
+                if ((u16)(D_00586FF8[i].param + 1) < 2) {
+                    obj->handle = -2;
+                    break;
+                }
+                switch (work->unkB6[3]) {
+                case 0:
+                    MEFFECT_SozaiRegist(3);
+                    work->unkB6[3] = 1;
+                case 1:
+                    if (!MEFFECT_SozaiGetStat(3)) {
+                        break;
+                    }
+                    work->unkB6[3] = 2;
+                case 2:
+                    work->unkA2[3]++;
+                    obj->handle = MEFFECT_EffectStart(3);
+                    eff = (FmapEffectWork *)MEFFECT_EffectGetWork(obj->handle);
+                    eff->unk1 = D_00586FF8[i].param - 1;
+                    eff->unk2 = work->unk58[0];
+                    eff->unk3 = 3;
+                    break;
+                }
+            }
+            if (obj->handle >= 0) {
+                eff = (FmapEffectWork *)MEFFECT_EffectGetWork(obj->handle);
+                eff->pos[0] = obj->pos[0];
+                eff->pos[1] = obj->pos[1];
+                eff->pos[2] = obj->pos[2];
+            }
+        } else {
+            if (obj->handle >= 0) {
+                MEFFECT_EffectGetWork(obj->handle)->unk0 = 0xFE;
+                for (i = 0; work->unkCA[i] != -2; i++) {
+                }
+                work->unkCA[i] = obj->handle;
+                work->unkDE[i] = 3;
+            }
+            obj->handle = -1;
+        }
+        break;
+    case 9:
+        if (func_00532248(obj->cond)) {
+            if (obj->handle == -1) {
+                switch (work->unkB6[4]) {
+                case 0:
+                    MEFFECT_SozaiRegist(4);
+                    work->unkB6[4] = 1;
+                case 1:
+                    if (!MEFFECT_SozaiGetStat(4)) {
+                        break;
+                    }
+                    work->unkB6[4] = 2;
+                case 2:
+                    work->unkA2[4]++;
+                    for (i = 0; D_00587510[i].id != -1 && D_00587510[i].id != obj->id; i++) {
+                    }
+                    obj->handle = MEFFECT_EffectStart(4);
+                    smoke = (FmapEffectWork *)MEFFECT_EffectGetWork(obj->handle);
+                    smoke->unk14 = D_00587510[i].param;
+                    smoke->unk1 = work->unk58[0];
+                    break;
+                }
+                if (obj->handle == -1) {
+                    break;
+                }
+            }
+            smoke = (FmapEffectWork *)MEFFECT_EffectGetWork(obj->handle);
+            smoke->pos[0] = obj->pos[0];
+            smoke->pos[1] = obj->pos[1];
+            smoke->pos[2] = obj->pos[2];
+        } else {
+            if (obj->handle != -1) {
+                MEFFECT_EffectGetWork(obj->handle)->unk0 = 0xFE;
+            }
+            for (i = 0; work->unkCA[i] != -2; i++) {
+            }
+            work->unkCA[i] = obj->handle;
+            work->unkDE[i] = 4;
+            obj->handle = -1;
+        }
+        break;
+    case 1:
+        if (work->flags & 8) {
+            break;
+        }
+    case -1:
+    case 10:
+    default:
+    common:
+        if (obj->visible == 0) {
+            break;
+        }
+        if (obj->kage != -1) {
+            FmapB3dModel *kage = (FmapB3dModel *)B3D_GetModel(obj->kage & 0x7FFF);
+
+            if (obj->handle != -1 && !(obj->kage & 0x8000) && func_00532248(obj->cond)
+                && (B3D_GetModel(obj->handle)->unkE & 1)) {
+                if (obj->node != -1) {
+                    B3D_ModelGetLTM(obj->handle, obj->node & 0x3FFF, &ltm);
+                    kage->matrix->pos.x = ltm.m.pos.x;
+                    kage->matrix->pos.z = ltm.m.pos.z;
+                    height = ltm.m.pos.y;
+                    if (obj->node & 0x8000) {
+                        kage->matrix->pos.y = obj->pos[1];
+                        kage->matrix->pos.y += obj->yOfs;
+                    } else {
+                        kage->matrix->pos.y = height;
+                    }
+                } else {
+                    kage->matrix->pos.x = obj->pos[0];
+                    kage->matrix->pos.z = obj->pos[2];
+                    height = obj->pos[1];
+                }
+                if (map->unk11 == 0) {
+                    while (kage->matrix->pos.x - obj->pos[0] > D_00630BE0) {
+                        kage->matrix->pos.x -= D_00630BE0;
+                    }
+                    while (kage->matrix->pos.x - obj->pos[0] < -D_00630BE0) {
+                        kage->matrix->pos.x += D_00630BE0;
+                    }
+                    while (kage->matrix->pos.z - obj->pos[2] > D_00630BE4) {
+                        kage->matrix->pos.z -= D_00630BE4;
+                    }
+                    while (kage->matrix->pos.z - obj->pos[2] < -D_00630BE4) {
+                        kage->matrix->pos.z += D_00630BE4;
+                    }
+                }
+                sceVu0UnitMatrix(m);
+                if (obj->node == -1 || !(obj->node & 0x4000)) {
+                    pos[0] = kage->matrix->pos.x;
+                    pos[1] = height;
+                    alt = NULL;
+                    pos[2] = kage->matrix->pos.z;
+                    face = func_005232F0(pos, &height);
+                    if (face == NULL) {
+                        pos[0] = obj->pos[0];
+                        pos[1] = obj->pos[1];
+                        pos[2] = obj->pos[2];
+                        face = alt = func_005232F0(pos, &height);
+                        if (face == NULL) {
+                            goto noFloor;
+                        }
+                    }
+                    if (height - obj->pos[1] > 1.0) {
+                        alt = NULL;
+                        face = NULL;
+                    }
+                    if (face != NULL) {
+                        kage->matrix->pos.y = height;
+                        kage->matrix->pos.y += obj->yOfs;
+                    }
+                noFloor:
+                    x = kage->matrix->pos.x - obj->pos[0];
+                    z = kage->matrix->pos.y - obj->pos[2];
+                    if (x * x + z * z < 0.1 * 0.1) {
+                        if (alt == NULL) {
+                            pos[0] = obj->pos[0];
+                            pos[1] = obj->pos[1];
+                            pos[2] = obj->pos[2];
+                            face2 = func_005232F0(pos, NULL);
+                            if (face2 != NULL) {
+                                face = face2;
+                            }
+                        } else {
+                            face = alt;
+                        }
+                    }
+                    if (face != NULL) {
+                        pos[0] = face->plane[0];
+                        pos[1] = face->plane[1];
+                        pos[2] = face->plane[2];
+                        sceVu0UnitMatrix(rotX);
+                        sceVu0UnitMatrix(rotZ);
+                        if (pos[0] != 0.0 || pos[1] != 0.0) {
+                            vec[0] = pos[0];
+                            vec[1] = pos[1];
+                            vec[3] = 1.0f;
+                            vec[2] = 0.0f;
+                            sceVu0Normalize(vec, vec);
+                            rotZ[0][1] = vec[0];
+                            rotZ[1][1] = rotZ[0][0] = vec[1];
+                            rotZ[1][0] = -vec[0];
+                            sceVu0ApplyMatrix(pos, rotZ, pos);
+                        }
+                        if (pos[1] != 0.0 || pos[2] != 0.0) {
+                            vec[1] = pos[1];
+                            vec[2] = pos[2];
+                            vec[3] = 1.0f;
+                            vec[0] = 0.0f;
+                            sceVu0Normalize(vec, vec);
+                            rotX[2][1] = vec[2];
+                            rotX[2][2] = rotX[1][1] = vec[1];
+                            rotX[1][2] = -vec[2];
+                        }
+                        sceVu0MulMatrix(m, rotZ, rotX);
+                    }
+                }
+                kage->matrix->right.x = m[0][0];
+                kage->matrix->right.y = m[1][0];
+                kage->matrix->right.z = m[2][0];
+                kage->matrix->up.x = m[0][1];
+                kage->matrix->up.y = m[1][1];
+                kage->matrix->up.z = m[2][1];
+                kage->matrix->at.x = m[0][2];
+                kage->matrix->at.y = m[1][2];
+                kage->matrix->at.z = m[2][2];
+                B3D_MatrixUpdate(kage->matrix);
+                if (FMAP_ChkID(obj->id) == 10) {
+                    scale.y = 1.0f;
+                    scale.x = scale.z = (38.0f - (obj->pos[1] - kage->matrix->pos.y)) / 38.0f;
+                    B3D_ScaleObject(kage->matrix, &scale, 0);
+                }
+                if (map->unk11 == 0) {
+                    if (obj->pos[0] - FMAP_glb_player.pos[0] > D_00630BE8) {
+                        kage->matrix->pos.x = kage->matrix->pos.x - D_00630BE0;
+                    } else if (obj->pos[0] - FMAP_glb_player.pos[0] < -D_00630BE8) {
+                        kage->matrix->pos.x = kage->matrix->pos.x + D_00630BE0;
+                    }
+                    if (obj->pos[2] - FMAP_glb_player.pos[2] > D_00630BEC) {
+                        kage->matrix->pos.z = kage->matrix->pos.z - D_00630BE4;
+                    } else if (obj->pos[2] - FMAP_glb_player.pos[2] < -D_00630BEC) {
+                        kage->matrix->pos.z = kage->matrix->pos.z + D_00630BE4;
+                    }
+                }
+                B3D_MatrixUpdate(kage->matrix);
+                d = (kage->matrix->pos.y - obj->yOfs) - obj->pos[1];
+                if (d < 0.0f) {
+                    d = -d;
+                }
+                if (d < 30.0f) {
+                    B3D_ModelSetNodeZMask(obj->kage, -1, 1);
+                } else {
+                    B3D_ModelSetNodeZMask(obj->kage, -1, 3);
+                }
+                d = kage->matrix->pos.y - obj->yOfs;
+                if (obj->pos[1] - d > -2.0) {
+                    kage->flags |= 1;
+                } else {
+                    kage->flags &= ~1;
+                }
+            } else {
+                kage->flags &= ~1;
+            }
+        }
+        if (D_00587F2F & 2) {
+            if (!(noAnim & 1) && obj->handle != -1
+                && ((u16)obj->id - 0x491 < 10U || (u16)obj->id - 0x469 < 11U)) {
+                model = (FmapB3dModel *)B3D_GetModel(obj->handle);
+                func_0052E308(&obj->animWork);
+                if (obj->anime != -1 && obj->animeNext != -1) {
+                    model->flags |= 2;
+                    model->anime = obj->anime & 0x7FFF;
+                    model->animeNext = obj->animeNext & 0x7FFF;
+                    model->unk2C = obj->animeTime;
+                    model->unk30 = obj->animeEnd;
+                    model->unk34 = obj->animeLen / obj->animeDiv;
+                    model->unk38 = 1.0f;
+                } else if (obj->anime != -1 && obj->anime != obj->animeNext) {
+                    model->flags |= 2;
+                    model->anime = obj->anime & 0x7FFF;
+                    model->animeNext = -1;
+                    model->unk2C = 0.0f;
+                    model->unk30 = B3D_GetAnimationDuration(model->anime);
+                    model->unk34 = obj->animeTime;
+                    model->unk38 = 1.0f;
+                } else if (obj->animeNext != -1) {
+                    model->flags |= 2;
+                    model->anime = obj->animeNext & 0x7FFF;
+                    model->animeNext = -1;
+                    model->unk2C = 0.0f;
+                    model->unk30 = B3D_GetAnimationDuration(model->anime);
+                    model->unk34 = obj->animeEnd;
+                    model->unk38 = 1.0f;
+                } else {
+                    model->animeNext = model->anime = -1;
+                }
+            }
+        } else {
+            model = (FmapB3dModel *)B3D_GetModel(obj->handle);
+            if (func_00532248(obj->cond)) {
+                if (!(noAnim & 1)) {
+                    func_0052E308(&obj->animWork);
+                }
+                if (obj->rot[3] <= -1.5f) {
+                    sceVu0UnitMatrix(m);
+                    sceVu0RotMatrixZ(m, m, obj->rot[2]);
+                    sceVu0RotMatrixX(m, m, obj->rot[0]);
+                    sceVu0RotMatrixY(m, m, obj->rot[1]);
+                    v = &model->matrix->right;
+                    v->x = m[0][0];
+                    v->y = m[0][1];
+                    v->z = m[0][2];
+                    v = &model->matrix->up;
+                    v->x = m[1][0];
+                    v->y = m[1][1];
+                    v->z = m[1][2];
+                    v = &model->matrix->at;
+                    v->x = m[2][0];
+                    v->y = m[2][1];
+                    v->z = m[2][2];
+                } else {
+                    B3D_QuatConvertToMatrix(model->matrix, obj->rot[0], obj->rot[1], obj->rot[2], obj->rot[3]);
+                }
+                mtx = model->matrix;
+                v = &mtx->pos;
+                switch (map->unk11) {
+                case 0:
+                    if (model->unk8 == work->unk58[0]) {
+                        if (obj->pos[0] - FMAP_glb_player.pos[0] > D_00630BE8) {
+                            v->x = obj->pos[0] - D_00630BE0;
+                        } else if (obj->pos[0] - FMAP_glb_player.pos[0] < -D_00630BE8) {
+                            v->x = D_00630BE0 + obj->pos[0];
+                        } else {
+                            v->x = obj->pos[0];
+                        }
+                        v->y = obj->pos[1];
+                        switch (obj->id) {
+                        case 0x2E4:
+                        case 0x2E5:
+                            v->y += func_00526790(obj->id);
+                            break;
+                        }
+                        if (obj->pos[2] - FMAP_glb_player.pos[2] > D_00630BEC) {
+                            v->z = obj->pos[2] - D_00630BE4;
+                        } else if (obj->pos[2] - FMAP_glb_player.pos[2] < -D_00630BEC) {
+                            v->z = D_00630BE4 + obj->pos[2];
+                        } else {
+                            v->z = obj->pos[2];
+                        }
+                    } else {
+                        v->x = obj->pos[0];
+                        v->y = obj->pos[1];
+                        v->z = obj->pos[2];
+                    }
+                    break;
+                case 1:
+                    v->x = obj->pos[0];
+                    v->y = obj->pos[1];
+                    v->z = obj->pos[2];
+                    break;
+                }
+                B3D_MatrixUpdate(model->matrix);
+                if (obj->anime != -1 && obj->animeNext != -1) {
+                    model->flags |= 2;
+                    model->anime = obj->anime & 0x7FFF;
+                    model->animeNext = obj->animeNext & 0x7FFF;
+                    model->unk2C = obj->animeTime;
+                    model->unk30 = obj->animeEnd;
+                    model->unk34 = obj->animeLen / obj->animeDiv;
+                    model->unk38 = 1.0f;
+                } else if (obj->anime != -1 && obj->anime != obj->animeNext) {
+                    model->flags |= 2;
+                    model->anime = obj->anime & 0x7FFF;
+                    model->animeNext = -1;
+                    model->unk2C = 0.0f;
+                    model->unk30 = B3D_GetAnimationDuration(model->anime);
+                    model->unk34 = obj->animeTime;
+                    model->unk38 = 1.0f;
+                } else if (obj->animeNext != -1) {
+                    model->flags |= 2;
+                    model->anime = obj->animeNext & 0x7FFF;
+                    model->animeNext = -1;
+                    model->unk2C = 0.0f;
+                    model->unk30 = B3D_GetAnimationDuration(model->anime);
+                    model->unk34 = obj->animeEnd;
+                    model->unk38 = 1.0f;
+                } else {
+                    model->animeNext = model->anime = -1;
+                }
+                model->flags |= 1;
+            } else {
+                model->flags &= ~1;
+            }
+        }
+        break;
+    }
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0052DD68);
 

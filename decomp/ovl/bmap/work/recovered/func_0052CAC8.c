@@ -27,7 +27,7 @@ extern f32 D_00630BE4;
 extern f32 D_00630BE8;
 extern f32 D_00630BEC;
 /* A map model object (shadow model, effect or particle placed on the field map). */
-typedef struct FmapModelObj { u8 pad0[0x10]; u16 cond[7]; s16 type; s16 id; s16 handle; s16 kage; s16 node; f32 yOfs; u8 pad2C[4]; f32 pos[3]; f32 rot[4]; s32 animWork; s16 anime; u8 pad52[2]; s16 animeNext; u8 pad56[6]; f32 unk5C; u8 pad60[4]; f32 unk64; u8 pad68[4]; f32 unk6C; f32 unk70; u8 pad74[0xC]; s32 visible; } FmapModelObj;
+typedef struct FmapModelObj { u8 pad0[0x10]; u16 cond[7]; s16 type; s16 id; s16 handle; s16 kage; s16 node; f32 yOfs; u8 pad2C[4]; f32 pos[3]; f32 rot[4]; s32 animWork; s16 anime; u8 pad52[2]; s16 animeNext; u8 pad56[6]; f32 animeTime; u8 pad60[4]; f32 animeEnd; u8 pad68[4]; f32 animeDiv; f32 animeLen; u8 pad74[0xC]; s32 visible; } FmapModelObj;
 /* The animation fields of a B3dModel (past the end of what game_decls.h names). */
 typedef struct FmapB3dModel { u8 pad0[8]; s8 unk8; u8 pad9[5]; u16 flags; u8 pad10[4]; B3dMatrix *matrix; u8 pad18[0x10]; s16 anime; s16 animeNext; f32 unk2C; f32 unk30; f32 unk34; f32 unk38; } FmapB3dModel;
 /* The work of the map effects 3 and 4 (MEFFECT work, viewed for these two effects). */
@@ -395,9 +395,9 @@ void func_0052CAC8(FmapModelObj *obj, u8 noAnim)
                     model->flags |= 2;
                     model->anime = obj->anime & 0x7FFF;
                     model->animeNext = obj->animeNext & 0x7FFF;
-                    model->unk2C = obj->unk5C;
-                    model->unk30 = obj->unk64;
-                    model->unk34 = obj->unk70 / obj->unk6C;
+                    model->unk2C = obj->animeTime;
+                    model->unk30 = obj->animeEnd;
+                    model->unk34 = obj->animeLen / obj->animeDiv;
                     model->unk38 = 1.0f;
                 } else if (obj->anime != -1 && obj->anime != obj->animeNext) {
                     model->flags |= 2;
@@ -405,7 +405,7 @@ void func_0052CAC8(FmapModelObj *obj, u8 noAnim)
                     model->animeNext = -1;
                     model->unk2C = 0.0f;
                     model->unk30 = B3D_GetAnimationDuration(model->anime);
-                    model->unk34 = obj->unk5C;
+                    model->unk34 = obj->animeTime;
                     model->unk38 = 1.0f;
                 } else if (obj->animeNext != -1) {
                     model->flags |= 2;
@@ -413,7 +413,7 @@ void func_0052CAC8(FmapModelObj *obj, u8 noAnim)
                     model->animeNext = -1;
                     model->unk2C = 0.0f;
                     model->unk30 = B3D_GetAnimationDuration(model->anime);
-                    model->unk34 = obj->unk64;
+                    model->unk34 = obj->animeEnd;
                     model->unk38 = 1.0f;
                 } else {
                     model->animeNext = model->anime = -1;
@@ -488,9 +488,9 @@ void func_0052CAC8(FmapModelObj *obj, u8 noAnim)
                     model->flags |= 2;
                     model->anime = obj->anime & 0x7FFF;
                     model->animeNext = obj->animeNext & 0x7FFF;
-                    model->unk2C = obj->unk5C;
-                    model->unk30 = obj->unk64;
-                    model->unk34 = obj->unk70 / obj->unk6C;
+                    model->unk2C = obj->animeTime;
+                    model->unk30 = obj->animeEnd;
+                    model->unk34 = obj->animeLen / obj->animeDiv;
                     model->unk38 = 1.0f;
                 } else if (obj->anime != -1 && obj->anime != obj->animeNext) {
                     model->flags |= 2;
@@ -498,7 +498,7 @@ void func_0052CAC8(FmapModelObj *obj, u8 noAnim)
                     model->animeNext = -1;
                     model->unk2C = 0.0f;
                     model->unk30 = B3D_GetAnimationDuration(model->anime);
-                    model->unk34 = obj->unk5C;
+                    model->unk34 = obj->animeTime;
                     model->unk38 = 1.0f;
                 } else if (obj->animeNext != -1) {
                     model->flags |= 2;
@@ -506,7 +506,7 @@ void func_0052CAC8(FmapModelObj *obj, u8 noAnim)
                     model->animeNext = -1;
                     model->unk2C = 0.0f;
                     model->unk30 = B3D_GetAnimationDuration(model->anime);
-                    model->unk34 = obj->unk64;
+                    model->unk34 = obj->animeEnd;
                     model->unk38 = 1.0f;
                 } else {
                     model->animeNext = model->anime = -1;
