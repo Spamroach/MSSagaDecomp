@@ -496,7 +496,7 @@ extern f32 func_00521B50(f32 *pos, FmapHitFace *face);
 typedef struct FmapHitVertex { f32 x; f32 z; } FmapHitVertex;
 typedef struct FmapHitTri { u8 pad0[0xC]; FmapHitVertex vtx[3]; u8 pad24[4]; f32 plane[4]; } FmapHitTri;
 extern s32 func_00521B88(f32 *pos, FmapHitFace *face);
-extern s32 func_005227E8(f32 *pos, void *obj, f32 *move, f32 *out, u8 flags, s8 mode);
+extern s32 func_005227E8(f32 *out, f32 *move, f32 *pos, void *obj, u8 flags, s8 retry);
 extern s32 func_005227C8(f32 *pos, void *obj, f32 *move, f32 *out, u8 flags);
 extern u16 FMAP_GetPlayerTikei(void);
 extern u8 D_0058DBA0[];
@@ -1958,6 +1958,9 @@ typedef struct BmapAutoEquipBest { s32 score; s32 itemNo; s32 slot; s32 serial; 
 extern s32 func_0056EB58(s32 itemNo);
 typedef struct FmapMsObj { u8 pad0[0x18]; f32 pos[3]; f32 rot[3]; u8 pad30[0xC]; u16 flags; } FmapMsObj;
 extern void func_00526A58(s16 mode);
+extern s32 func_00521910(void *obj, f32 x, f32 y, f32 z);
+extern void sceVu0AddVector(f32 v0[4], f32 v1[4], f32 v2[4]);
+extern f32 proj_matrix[][2];
 /* END */
 
 #endif
