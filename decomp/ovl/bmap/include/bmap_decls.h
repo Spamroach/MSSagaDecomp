@@ -1939,6 +1939,12 @@ typedef struct CptUnit { u8 pad0[5]; u8 layout; u8 pad6[0xA]; s32 model; u8 pad1
 typedef struct CptScreen { u8 slot[3]; u8 pad3; CptUnit unit[3]; } CptScreen;
 extern s16 D_00596800[];
 extern s16 D_00596840[][8];
+typedef struct MeffectParticle { B3dClump *clump; u8 pad4[6]; u16 flags; s8 prio; u8 padD[0xF]; s16 anim; s16 nextAnim; s32 unk20; f32 duration; f32 time; f32 speed; } MeffectParticle;
+typedef struct MeffectQuatParticleWork { u8 stat; u8 prio; u16 frame; s32 handle; B3dQuat rot; B3dV3d pos; } MeffectQuatParticleWork;
+typedef struct MeffectDispHeader { u32 count; u32 nodeOfs; u32 keyOfs; } MeffectDispHeader;
+typedef struct MeffectDispNode { u16 node; u16 first; u16 num; } MeffectDispNode;
+typedef struct MeffectDispKey { u16 frame; s8 hide; u8 pad3; } MeffectDispKey;
+extern void func_00565648(s32 part, MeffectQuatParticleWork *work);
 /* END */
 
 #endif
