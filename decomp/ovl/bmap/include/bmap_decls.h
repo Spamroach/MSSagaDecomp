@@ -479,10 +479,10 @@ extern s32 FMAP_TaskPad(void);
 extern void FMAP_EncountHendou(s16 arg0, s16 arg1, s16 count, s16 flags);
 extern f32 FMAP_EncountRitsu(void);
 typedef struct FmapEncountTeam { u8 unk0; u8 unk1; u16 unk2[5]; s8 unkC; u8 unkD; } FmapEncountTeam;
-typedef struct FmapMapData { u8 pad0[0x90]; s32 unk90; } FmapMapData;
+typedef struct FmapMapData { u8 pad0[0x10]; s8 type; u8 pad11[0x77]; s32 unk88; u8 pad8C[4]; s32 unk90; } FmapMapData;
 typedef struct FmapEncArea { u32 tag; u8 pad4[0x16]; u16 unk1A; u8 pad1C[4]; f32 yMax; f32 yMin; f32 x; f32 z; f32 width; f32 depth; s16 unk38; s16 unk3A; } FmapEncArea;
 extern u16 FMAP_GetTikeiZokusei(f32 *pos);
-extern FmapMapData *FMAP_maddress(s16 no);
+extern FmapMapData *FMAP_maddress(s16 mapNo);
 extern void *func_00533FF8(s32 handle);
 extern s32 func_00534038(s32 handle);
 extern s32 func_00534040(s32 handle);
@@ -1879,6 +1879,9 @@ extern sceMcIconSys D_00632080;
 extern SlFileHead D_00632C00;
 extern s32 func_00577590(MsfMsgContext *ctx, u8 *src, u8 *dst, s32 x, s32 *len, s32 *blanks);
 extern s16 D_00587F32;
+extern void FMAP_IventSetRiriku(s16 msNo);
+extern s32 func_00532248(u16 *cond);
+extern s32 func_005245C0(void);
 /* END */
 
 #endif
