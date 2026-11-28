@@ -484,7 +484,7 @@ typedef struct FmapEncArea { u32 tag; u8 pad4[0x16]; u16 unk1A; u8 pad1C[4]; f32
 extern u16 FMAP_GetTikeiZokusei(f32 *pos);
 extern FmapMapData *FMAP_maddress(s16 mapNo);
 extern void *func_00533FF8(s32 handle);
-extern s32 func_00534038(s32 handle);
+extern s32 func_00534038(s32 mapNo);
 extern s32 func_00534040(s32 handle);
 extern u16 func_00523580(u8 zokusei);
 extern s32 FMAP_EncountTeam(s16 teamNo, FmapEncountTeam *team);
@@ -1961,6 +1961,10 @@ extern void func_00526A58(s16 mode);
 extern s32 func_00521910(void *obj, f32 x, f32 y, f32 z);
 extern void sceVu0AddVector(f32 v0[4], f32 v1[4], f32 v2[4]);
 extern f32 proj_matrix[][2];
+typedef struct FmapHitBlock { u8 pad0[8]; s32 next; u8 pad0C[4]; u16 cond[4]; f32 yMax; f32 yMin; f32 x; f32 z; f32 w; f32 d; u8 pad30[0xC]; u16 faceNum; u8 pad3E[2]; FmapHitFace face[1]; } FmapHitBlock;
+typedef struct FmapPoint { u16 type; u8 pad2[4]; u16 id; u8 pad8[0x10]; f32 pos[3]; } FmapPoint;
+typedef struct FmapPointBlock { u8 pad0[0x10]; u16 cond[4]; u8 pad18[0x18]; s16 pointNum; u8 pad32[2]; FmapPoint point[1]; } FmapPointBlock;
+extern s32 FMAP_GetSavePointPosition(s16 id, f32 *x, f32 *y, f32 *z);
 /* END */
 
 #endif

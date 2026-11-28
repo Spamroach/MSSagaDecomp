@@ -3965,7 +3965,51 @@ u16 FMAP_GetPlayerTikei(void)
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_GetPlayerIriguchiPosition);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_GetSavePointPosition);
+/* from ovl/bmap/work/recovered/FMAP_GetSavePointPosition.c */
+/* Finds the save point of the current map and returns its position (1 = found). */
+s32 FMAP_GetSavePointPosition(s16 id, f32 *x, f32 *y, f32 *z)
+{
+    FmapMapData *map;
+    FmapPointBlock *block;
+    FmapPoint *point;
+    s32 handle;
+    s16 i;
+    s32 type;
+    register s32 limit __asm__("$22") = 3;
+    map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+
+    for (handle = map->unk88; !func_00534038(handle); handle = func_00534040(handle)) {
+        block = (FmapPointBlock *)func_00533FF8(handle);
+        func_00532248(block->cond);
+        point = block->point;
+        for (i = 0; i < block->pointNum; i++) {
+            __asm__ ("" : : "r"(limit));
+            type = point->type;
+            if (type >= 0) {
+                if (type < 3 && (u32)(point->id - 0xA8C) < 0x4E) {
+                    *x = point->pos[0];
+                    *y = point->pos[1];
+                    *z = point->pos[2];
+                    return 1;
+                }
+            }
+        }
+        {
+            register s32 pointType = point->type;
+            register s32 supported __asm__("$2");
+            /* The retail loop repeats this type check before advancing the block handle. */
+            __asm__ volatile (
+                ".set push\n\t"
+                ".set noreorder\n\t"
+                "bgezl %1, 1f\n\t"
+                "slti %0, %1, 3\n"
+                "1:\n\t"
+                ".set pop"
+                : "=&r"(supported) : "r"(pointType));
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00523820);
 
