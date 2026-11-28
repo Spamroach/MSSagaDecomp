@@ -17733,7 +17733,33 @@ s32 func_00555140(CmmvMainWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00555270);
+/* from ovl/bmap/work/recovered/func_00555270.c */
+/* Fills a map change request for the given kind from the saved return map and position. */
+void func_00555270(FmapChengInfo *info, s32 kind)
+{
+    register s32 signedKind __asm__("$3");
+    register u32 upper __asm__("$2");
+    register s32 change __asm__("$2");
+    register u32 mapNo __asm__("$2");
+
+    upper = (u32)kind << 16;
+    signedKind = (s32)upper >> 16;
+    info->unk0 = kind;
+    if (signedKind != 0) {
+        /* The retail routine retains this otherwise unused change marker. */
+        __asm__ volatile ("addiu %0, $0, 1" : "=r"(change) : "r"(signedKind));
+    }
+    mapNo = *(u16 *)0x01FFF57A;
+    info->unk2 = mapNo;
+    __asm__ volatile ("" : : : "memory");
+    info->unk4 = SL_LAST_SAVE->unk2870;
+    info->pos[0] = CMMV_RETURN_SAVE->pos[0];
+    info->pos[1] = CMMV_RETURN_SAVE->pos[1];
+    info->pos[2] = CMMV_RETURN_SAVE->pos[2];
+    info->rot[0] = CMMV_RETURN_SAVE->rot[0];
+    info->rot[1] = CMMV_RETURN_SAVE->rot[1];
+    info->rot[2] = CMMV_RETURN_SAVE->rot[2];
+}
 
 /* from ovl/bmap/work/n090/func_005552D8.c */
 /* Saves the player's current field map and position as the map to return to (previous map kept in D_00594DBC). */
