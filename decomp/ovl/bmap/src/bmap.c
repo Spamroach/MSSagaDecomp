@@ -6214,7 +6214,54 @@ void func_0052CAC8(FmapModelObj *obj, u8 noAnim)
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0052DD68);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0052DDE0);
+/* from ovl/bmap/work/recovered/func_0052DDE0.c */
+/* Releases the map's finished effects and their unused sozai; returns whether any effect slot was in use. */
+s32 func_0052DDE0(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    register s16 unused;
+    register s32 material;
+    s8 used = 0;
+    s8 i;
+
+    for (i = 0; i < 10; i++) {
+        if (work->unkCA[i] == -2) {
+            continue;
+        }
+        used++;
+        if (work->unkCA[i] != -1) {
+            if (MEFFECT_EffectGetWork(work->unkCA[i])->unk0 == 0xFF) {
+                work->unkA2[work->unkDE[i]]--;
+                MEFFECT_EffectDel(work->unkCA[i]);
+                work->unkCA[i] = -1;
+            }
+            if (work->unkCA[i] != -1) {
+                continue;
+            }
+        }
+        if (work->unkA2[work->unkDE[i]] <= 0) {
+            switch (work->unkB6[work->unkDE[i]]) {
+            case 1:
+                if (MEFFECT_SozaiGetStat(work->unkDE[i]) == 0) {
+                    MEFFECT_SozaiRegistCancel(work->unkDE[i]);
+                    break;
+                }
+                /* fall through */
+            case 2:
+                MEFFECT_SozaiDel(work->unkDE[i]);
+                break;
+            case 0:
+                break;
+            }
+            unused = -2;
+            __asm__ ("" : "+r"(unused));
+            material = work->unkDE[i];
+            work->unkB6[material] = 0;
+            work->unkCA[i] = unused;
+        }
+    }
+    return used != 0;
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0052DF90);
 

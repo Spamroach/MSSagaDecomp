@@ -719,7 +719,7 @@ extern void func_0053C738(void);
 extern void func_0053C920(void);
 extern void FMAP_effect_task(void);
 extern s32 MEFFECT_EffectStart(s32 effectNo);
-extern s32 MEFFECT_SozaiGetStat(s32 id);
+extern s32 MEFFECT_SozaiGetStat(s32 sozai);
 extern s32 MEFFECT_SozaiRegist(s32 set);
 extern void func_0053A410(void);
 extern void func_0053C7D8(void);
@@ -1965,6 +1965,8 @@ typedef struct FmapHitBlock { u8 pad0[8]; s32 next; u8 pad0C[4]; u16 cond[4]; f3
 typedef struct FmapPoint { u16 type; u8 pad2[4]; u16 id; u8 pad8[0x10]; f32 pos[3]; } FmapPoint;
 typedef struct FmapPointBlock { u8 pad0[0x10]; u16 cond[4]; u8 pad18[0x18]; s16 pointNum; u8 pad32[2]; FmapPoint point[1]; } FmapPointBlock;
 extern s32 FMAP_GetSavePointPosition(s16 id, f32 *x, f32 *y, f32 *z);
+extern void MEFFECT_SozaiRegistCancel(s32 sozai);
+extern s32 func_0052DDE0(void);
 /* END */
 
 #endif
