@@ -13,7 +13,7 @@ extern s32 D_00657060;
 extern f32 D_00657064;
 extern s32 D_00657068;
 extern s32 D_00657070;
-extern u16 D_0059890C;
+extern s32 D_0059890C;
 extern u16 D_003C98C0;
 extern u16 D_003C98A0;
 extern u16 D_005A4BE8[6];
@@ -192,7 +192,7 @@ anim:
         FSF_SetCanning(-1);
         FSF_ChangeCamera(win->camera);
         FSF_SetFont(1);
-        FSF_SetPriority(D_0059890C + 4);
+        FSF_SetPriority((u16)D_0059890C + 4);
         FSF_SetFontColor(0xFF, 0xFF, 0xFF, 0xFF);
         alpha = win->alpha;
         FSF_SetColor(alpha * 255 / 100, alpha * 255 / 100, alpha * 255 / 100, 0xFF);

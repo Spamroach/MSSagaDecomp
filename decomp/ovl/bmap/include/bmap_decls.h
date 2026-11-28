@@ -1286,7 +1286,7 @@ extern s32 D_00657074;
 extern s32 MemberList_Refresh(void);
 typedef struct MemberListWin { u8 closing; u8 alpha; u8 pad2; u8 disp; s16 x; s16 y; u16 w; u16 h; u8 padC[4]; u16 cursorY; u8 pad12[4]; u8 blink; u8 scroll; f32 scrollH; f32 scrollY; u8 pad20[2]; s16 scrollMax; u8 pad24[8]; s32 camera; } MemberListWin;
 extern s32 D_00657068;
-extern u16 D_0059890C;
+extern s32 D_0059890C;
 extern u16 D_003C98A0;
 extern u16 D_005A4BE8[6];
 extern s16 D_005A4BF8[6];
@@ -1991,6 +1991,8 @@ extern s32 func_00576F90(MsfMsgContext *ctx, u8 *text, u8 *buf, s32 pos, s32 wid
 extern s32 func_00576D50(MsfMsgContext *ctx, u8 *text, s32 *line);
 extern s32 func_005776A0(MsfMsgContext *ctx, s32 text, s32 count, s32 *lines, s32 *font, s32 *width, s32 *end);
 extern u8 *func_00577310(MsfMsgContext *ctx, u8 *text, u8 *buf, s32 limit, s32 index, s32 *count, s32 *blanks, s32 *column, s32 *width, s32 *line, s32 *full);
+extern s32 D_00598908;
+extern s32 D_00598910;
 /* END */
 
 #endif
