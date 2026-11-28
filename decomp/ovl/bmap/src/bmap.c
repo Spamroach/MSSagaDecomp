@@ -16804,7 +16804,36 @@ void CPT_RemoveModel(s32 no)
     FMAP_setSceneModel(work->slot[no].subModel, -1);
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", CPT_SetCameraParam);
+/* from ovl/bmap/work/recovered/CPT_SetCameraParam.c */
+/* Stores the camera parameters of cockpit slot `no` and applies them to every camera the slot owns, widening the view window for camera kinds 1..12 and 13..21. */
+void CPT_SetCameraParam(s32 no, s32 param0, s32 param1)
+{
+    CptWork *work;
+    B3dCameraParam *cam;
+    s32 i;
+
+    f32 width = 76608.0f;
+    f32 height = 74240.0f;
+    f32 inverseWidth = (1.0f / 512.0f);
+
+    work = (CptWork *)D_0063E248->state;
+    work->slot[no].camParam0 = param0;
+    work->slot[no].camParam1 = param1;
+    for (i = 0; i < 8; i++) {
+        if (no != work->cameraOwner[i]) {
+            continue;
+        }
+        func_00558DB0(D_005967C0[i], work->slot[no].model, param0, param1);
+        if (work->slot[no].cameraKind >= 1 && work->slot[no].cameraKind <= 12) {
+            cam = B3D_GetCamera(D_005967C0[i]);
+            cam->viewWindow.x = cam->viewWindow.x * D_00596820[work->slot[no].cameraKind] * inverseWidth;
+        }
+        if (work->slot[no].cameraKind >= 13 && work->slot[no].cameraKind <= 21) {
+            cam = B3D_GetCamera(D_005967C0[i]);
+            cam->viewWindow.x = cam->viewWindow.x * width / height;
+        }
+    }
+}
 
 /* from ovl/bmap/work/n093/CPT_OpenCockpitGamen.c */
 /* Opens the cockpit screen: layouts 0..2 show one or two units, the others three. */
@@ -17161,7 +17190,7 @@ void CPT_StopEffectModelAnime(s32 anime)
 
 /* from ovl/bmap/work/n098/func_00558DB0.c */
 /* Places cockpit camera `camera` at preset `preset` (height adjusted by the body type of model `id`) and sets its view window for distance `dist`. */
-void func_00558DB0(s32 camera, s16 id, s32 preset, s32 dist)
+void func_00558DB0(s32 camera, s32 id, s32 preset, s32 dist)
 {
     B3dCamera *cam;
     CptCameraDef *def;

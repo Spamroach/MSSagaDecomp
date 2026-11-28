@@ -1093,7 +1093,7 @@ extern s32 D_00596C64;
 extern void func_00558868(s32 id);
 typedef struct CptCameraDef { B3dV3d pos; u8 padC[4]; f32 quat[4]; } CptCameraDef;
 extern CptCameraDef D_00596370[];
-extern void func_00558DB0(s32 camera, s16 id, s32 preset, s32 dist);
+extern void func_00558DB0(s32 camera, s32 id, s32 preset, s32 dist);
 typedef struct CptQuadPrim { u8 pad0[8]; u16 unk8; u8 padA[2]; u8 unkC; u8 unkD; u8 unkE; u8 unkF; u8 pad10[8]; B3dRGBA colors[4]; u8 pad28[0x30]; s16 u[4]; s16 v[4]; f32 x[4]; f32 y[4]; f32 z[4]; s16 unk98; } CptQuadPrim;
 extern void func_00558F48(s32 id, s32 level);
 extern void func_00559B08(CptPart *part);
@@ -1900,6 +1900,8 @@ extern s32 D_00594C18[57];
 extern void func_0054F890(Task *task);
 extern s32 FMAP_setNpcMoveXZ(FmapNpc *npc, f32 x, f32 z, f32 speed);
 extern void FMAP_setRunModel(s16 model, s16 gate);
+extern s16 D_00596820[];
+extern void CPT_SetCameraParam(s32 no, s32 param0, s32 param1);
 /* END */
 
 #endif

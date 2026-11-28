@@ -7,7 +7,7 @@ extern CptCameraDef D_00596370[];
 extern s32 FMAP_getModelTaikei(s16 id);
 /* code */
 /* Places cockpit camera `camera` at preset `preset` (height adjusted by the body type of model `id`) and sets its view window for distance `dist`. */
-void func_00558DB0(s32 camera, s16 id, s32 preset, s32 dist)
+void func_00558DB0(s32 camera, s32 id, s32 preset, s32 dist)
 {
     B3dCamera *cam;
     CptCameraDef *def;
