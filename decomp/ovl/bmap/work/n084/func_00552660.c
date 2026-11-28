@@ -4,7 +4,6 @@
 /* decls */
 typedef struct FmapIventInfo { u8 active; u8 pad1[3]; s16 kind; s16 mapNo; s16 unk8; u8 padA[2]; f32 pos[3]; f32 rot[3]; s32 unk24; s16 unk28; u8 pad2A[2]; s16 unk2C; u8 pad2E[2]; s16 unk30; u8 pad32[2]; s32 unk34[2]; } FmapIventInfo;
 typedef struct FmapEncountTeam { u8 unk0; u8 unk1; u16 unk2[5]; s8 unkC; u8 unkD; } FmapEncountTeam;
-typedef struct CmmvMainWork { s16 unk0; s16 step; s16 unk4; s16 unk6; s16 unk8; s16 unkA; s16 unkC; s16 mode; u32 flags; FmapIventInfo ivent; FmapEncountTeam encount; u8 pad5E[2]; s16 unk60; s16 unk62; u32 unk64; s32 unk68; s32 unk6C; f32 unk70; s32 unk74; u8 pad78[4]; s16 unk7C; u8 pad7E[8]; s16 unk86; u8 pad88[4]; f32 unk8C; s16 unk90; s16 unk92; } CmmvMainWork;
 extern s32 D_00594DB8;
 extern s32 CMMV_hbgm_plane;
 extern s32 CMMV_hbgm_map;
@@ -29,6 +28,7 @@ s32 func_00552660(CmmvMainWork *work)
 {
     void *npc;
     s32 bgm;
+    register s16 next __asm__("$3");
 
     switch (work->step) {
     case 0:
@@ -37,15 +37,16 @@ s32 func_00552660(CmmvMainWork *work)
         work->flags |= 0x80000000;
         if (work->unk92 == 0) {
             npc = FMAP_getNpcData(-1, -1, work->unkA);
-            FMAP_getNpcRoteto2(npc, NULL, &work->unk70, NULL);
+            FMAP_getNpcRoteto2(npc, NULL, &work->partnerRotationY, NULL);
             FMAP_setNpcMoveOFF(npc);
             FMAP_setNpcFollowOnNpc(npc, 1);
-            work->step = 2;
+            next = 2;
+            work->step = next;
             break;
         }
         if (work->unk92 == 1) {
             npc = FMAP_getNpcData(-1, -1, work->unkA);
-            FMAP_getNpcRoteto2(npc, NULL, &work->unk70, NULL);
+            FMAP_getNpcRoteto2(npc, NULL, &work->partnerRotationY, NULL);
             FMAP_setNpcMoveOFF(npc);
             FMAP_setNpcLookAtNpc2(npc, 1, 1.0f / 6.0f);
             work->step = 2;

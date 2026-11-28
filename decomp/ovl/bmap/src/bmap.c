@@ -16450,7 +16450,87 @@ s32 func_00552438(CmmvMainWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00552660);
+/* from ovl/bmap/work/n084/func_00552660.c */
+/* Opens the in-map menu: turns the partner NPC towards the player, boots the menu with the right BGM and restores the NPC when it closes. */
+s32 func_00552660(CmmvMainWork *work)
+{
+    void *npc;
+    s32 bgm;
+    register s16 next __asm__("$3");
+
+    switch (work->step) {
+    case 0:
+        SWEF_BlurStop(1);
+        func_00555500(work);
+        work->flags |= 0x80000000;
+        if (work->unk92 == 0) {
+            npc = FMAP_getNpcData(-1, -1, work->unkA);
+            FMAP_getNpcRoteto2(npc, NULL, &work->partnerRotationY, NULL);
+            FMAP_setNpcMoveOFF(npc);
+            FMAP_setNpcFollowOnNpc(npc, 1);
+            next = 2;
+            work->step = next;
+            break;
+        }
+        if (work->unk92 == 1) {
+            npc = FMAP_getNpcData(-1, -1, work->unkA);
+            FMAP_getNpcRoteto2(npc, NULL, &work->partnerRotationY, NULL);
+            FMAP_setNpcMoveOFF(npc);
+            FMAP_setNpcLookAtNpc2(npc, 1, 1.0f / 6.0f);
+            work->step = 2;
+            break;
+        }
+    boot:
+        bgm = EvtGetHairetsu(0x5C, 0);
+        if (bgm < 0) {
+            bgm = *(s32 *)0x01FFF878;
+            if (bgm < 0) {
+                bgm = CMMV_hbgm_map;
+            }
+        }
+        CMMV_hbgm_plane = bgm;
+        MNMF_MapMenuMainBoot(D_00594DB8, work->unk4, work->unk8, work->unk6);
+        if (work->unk4 != 5) {
+            SNDDRV_StartSound(0x132);
+        }
+        work->step++;
+        break;
+    case 1:
+        if (MNMF_MapMenuMainQuery() == 1) {
+            break;
+        }
+        if (EvtGetHensu(0x12) != -1) {
+            func_00552900(work);
+            break;
+        }
+        if (work->unk92 == 0) {
+            npc = FMAP_getNpcData(-1, -1, work->unkA);
+            FMAP_setNpcMoveAUTO(npc);
+            FMAP_setNpcFollowOffNpc(npc);
+        }
+        if (work->unk92 == 1) {
+            npc = FMAP_getNpcData(-1, -1, work->unkA);
+            FMAP_setNpcMoveAUTO(npc);
+            FMAP_setNpcFollowOffNpc(npc);
+        }
+        work->unk0 = 2;
+        work->step = 0;
+        work->flags |= 0x400;
+        break;
+    case 2:
+        npc = FMAP_getNpcData(-1, -1, work->unkA);
+        if (FMAP_chkNpcLookAtIsEnd(npc) == 0) {
+            break;
+        }
+        if (FMAP_chkNpcFollowIsEnd(npc) == 0) {
+            break;
+        }
+        FMAP_playKihonMotionModel(work->unkA);
+        work->step = 0;
+        goto boot;
+    }
+    return 1;
+}
 
 /* from ovl/bmap/work/n085/func_00552900.c */
 /* Moves to the map stored in event variable 0x12 (an inn stay or save point return) and picks the next main state. */

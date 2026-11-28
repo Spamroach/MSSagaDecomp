@@ -887,7 +887,7 @@ extern void TMENU_StatusWinChangeChara(s32 chara);
 static inline void CMMF_SetFlagBit(u32 *flags, s32 bitNo) { *flags |= 1 << bitNo; };
 extern s32 CMMF_CMapMainSetVisitFlag(void);
 extern s32 CMMF_Rand(s32 lo, s32 hi);
-typedef struct CmmvMainWork { s16 unk0; s16 step; s16 unk4; s16 unk6; s16 unk8; s16 unkA; s16 unkC; s16 mode; u32 flags; FmapIventInfo ivent; FmapEncountTeam encount; u8 pad5E[2]; s16 unk60; s16 unk62; u32 unk64; s32 unk68; s32 unk6C; u8 pad70[4]; s32 unk74; u8 pad78[2]; s16 msgNo; s16 unk7C; s16 bgFileId; s16 sceneFileId; s16 bgReadId; s16 sceneReadId; s16 unk86; u16 loadFlags; u8 pad8A[2]; f32 unk8C; s16 unk90; s16 unk92; } CmmvMainWork;
+typedef struct CmmvMainWork { s16 unk0; s16 step; s16 unk4; s16 unk6; s16 unk8; s16 unkA; s16 unkC; s16 mode; u32 flags; FmapIventInfo ivent; FmapEncountTeam encount; u8 pad5E[2]; s16 unk60; s16 unk62; u32 unk64; s32 unk68; s32 unk6C; f32 partnerRotationY; s32 unk74; u8 pad78[2]; s16 msgNo; s16 unk7C; s16 bgFileId; s16 sceneFileId; s16 bgReadId; s16 sceneReadId; s16 unk86; u16 loadFlags; u8 pad8A[2]; f32 unk8C; s16 unk90; s16 unk92; } CmmvMainWork;
 extern s32 D_00596288[];
 extern s32 CMMV_hbgm_map;
 extern s32 func_00551D68(CmmvMainWork *work);
@@ -1948,6 +1948,11 @@ extern void func_00565648(s32 part, MeffectQuatParticleWork *work);
 typedef struct MeffectDuoWork { u8 stat; u8 prio; u8 pad2[6]; B3dV3d pos; s32 param; MeffectPartSlot part[2]; } MeffectDuoWork;
 extern void func_00566848(s32 slot);
 extern void FMAP_NpcDelete(FmapNpcBlock *block);
+extern s32 FMAP_getNpcRoteto2(void *npc, f32 *rx, f32 *ry, f32 *rz);
+extern s32 FMAP_setNpcMoveOFF(void *npc);
+extern s32 FMAP_setNpcLookAtNpc2(void *npc, s16 targetId, f32 rate);
+extern void FMAP_playKihonMotionModel(s16 model);
+extern s32 func_00552660(CmmvMainWork *work);
 /* END */
 
 #endif
