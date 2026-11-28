@@ -4443,7 +4443,60 @@ INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00528180);
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00529F98);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_NpcDelete);
+/* from ovl/bmap/work/recovered/FMAP_NpcDelete.c */
+/* Releases the objects and face animations of every NPC of a list. */
+void FMAP_NpcDelete(FmapNpcBlock *block)
+{
+    FmapNpcEntry *npc;
+    s16 i;
+    s16 j;
+
+    npc = block->entry;
+    for (i = 0; i < block->entryNum; i++) {
+        switch (npc->type) {
+        case 0:
+        case 1:
+        case 2:
+            if (npc->objStart != -1) {
+                for (j = 0; j < npc->objNum; j++) {
+                    func_0052F780(j + npc->objStart, -1);
+                }
+                {
+                    register s32 emptySlot __asm__("$2") = -1;
+                    __asm__ ("" : "+r"(emptySlot));
+                    npc->objStart = emptySlot;
+                }
+            }
+            if (npc->obj0 != -1) {
+                func_0052F780(npc->obj0, -1);
+            }
+            if (npc->obj1 != -1) {
+                func_0052F780(npc->obj1, -1);
+            }
+            if (npc->face0 != -1) {
+                HFaceAnimGetBuf(npc->face0)->flags = 0;
+                FMAP_get_faceHandl[npc->face0] = 0;
+                npc->face0 = -1;
+            }
+            if (npc->face1 != -1) {
+                HFaceAnimGetBuf(npc->face1)->flags = 0;
+                FMAP_get_faceHandl[npc->face1] = 0;
+                npc->face1 = -1;
+            }
+            break;
+        }
+        switch (npc->type) {
+        case 0:
+        case 1:
+        case 2:
+            npc = (FmapNpcEntry *)((u8 *)npc + 0xAC);
+            break;
+        case 3:
+            npc = (FmapNpcEntry *)((u8 *)npc + 8);
+            break;
+        }
+    }
+}
 
 /* from ovl/bmap/work/n032/func_0052A270.c */
 /* Searches the NPC lists from `handle` on for an NPC matching flags/msNo/id/objStart (-1 = any); returns it or 0. */
@@ -21301,7 +21354,45 @@ void func_00566470(s32 slot)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00566848);
+/* from ovl/bmap/work/recovered/func_00566848.c */
+/* Effect with two parts: starts both at the effect's position (second one unscaled), stops both, then runs their handlers. */
+void func_00566848(s32 slot)
+{
+    MeffectDuoWork *work;
+    MeffectParamExWork *first;
+    MeffectObjExWork *second;
+    s32 effectNo;
+    s32 i;
+
+    work = (MeffectDuoWork *)D_00654DD8[slot].work;
+    first = &work->part[0].param;
+    second = &work->part[1].obj;
+    effectNo = D_00654DD8[slot].id;
+    if (work->stat == 0) {
+        first->stat = 0;
+        first->prio = work->prio;
+        first->pos = work->pos;
+        first->param = work->param;
+        second->stat = 0;
+        second->prio = work->prio;
+        work->part[1].obj.pos = work->pos;
+        second->scale = 1.0f;
+        work->stat = 1;
+    }
+    if (work->stat == 0xFE) {
+        __asm__ volatile ("" : "+r"(second) : : "memory");
+        first->pos = work->pos;
+        work->part[1].obj.pos = work->pos;
+        second->scale = 1.0f;
+        for (i = 1; i >= 0; i--) {
+            work->part[i].obj.stat = 0xFE;
+        }
+        work->stat = 0xFF;
+    }
+    for (i = 0; i < 2; i++) {
+        D_00598500[D_005A3670[effectNo][i]](D_005A3670[effectNo][i], &work->part[i]);
+    }
+}
 
 /* from ovl/bmap/work/n114/func_005669D8.c */
 /* Runs every part handler of the effect in a slot (up to 5 parts, list ends at -1), all on the same work buffer. */

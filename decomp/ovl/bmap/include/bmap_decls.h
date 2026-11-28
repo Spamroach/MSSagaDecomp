@@ -580,7 +580,7 @@ extern u8 D_005868D8[];
 extern s8 D_0059BAC0[];
 extern s16 func_0052E240(s16 id, s16 kind);
 extern s16 func_0052F120(s16 num);
-extern void func_0052F780(s16 no, s32 fileNo);
+extern void func_0052F780(s16 objNo, s32 arg1);
 extern s16 D_0059C058[];
 extern void func_0052E308(FmapAnimBlend *anim);
 extern f32 D_00586780[];
@@ -1945,6 +1945,9 @@ typedef struct MeffectDispHeader { u32 count; u32 nodeOfs; u32 keyOfs; } Meffect
 typedef struct MeffectDispNode { u16 node; u16 first; u16 num; } MeffectDispNode;
 typedef struct MeffectDispKey { u16 frame; s8 hide; u8 pad3; } MeffectDispKey;
 extern void func_00565648(s32 part, MeffectQuatParticleWork *work);
+typedef struct MeffectDuoWork { u8 stat; u8 prio; u8 pad2[6]; B3dV3d pos; s32 param; MeffectPartSlot part[2]; } MeffectDuoWork;
+extern void func_00566848(s32 slot);
+extern void FMAP_NpcDelete(FmapNpcBlock *block);
 /* END */
 
 #endif
