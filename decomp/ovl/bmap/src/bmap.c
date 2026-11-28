@@ -25332,7 +25332,19 @@ INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0057B500);
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0057C0F8);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0057C2E8);
+/* from ovl/bmap/work/recovered/func_0057C2E8.c */
+void func_0057C2E8(void)
+{
+    EvpfPachiWork *work = (EvpfPachiWork *)D_0059AD24->state;
+    s32 i;
+    for (i = 0; i < 12 && work->chara[i].charaNo >= 0; i++) {
+        LFaceAnimBuf *face = LFaceAnimGetBuf(work->slot[i].handle);
+        s32 model = face->handle;
+        LFaceAnimSetDefaultBuf(work->slot[i].handle);
+        face->handle = model;
+        B3D_GetModel(model)->unk54 = 0;
+    }
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0057C390);
 
