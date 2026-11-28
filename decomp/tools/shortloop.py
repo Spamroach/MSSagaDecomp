@@ -90,6 +90,9 @@ def fix(text):
                 if target in labels:
                     body = [l for l in out[labels[target] + 1:] if is_insn(l)]
                     if len(body) <= MAX_BODY:
+                        # Encoding the branch as data also hides the COP1 condition hazard.
+                        if m.group(1) in FPU and body and body[-1].lstrip().startswith('c.'):
+                            out.append('\tnop')
                         out += [f'\t.if (. - {target}) < {PAD_TO}  # short loop: pad like the original assembler',
                                 f'\t.space {PAD_TO} - (. - {target})',
                                 '\t.endif',

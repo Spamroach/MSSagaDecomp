@@ -4174,7 +4174,30 @@ s32 FMAP_MoveVectorCamera(f32 dst[4], f32 src[4])
     return rotated;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00526790);
+/* from ovl/bmap/work/n027/func_00526790.c */
+/* Advances the sway of map object `id` (0x2E4/0x2E5): eases the amplitude toward its target and returns the sine offset. */
+f32 func_00526790(s16 id)
+{
+    s16 i = id - 0x2E4;
+
+    D_0058DD18[i] += 1.0f;
+    while (D_0058DD10[i] < D_0058DD18[i]) {
+        D_0058DD18[i] -= D_0058DD10[i];
+    }
+    if (D_0058DD00[i] < D_0058DD08[i]) {
+        D_0058DD00[i] = D_0058DD00[i] + 0.02;
+        if (D_0058DD08[i] < D_0058DD00[i]) {
+            D_0058DD00[i] = D_0058DD08[i];
+        }
+    }
+    if (D_0058DD00[i] > D_0058DD08[i]) {
+        D_0058DD00[i] = D_0058DD00[i] - 0.1;
+        if (D_0058DD00[i] < D_0058DD08[i]) {
+            D_0058DD00[i] = D_0058DD08[i];
+        }
+    }
+    return (D_0058DD00[i] != 0.0) ? sinf(D_0058DD18[i] * 6.283185307179586 / D_0058DD10[i]) * D_0058DD00[i] : 0.0f;
+}
 
 /* from ovl/bmap/work/n027/func_005269E8.c */
 /* Sets the target sway amplitude of the swaying map object 0x2E4 or 0x2E5. */
