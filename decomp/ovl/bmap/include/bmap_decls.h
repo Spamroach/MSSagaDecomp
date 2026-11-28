@@ -479,7 +479,7 @@ extern s32 FMAP_TaskPad(void);
 extern void FMAP_EncountHendou(s16 arg0, s16 arg1, s16 count, s16 flags);
 extern f32 FMAP_EncountRitsu(void);
 typedef struct FmapEncountTeam { u8 unk0; u8 unk1; u16 unk2[5]; s8 unkC; u8 unkD; } FmapEncountTeam;
-typedef struct FmapMapData { u8 pad0[0x10]; s8 type; s8 unk11; u8 pad12[0x76]; s32 unk88; u8 pad8C[4]; s32 unk90; } FmapMapData;
+typedef struct FmapMapData { u8 pad0[0x10]; s8 type; s8 unk11; u8 pad12[0x6E]; s32 mdlList; u8 pad84[4]; s32 unk88; u8 pad8C[4]; s32 unk90; } FmapMapData;
 typedef struct FmapEncArea { u32 tag; u8 pad4[0x16]; u16 unk1A; u8 pad1C[4]; f32 yMax; f32 yMin; f32 x; f32 z; f32 width; f32 depth; s16 unk38; s16 unk3A; } FmapEncArea;
 extern u16 FMAP_GetTikeiZokusei(f32 *pos);
 extern FmapMapData *FMAP_maddress(s16 mapNo);
@@ -537,7 +537,7 @@ extern void FMAP_setNpcXYZ(FmapNpcEntry *npc, f32 x, f32 y, f32 z);
 extern void FMAP_setNpcXZ(FmapNpcEntry *npc, f32 x, f32 z);
 typedef struct FmapNpcBlock { u8 pad0[0x10]; u16 cond[4]; u8 pad18[0x18]; s16 entryNum; s16 gateNum; FmapNpcEntry entry[1]; } FmapNpcBlock;
 extern s32 func_0052A270(s32 handle, s32 flags, s32 msNo, s32 id, s32 objStart);
-typedef struct FmapGatePoint { s16 id; s16 gate; u8 pad4[0x10]; f32 rotY; u8 pad18[4]; } FmapGatePoint;
+typedef struct FmapGatePoint { s16 id; s16 gate; f32 pos[3]; f32 rotX; f32 rotY; f32 rotZ; } FmapGatePoint;
 extern FmapGatePoint *func_0052A3B8(s32 handle, s32 gate, s32 id);
 typedef struct FmapNpc { u16 type; u8 pad2[4]; s16 model; u8 pad8[0x10]; f32 pos[3]; f32 rot[3]; u8 pad30[0xC]; u16 flags; u8 pad3E[2]; s16 anime; s16 animeNext; u8 pad44[0x10]; s16 animWork[0x17]; s8 unk82; u8 pad83[3]; s16 linkNo; f32 target[3]; } FmapNpc;
 extern s32 FMAP_calcNpcRotetoYR(FmapNpc *npc, f32 angle, f32 rate);
@@ -1892,6 +1892,14 @@ typedef struct FmapB3dModel { u8 pad0[8]; s8 unk8; u8 pad9[5]; u16 flags; u8 pad
 typedef struct FmapEffectWork { u8 state; u8 unk1; u8 unk2; u8 unk3; u8 pad4[4]; f32 pos[3]; s32 unk14; } FmapEffectWork;
 extern FmapEffectEntry D_00587510[];
 extern void func_0052CAC8(FmapModelObj *obj, u8 noAnim);
+extern void FMAP_setNpcRotetoY(FmapNpc *npc, f32 angle);
+extern s32 FMAP_getNpcRoteto(FmapNpc *npc, f32 *x, f32 *y, f32 *z);
+extern void FMAP_setRotetoModelXYZ(s16 id, f32 x, f32 y, f32 z);
+typedef struct MenuTextureLoad { u8 state; u8 mode; u8 pad2[6]; s32 readId; } MenuTextureLoad;
+extern s32 D_00594C18;
+extern void func_0054F890(Task *task);
+extern s32 FMAP_setNpcMoveXZ(FmapNpc *npc, f32 x, f32 z, f32 speed);
+extern void FMAP_setRunModel(s16 model, s16 gate);
 /* END */
 
 #endif

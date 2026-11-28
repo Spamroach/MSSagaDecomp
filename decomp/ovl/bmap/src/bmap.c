@@ -746,7 +746,14 @@ u32 func_00518C10(u8 *data, s32 bitPos, u32 code)
     return value;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00518CB0);
+/* from ovl/bmap/work/port/func_00518CB0.c */
+/* Converts a raw bit field with the decoder selected by type (unsigned, signed, ...). */
+u32 func_00518CB0(u16 type, u32 value, u16 bits)
+{
+    u32 (*decoders[4])(u32 value, u16 bits) = { func_00518D08, func_00518D30, func_00518D60, func_00518DC0 };
+
+    return decoders[type](value, bits);
+}
 
 /* from ovl/bmap/work/port/func_00518D08.c */
 /* Keeps the low "bits" bits of value (unsigned field). */
@@ -4677,7 +4684,18 @@ void FMAP_setNpcRoteto(FmapNpc *npc, f32 rx, f32 ry, f32 rz)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_setNpcRotetoY);
+/* from ovl/bmap/work/recovered/FMAP_setNpcRotetoY.c */
+void FMAP_setNpcRotetoY(FmapNpc *npc, f32 angle)
+{
+    if (npc != NULL) {
+        s32 type = npc->type;
+        if (type < 3) {
+            if (type >= 0) {
+                npc->rot[1] = angle;
+            }
+        }
+    }
+}
 
 /* from ovl/bmap/work/n033/FMAP_calcNpcRotetoYV.c */
 /* Turns the NPC's y rotation a step (rate) towards a point; returns 0 once it faces it. */
@@ -4732,7 +4750,21 @@ s32 FMAP_calcNpcRotetoYR(FmapNpc *npc, f32 angle, f32 rate)
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_getNpcRoteto);
+/* from ovl/bmap/work/recovered/FMAP_getNpcRoteto.c */
+s32 FMAP_getNpcRoteto(FmapNpc *npc, f32 *x, f32 *y, f32 *z)
+{
+    s32 type;
+    if (npc == NULL) return 0;
+    type = npc->type;
+    if (type < 3) {
+        if (type >= 0) {
+            if (x != NULL) *x = npc->rot[0];
+            if (y != NULL) *y = npc->rot[1];
+            if (z != NULL) *z = npc->rot[2];
+        }
+    }
+    return 1;
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_getNpcRoteto2);
 
@@ -7112,7 +7144,30 @@ INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_setLocateModel);
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_setLocateModelXYZ);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_setRotetoModelXYZ);
+/* from ovl/bmap/work/recovered/FMAP_setRotetoModelXYZ.c */
+/* Rotates NPC/model `id` of the current field map to angles (x, y, z). */
+void FMAP_setRotetoModelXYZ(s16 id, f32 x, f32 y, f32 z)
+{
+    FmapMapData *map;
+    FmapNpc *npc;
+    FmapModelObj *mdl;
+
+    map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    npc = (FmapNpc *)func_0052A270(map->unk88, -1, id, -1, -1);
+    if (npc != NULL) {
+        npc->rot[0] = x;
+        npc->rot[1] = y;
+        npc->rot[2] = z;
+        npc->flags |= 0xA00;
+    }
+    mdl = (FmapModelObj *)FMAP_MdlSerch(map->mdlList, -1, id, -1);
+    if (mdl != NULL) {
+        mdl->rot[0] = x;
+        mdl->rot[1] = y;
+        mdl->rot[2] = z;
+        func_0052CAC8(mdl, 1);
+    }
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_setRotetoModelQut);
 
@@ -7146,7 +7201,36 @@ INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_statNeckModel);
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_setWalkModel);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_setRunModel);
+/* from ovl/bmap/work/recovered/FMAP_setRunModel.c */
+/* Makes NPC `model` run to gate point `gate` at the running speed of its area. */
+void FMAP_setRunModel(s16 model, s16 gate)
+{
+    FmapMapData *map;
+    FmapNpc *npc;
+    FmapGatePoint *point;
+    f32 speed;
+
+    map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    npc = (FmapNpc *)func_0052A270(map->unk88, -1, model, -1, -1);
+    if (npc == NULL) {
+        return;
+    }
+    point = func_0052A3B8(map->unk88, gate, -1);
+    if (point == NULL) {
+        return;
+    }
+    switch (FMAP_ChkID(model)) {
+    case 0:
+        speed = 0.180000007f;
+        break;
+    case 1:
+    case 10:
+        speed = 1.48114276f;
+        break;
+    }
+    FMAP_setNpcMoveXZ(npc, point->pos[0], point->pos[2], speed);
+    npc->flags |= 0x300;
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_setFlyModel);
 
@@ -14011,7 +14095,25 @@ void SMENU_LoadInit(void)
     D_00594CFC = NULL;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", SMENU_LoadStart);
+/* from ovl/bmap/work/recovered/SMENU_LoadStart.c */
+void SMENU_LoadStart(s32 mode)
+{
+    Task *task;
+    MenuTextureLoad *load;
+    s32 texture = win_texHList[D_00594C18];
+    if (texture != -1) return;
+    if (D_00594CFC != NULL) {
+        load = (MenuTextureLoad *)D_00594CFC->state;
+        load->mode = mode;
+    } else {
+        task = SYS_RgstTask(func_0054F890, 12, 255);
+        load = (MenuTextureLoad *)task->state;
+        D_00594CFC = task;
+        load->readId = texture;
+        load->mode = mode;
+        load->state = 0;
+    }
+}
 
 /* from ovl/bmap/work/port/SMENU_IsEndLoad.c */
 /* Returns 1 once the staff-roll task is gone. */
