@@ -1565,9 +1565,9 @@ extern s32 FMAP_statTurnModel(s16 id);
 extern void func_0055E988(Task *task);
 extern s32 FMAP_statMotionModel(s16 id);
 extern void func_0055E9F8(Task *task);
-typedef struct EvpfPachiChara { s32 charaNo; u8 pad4[0x64]; } EvpfPachiChara;
+typedef struct EvpfPachiChara { s32 charaNo; s32 model; B3dV3d pos[8]; } EvpfPachiChara;
 typedef struct EvpfPachiSlot { s32 handle; s16 state; u16 timer; u16 flags; s16 sleepTime; u8 *anim; s16 frame; s16 unk12; f32 duration; f32 time; } EvpfPachiSlot;
-typedef struct EvpfPachiWork { EvpfPachiChara chara[12]; u8 pad4E0[0x68]; EvpfPachiSlot slot[12]; } EvpfPachiWork;
+typedef struct EvpfPachiWork { EvpfPachiChara chara[13]; EvpfPachiSlot slot[12]; } EvpfPachiWork;
 typedef struct EvpfPakWork { void *data; f32 speed; s32 unk8; s32 unkC; u32 flags; u8 pad14[0x34]; s16 charaNo; s16 unk4A; s16 unk4C; u8 pad4E[2]; } EvpfPakWork;
 typedef struct EvpfPakData { u8 pad0[8]; f32 rate; u16 frames; } EvpfPakData;
 typedef struct EvpfPakMorph { u8 pad0[0x40]; s32 flags; } EvpfPakMorph;
@@ -1982,6 +1982,9 @@ extern void func_00528180(s16 mapNo, FmapNpc *npc, s32 active);
 typedef struct FmapCokpitEntry { s16 msNo; s8 cokpit; u8 pad3; } FmapCokpitEntry;
 extern u8 D_0058DD20[];
 extern FmapCokpitEntry D_0058DD30[];
+typedef struct EvpfPachiNode { u8 pad0[0x10]; B3dQuat rot; B3dV3d from; B3dV3d to; f32 duration; f32 time; s32 flags; } EvpfPachiNode;
+typedef struct EvpfPachiFace { s32 model; u8 pad4[0x19C]; EvpfPachiNode node[14]; } EvpfPachiFace;
+extern B3dQuat D_005A5EA8[3];
 /* END */
 
 #endif
