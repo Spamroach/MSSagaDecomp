@@ -32936,9 +32936,64 @@ INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", MSF_Exit);
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", MSF_MsgCreate);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", MSF_MsgDestroy);
+/* from ovl/bmap/work/recovered/MSF_MsgDestroy.c */
+s32 MSF_MsgDestroy(s32 id)
+{
+    MsfMsgContext *ctx;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", MSF_MsgAdd);
+    ctx = MSF_MsgGetContext(id);
+    if (ctx == NULL) {
+        return 0;
+    }
+    MSF_MsgOff(ctx->msg);
+    if (ctx->anim.form->parts != NULL) {
+        MSF_RemoveForm(ctx->anim.form);
+    }
+    if (ctx->pgcur.obj->parts != NULL) {
+        MSF_RemoveForm(ctx->pgcur.obj);
+    }
+    if (ctx->edcur.obj->parts != NULL) {
+        MSF_RemoveForm(ctx->edcur.obj);
+    }
+    if (ctx->slcur.obj->parts != NULL) {
+        MSF_RemoveForm(ctx->slcur.obj);
+    }
+    ctx->msg = -1;
+    return 1;
+}
+
+/* from ovl/bmap/work/recovered/MSF_MsgAdd.c */
+s32 MSF_MsgAdd(s32 id, void *msgData, s32 add)
+{
+    MsfMsgContext *ctx;
+    void **entry;
+    s32 i;
+
+    ctx = MSF_MsgGetContext(id);
+    if (ctx == NULL) {
+        return 0;
+    }
+    for (i = 0, entry = ctx->list; i < 4; i++, entry++) {
+        if (add != 0) {
+            if (*entry == NULL) {
+                if (ctx->listCount >= 4) {
+                    return 0;
+                }
+                *entry = msgData;
+                ctx->listCount++;
+                return 1;
+            }
+        } else if (*entry == msgData) {
+            if (ctx->listCount <= 0) {
+                return 0;
+            }
+            *entry = NULL;
+            ctx->listCount--;
+            return 1;
+        }
+    }
+    return 0;
+}
 
 /* from ovl/bmap/work/recovered/MSF_MsgSetInsertCallBack.c */
 s32 MSF_MsgSetInsertCallBack(s32 id, void *func)
