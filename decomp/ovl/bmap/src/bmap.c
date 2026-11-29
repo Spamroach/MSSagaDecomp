@@ -3627,7 +3627,7 @@ s32 FMAP_TaskOpen(void)
     if (FMAP_glb_task_info == NULL) {
         for (i = 0; i < 6; i++) {
             FMAP_glb_customMsReload[i] = 0;
-            FMAP_glb_customMsModel[i].unk0 = 0;
+            FMAP_glb_customMsModel[i].used = 0;
             FMAP_glb_customMsEye[i] = -1;
         }
         task = SYS_RgstTask(func_00531600, sizeof(FmapTaskWork), 0x18);
@@ -3667,12 +3667,12 @@ s32 FMAP_TaskOpen(void)
         for (i = 0; i < 1; i++) {
             work->unk58[i] = -1;
         }
-        FMAP_glb_encount.unkC = -1;
+        FMAP_glb_encount.team.unkC = -1;
         FMAP_glb_encount.unk1B = -1;
         FMAP_glb_encount.unkE = -1;
         FMAP_glb_encount.unk1A = 1;
         for (i = 0; i < 5; i++) {
-            FMAP_glb_encount.unk2[i] = 0xFFFF;
+            FMAP_glb_encount.team.unk2[i] = 0xFFFF;
             FMAP_glb_encount.unk10[i] = -1;
         }
         FMAP_glb_task_info = task;
@@ -3858,11 +3858,92 @@ void FMAP_CameraAngle2(s16 dist, s16 angle, s16 speed, s16 fov)
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_MsReload);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_005203F8);
+/* from ovl/bmap/work/n016/func_005203F8.c */
+/* Waits for the reloaded custom MS models; shows each one once it is loaded (stops at the first one still loading). */
+void func_005203F8(void)
+{
+    FmapTaskWork *work;
+    FmapCustomMs *slot;
+    B3dModelParam *model;
+    s32 idx;
+    s16 i;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_chkMsReloadIsEnd);
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    for (i = 0; i < 6; i++) {
+        if (((s8 *)FMAP_glb_customMsReload)[i] == 0) {
+            continue;
+        }
+        slot = &FMAP_glb_customMsModel[i];
+        if (slot->used == 0 || slot->msNo == -1) {
+            continue;
+        }
+        switch (LDMS_GetMSStat(slot->model)) {
+        case 1:
+            return;
+        case 0:
+        case 2:
+            FMAP_glb_customMsReload[i] = 0;
+            break;
+        case 3:
+            model = (B3dModelParam *)B3D_GetModel(slot->model);
+            FMAP_LDMS_LightModelDisp(slot->model, slot->msNo, model->world, FMAP_glb_customMsEye[i] == 1 ? 2 : 1);
+            LDMS_SceneSetModel(slot->model, model->world);
+            if ((u16)slot->msNo >= 0x446 && (u16)slot->msNo < 0x44C) {
+                idx = slot->msNo - 0x446;
+                if (work->unk10C[idx] != GLB_DATA->unkB89[idx]
+                    && func_0052A270(FMAP_maddress(work->unk68)->unk88, -1, slot->msNo, -1, -1) != 0) {
+                    func_0052AE28(slot->msNo + 0x2C84, slot->msNo);
+                }
+            }
+            FMAP_glb_customMsReload[i] = 0;
+            break;
+        }
+    }
+}
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_MsFree);
+/* from ovl/bmap/work/n016/FMAP_chkMsReloadIsEnd.c */
+/* Steps the custom MS reload; returns 1 once no slot is still loading its model. */
+s32 FMAP_chkMsReloadIsEnd(void)
+{
+    FmapCustomMs *slot;
+    s16 i;
+
+    func_005203F8();
+    if (FMAP_glb_task_info != NULL) {
+        slot = FMAP_glb_customMsModel;
+        for (i = 0; i < 6; i++, slot++) {
+            if (slot->used != 0 && slot->msNo != -1 && LDMS_GetMSStat(slot->model) == 1) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+/* from ovl/bmap/work/n016/FMAP_MsFree.c */
+/* Removes the loaded models of all custom MS slots. */
+void FMAP_MsFree(void)
+{
+    FmapCustomMs *slot;
+    s16 i;
+
+    if (FMAP_glb_task_info != NULL) {
+        slot = FMAP_glb_customMsModel;
+        for (i = 0; i < 6; i++, slot++) {
+            if (slot->used != 0 && slot->msNo != -1) {
+                switch (LDMS_GetMSStat(slot->model)) {
+                case 0:
+                    break;
+                case 1:
+                case 2:
+                case 3:
+                    FMAP_LDMS_RemoveModel(slot->model);
+                    break;
+                }
+            }
+        }
+    }
+}
 
 /* from ovl/bmap/work/n016/FMAP_TaskPad.c */
 /* Returns the pad value the field map task works with (0 while the task is not running). */
@@ -3891,7 +3972,19 @@ void FMAP_TaskInit(void)
     FMAP_glb_task_info = NULL;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_Encount);
+/* from ovl/bmap/work/n017/FMAP_Encount.c */
+/* Runs the encounter check and copies the pending enemy team, if any; returns 1 when there is one. */
+s32 FMAP_Encount(FmapEncountTeam *team)
+{
+    if (FMAP_glb_task_info != NULL) {
+        func_00520C78(0, 1);
+        if (FMAP_glb_encount.team.unkC != -1) {
+            *team = FMAP_glb_encount.team;
+            return 1;
+        }
+    }
+    return 0;
+}
 
 /* from ovl/bmap/work/n017/FMAP_EncountTeam.c */
 /* Finds the encounter area the player stands in and copies enemy team `teamNo` from it; returns 1 if found. */
@@ -3937,7 +4030,35 @@ s32 FMAP_EncountTeam(s16 teamNo, FmapEncountTeam *team)
     return 0;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_EncountChk);
+/* from ovl/bmap/work/n017/FMAP_EncountChk.c */
+/* Checks for a pending encounter and copies its enemy team: 1 = forced, 2 = random, 0 = none. */
+s32 FMAP_EncountChk(FmapEncountTeam *team)
+{
+    FmapTaskWork *work;
+
+    if (FMAP_glb_task_info == NULL) {
+        return 0;
+    }
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (work->unk84 != 0) {
+        if (func_005217E0() != 0) {
+            return 0;
+        }
+        *team = FMAP_glb_encount.team;
+        return 1;
+    }
+    if (FMAP_glb_encount.team.unkC == -1 || *(s8 *)&FMAP_glb_encount.unk1A != 1) {
+        return 0;
+    }
+    if (func_005217E0() != 0) {
+        work->unk6C = 0;
+        work->unk70 = 10.0f;
+        work->unk78 = 0;
+        return 0;
+    }
+    *team = FMAP_glb_encount.team;
+    return 2;
+}
 
 /* from ovl/bmap/work/n017/FMAP_EncountHendou.c */
 /* Sets the encounter rate modifiers in the game data (count 0 restores the defaults). */
@@ -3990,7 +4111,21 @@ void func_00520C28(void)
     D_006591BA = 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00520C38);
+/* from ovl/bmap/work/n017/func_00520C38.c */
+/* Clears the encounter state and the field map's encounter flags. */
+void func_00520C38(void)
+{
+    FmapTaskWork *work;
+
+    FMAP_glb_encount.unk1B = -1;
+    FMAP_glb_encount.unk1A = 0;
+    FMAP_glb_encount.unkE = -1;
+    FMAP_glb_encount.unk1C = -1;
+    FMAP_glb_encount.unk20 = -1;
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    work->unk80 = 0;
+    work->unk84 = 0;
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00520C78);
 

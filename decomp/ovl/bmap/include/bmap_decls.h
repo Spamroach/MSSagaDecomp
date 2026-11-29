@@ -453,8 +453,9 @@ extern s32 FMAP_TaskClose(void);
 extern void FMAP_effect_DispOff(void);
 extern s32 D_0058DB40;
 extern void FMAP_effect_DispOn(void);
-typedef struct FmapCustomMs { u8 unk0; u8 pad1[0x83]; } FmapCustomMs;
-typedef struct FmapEncount { u8 pad0[2]; u16 unk2[5]; s8 unkC; u8 padD; s16 unkE; s16 unk10[5]; u8 unk1A; s8 unk1B; } FmapEncount;
+typedef struct FmapCustomMs { u8 used; u8 pad1[0x1F]; s16 msNo; s16 model; u8 pad24[0x2C]; s16 anim; u8 pad52[2]; s16 nextAnim; u8 pad56[6]; f32 animTime; u8 pad60[4]; f32 nextAnimTime; u8 pad68[4]; f32 animSpeed; f32 animScale; u8 pad74[0x10]; } FmapCustomMs;
+typedef struct FmapEncountTeam { u8 unk0; u8 unk1; u16 unk2[5]; s8 unkC; u8 unkD; } FmapEncountTeam;
+typedef struct FmapEncount { FmapEncountTeam team; s16 unkE; s16 unk10[5]; u8 unk1A; s8 unk1B; s16 unk1C; u8 pad1E[2]; s16 unk20; } FmapEncount;
 extern u8 FMAP_glb_customMsReload[6];
 extern FmapCustomMs FMAP_glb_customMsModel[6];
 extern s8 FMAP_glb_customMsEye[6];
@@ -478,7 +479,6 @@ extern FmapCamera FMAP_glb_camera;
 extern s32 FMAP_TaskPad(void);
 extern void FMAP_EncountHendou(s16 arg0, s16 arg1, s16 count, s16 flags);
 extern f32 FMAP_EncountRitsu(void);
-typedef struct FmapEncountTeam { u8 unk0; u8 unk1; u16 unk2[5]; s8 unkC; u8 unkD; } FmapEncountTeam;
 typedef struct FmapMapData { u8 pad0[0x10]; s8 type; s8 unk11; u8 pad12[0x6E]; s32 mdlList; s32 hitList; s32 unk88; s32 unk8C; s32 unk90; u8 pad94[4]; s8 objNum; s8 eventNum; s8 soundNum; u8 pad9B[5]; s16 width; s16 height; u8 padA4[4]; s16 grid[1]; } FmapMapData;
 typedef struct FmapEncArea { u32 tag; u8 pad4[0x16]; u16 unk1A; u8 pad1C[4]; f32 yMax; f32 yMin; f32 x; f32 z; f32 width; f32 depth; s16 unk38; s16 unk3A; } FmapEncArea;
 extern u16 FMAP_GetTikeiZokusei(f32 *pos);
@@ -2113,6 +2113,10 @@ extern void func_00567980(MsfMsgContext *ctx);
 extern void func_0056A5A0(MsfMsgContext *ctx);
 extern void func_00569848(MsfMsgContext *ctx);
 extern s32 func_0056AC28(MsfMsgContext *ctx);
+extern void func_005203F8(void);
+extern void func_00520C78(s32 arg0, s32 arg1);
+extern s32 FMAP_Encount(FmapEncountTeam *team);
+extern void func_00520C38(void);
 /* END */
 
 #endif
