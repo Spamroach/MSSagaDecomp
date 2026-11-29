@@ -21,7 +21,7 @@ Function counts at [c04939da](https://github.com/Spamroach/MSSagaRecomp/tree/c04
 
 **Readable C** includes merged definitions and committed staging files with a C implementation. **Verified matches** is the subset that passed the project's byte-for-byte check against the PS2 original, either in the merged module or as a standalone staging file. **Left to recover** counts functions still missing a C implementation. **Left to verify** counts all functions still missing a verified match, including those left to recover. See the [matching checker](decomp/tools/check.py).
 
-The combined `bmap` build matches 1,106 functions. Another 72 match when compiled individually, leaving 38 functions to verify. All 585 `sub` functions and all 53 `staff` functions match the retail binary.
+The combined `bmap` build matches 1,109 functions. Another 69 match when compiled individually, leaving 38 functions to verify. All 585 `sub` functions and all 53 `staff` functions match the retail binary.
 
 Codex is working on `bmap` while Claude works on `sento`. Once all 1,216 `bmap` routines match in the combined build, Codex will claim `fmap`.
 

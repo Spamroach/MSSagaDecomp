@@ -33158,7 +33158,29 @@ s32 MSF_MsgSetPosition(s32 msg, s16 x, s16 y)
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", MSF_MsgSetOffset);
+/* from ovl/bmap/work/recovered/MSF_MsgSetOffset.c */
+s32 MSF_MsgSetOffset(s32 msg, s16 offsetX, s16 offsetY, s16 unkAC, s16 unk46)
+{
+    MsfMsgContext *ctx;
+
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return 0;
+    }
+    if (offsetX >= 0) {
+        ctx->offsetX = offsetX;
+    }
+    if (offsetY >= 0) {
+        ctx->offsetY = offsetY;
+    }
+    if (unkAC >= 0) {
+        ctx->unkAC = unkAC * 2;
+    }
+    if (unk46 >= 0) {
+        ctx->unk46 = unk46;
+    }
+    return 1;
+}
 
 /* from ovl/bmap/work/recovered/MSF_MsgSetColor.c */
 MsfColor MSF_MsgSetColor(s32 msg, MsfColor color)
@@ -33191,7 +33213,36 @@ f32 MSF_MsgSetSpeed(s32 msg, f32 speed)
     return old;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", MSF_MsgSetPriority);
+/* from ovl/bmap/work/recovered/MSF_MsgSetPriority.c */
+u16 MSF_MsgSetPriority(s32 msg, u16 priority)
+{
+    MsfMsgContext *ctx;
+    u16 old;
+
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return 0;
+    }
+    old = ctx->priority;
+    ctx->priority = priority;
+    if (ctx->anim.state != -1) {
+        ctx->anim.form->alpha = priority - 1;
+        MSF_UpdateForm(ctx->anim.form, 0x08000000);
+    }
+    if (((MsfForm *)ctx->pgcur.obj)->parts != 0) {
+        ((MsfForm *)ctx->pgcur.obj)->alpha = ctx->anim.form->alpha + 1;
+        MSF_UpdateForm((MsfForm *)ctx->pgcur.obj, 0x08000000);
+    }
+    if (((MsfForm *)ctx->edcur.obj)->parts != 0) {
+        ((MsfForm *)ctx->edcur.obj)->alpha = ctx->anim.form->alpha + 1;
+        MSF_UpdateForm(((MsfForm *)ctx->edcur.obj), 0x08000000);
+    }
+    if (((MsfForm *)ctx->slcur.obj)->parts != 0) {
+        ((MsfForm *)ctx->slcur.obj)->alpha = ctx->anim.form->alpha + 1;
+        MSF_UpdateForm(((MsfForm *)ctx->slcur.obj), 0x08000000);
+    }
+    return old;
+}
 
 /* from ovl/bmap/work/recovered/MSF_MsgSetSpkColor.c */
 s32 MSF_MsgSetSpkColor(s32 msg, char *name)
@@ -33348,7 +33399,31 @@ s32 MSF_MsgTriggerAutoOn(s32 msg, u32 mask, s16 frames)
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", MSF_MsgSetFade);
+/* from ovl/bmap/work/recovered/MSF_MsgSetFade.c */
+s32 MSF_MsgSetFade(s32 msg, s32 fadeIn, f32 time)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
+
+    if (ctx == 0) {
+        return 0;
+    }
+    if (fadeIn) {
+        ctx->fadeIn = time;
+        if (time != 0.0f) {
+            ctx->attr |= 0x8000;
+        } else {
+            ctx->attr &= 0xFFFF7FFF;
+        }
+    } else {
+        ctx->fadeOut = time;
+        if (time != 0.0f) {
+            ctx->attr |= 0x4000;
+        } else {
+            ctx->attr &= 0xFFFFBFFF;
+        }
+    }
+    return 1;
+}
 
 /* from ovl/bmap/work/recovered/MSF_MsgGetSizeMax.c */
 s32 MSF_MsgGetSizeMax(s32 msg, s32 unused, s16 *width, s16 *height)
