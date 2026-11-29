@@ -21,7 +21,9 @@ Function counts at [c04939da](https://github.com/Spamroach/MSSagaRecomp/tree/c04
 
 **Readable C** includes merged definitions and committed staging files with a C implementation. **Verified matches** is the subset that passed the project's byte-for-byte check against the PS2 original, either in the merged module or as a standalone staging file. **Left to recover** counts functions still missing a C implementation. **Left to verify** counts all functions still missing a verified match, including those left to recover. See the [matching checker](decomp/tools/check.py).
 
-The combined `bmap` build matches 1,058 functions. Another 120 match when compiled individually, leaving 38 functions to verify. All 585 `sub` functions and all 53 `staff` functions match the retail binary.
+The combined `bmap` build matches 1,094 functions. Another 84 match when compiled individually, leaving 38 functions to verify. All 585 `sub` functions and all 53 `staff` functions match the retail binary.
+
+Codex is working on `bmap` while Claude works on `sento`. Once all 1,216 `bmap` routines match in the combined build, Codex will claim `fmap`.
 
 - **Title screen.** The last 34 routines in the title module have been matched. A match means the recovered C compiles to the same machine code as the original routine with the PS2 toolchain. [Title module source](decomp/ovl/title/src/)
 - **Main executable.** Recovered functions sit in their original order alongside assembly placeholders for unfinished routines. The font-loading code is one example where you can follow the original task setup in C. [Main game source](decomp/src/game.c)
