@@ -10027,7 +10027,23 @@ void FMAP_TaskSleepOff(void)
     D_00587F2F &= ~2;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_DisebleKorijyon);
+/* from ovl/bmap/work/n057/FMAP_DisebleKorijyon.c */
+/* Turns off the player's free movement: resets the move targets to the current state and takes over the start ids. */
+void FMAP_DisebleKorijyon(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    s16 i;
+
+    work->unk98 = work->unk90 = work->unk8C = work->unk48[0];
+    work->unk94 = -4.0f;
+    if (FMAP_ChkID(work->unk40[2]) == 0xD) {
+        work->unk98 = work->unk40[2];
+    } else {
+        for (i = 0; i < 1; i++) {
+            work->unk9A[i] = work->unk40[2 + i];
+        }
+    }
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_005378D0);
 
@@ -11958,7 +11974,33 @@ void FMAP_effect_task(void)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_effect_init);
+/* from ovl/bmap/work/n067/FMAP_effect_init.c */
+/* Starts the field-map effects of the current map (effect handle reset, per-map effect setup). */
+void FMAP_effect_init(void)
+{
+    ((FmapTaskWork *)FMAP_glb_task_info->state)->unkF2 = -1;
+    switch (FMAP_glb_player.unk4) {
+    case 0:
+        func_0053A328();
+        func_00539468();
+        break;
+    case 0x10F ... 0x116:
+    case 0x160 ... 0x162:
+        func_0053C738();
+        break;
+    case 0xA1 ... 0xA6:
+    case 0xDA:
+    case 0x118 ... 0x11F:
+    case 0x121 ... 0x125:
+    case 0x163 ... 0x165:
+        func_0053C920();
+        break;
+    case 0xE3:
+        D_0058ECF4 = 0;
+        break;
+    }
+    func_0053A0A0();
+}
 
 /* from ovl/bmap/work/n067/FMAP_effect_close.c */
 /* Shuts down the field-map effects of the current map. */
@@ -12024,17 +12066,124 @@ void FMAP_effect_DispOn(void)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0053C738);
+/* from ovl/bmap/work/n067/func_0053C738.c */
+/* Loads effect material 1 and, once it is ready, starts effect 1 as the map's current effect. */
+void func_0053C738(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    s32 handle;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0053C7D8);
+    switch (work->unkB6[1]) {
+    case 0:
+        MEFFECT_SozaiRegist(1);
+        work->unkB6[1] = 1;
+    case 1:
+        if (MEFFECT_SozaiGetStat(1) != 0) {
+            handle = MEFFECT_EffectStart(1);
+            work->unkB6[1] = 2;
+            work->unkA2[1]++;
+            work->unkF2 = handle;
+            MEFFECT_EffectGetWork((s16)handle)->unk1 = 3;
+        }
+        break;
+    case 2:
+        break;
+    }
+}
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0053C898);
+/* from ovl/bmap/work/n067/func_0053C7D8.c */
+/* Ends the map's current effect and queues its handle in the first free slot of the effect lists. */
+void func_0053C7D8(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    EvtSceneEffect *eff;
+    s32 i;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0053C8E0);
+    if (work->unkF2 != -1) {
+        eff = MEFFECT_EffectGetWork(work->unkF2);
+        if ((u8)(eff->unk0 + 2) >= 2) {
+            eff->unk0 = 0xFE;
+        }
+    }
+    for (i = 0; work->unkCA[i] != -2; i++) {
+    }
+    work->unkCA[i] = work->unkF2;
+    work->unkDE[i] = 1;
+    work->unkF2 = -1;
+}
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0053C920);
+/* from ovl/bmap/work/n067/func_0053C898.c */
+/* Hides the map's current effect. */
+void func_0053C898(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0053CA10);
+    if (work->unkF2 != -1) {
+        *(s8 *)&MEFFECT_EffectGetWork(work->unkF2)->unk1 = -1;
+    }
+}
+
+/* from ovl/bmap/work/n067/func_0053C8E0.c */
+/* Shows the map's current effect again. */
+void func_0053C8E0(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+
+    if (work->unkF2 != -1) {
+        MEFFECT_EffectGetWork(work->unkF2)->unk1 = 3;
+    }
+}
+
+/* from ovl/bmap/work/n067/func_0053C920.c */
+/* Loads effect material 2, starts effect 2 and keeps it placed 3.5 above the camera's target. */
+void func_0053C920(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    EvtSceneEffect *eff;
+    s32 handle;
+
+    switch (work->unkB6[2]) {
+    case 0:
+        MEFFECT_SozaiRegist(2);
+        work->unkB6[2] = 1;
+    case 1:
+        if (MEFFECT_SozaiGetStat(2) == 0) {
+            break;
+        }
+        work->unkB6[2] = 2;
+        work->unkA2[2]++;
+        handle = MEFFECT_EffectStart(2);
+        work->unkF2 = handle;
+        MEFFECT_EffectGetWork((s16)handle)->unk1 = 0;
+    case 2:
+        eff = MEFFECT_EffectGetWork(work->unkF2);
+        eff->quat[0] = FMAP_glb_camera.unk20[0];
+        eff->quat[1] = FMAP_glb_camera.unk20[1] + 3.5f;
+        eff->quat[2] = FMAP_glb_camera.unk20[2];
+        eff->quat[3] = 1.0f;
+        break;
+    }
+}
+
+/* from ovl/bmap/work/recovered/func_0053CA10.c */
+void func_0053CA10(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    EvtSceneEffect *eff;
+    s32 i;
+
+    if (work->unkF2 != -1) {
+        eff = MEFFECT_EffectGetWork(work->unkF2);
+        if ((u8)(eff->unk0 + 2) >= 2) {
+            eff->unk0 = 0xFE;
+        }
+    }
+    for (i = 0; work->unkCA[i] != -2; i++) {
+    }
+    work->unkCA[i] = work->unkF2;
+    work->unkDE[i] = 2;
+    work->unkF2 = -1;
+}
 
 /* from ovl/bmap/work/recovered/func_0053CAD0.c */
 void func_0053CAD0(void)
