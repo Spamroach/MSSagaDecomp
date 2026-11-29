@@ -2,7 +2,6 @@
 #include "game_decls.h"
 #include "sento_decls.h"
 /* decls */
-typedef struct EvpfPachiFace { s32 faceNo; s16 state; s16 unk6; u16 flags; s16 wait; s32 face; s16 unk10; u16 anime; f32 duration; f32 time; } EvpfPachiFace;
 typedef struct EvpfFaceAnimeTrack { u8 pad0[4]; u16 offset; u8 isPos; u8 index; } EvpfFaceAnimeTrack;
 typedef struct EvpfFaceAnimeData { u8 pad0[0x10]; EvpfFaceAnimeTrack track[20]; } EvpfFaceAnimeData;
 extern s32 func_0();

@@ -152,9 +152,8 @@ s32 Naibu_GetItemKosu(u16 item)
 
 /* from ovl/sento/work/q0001/Naibu_ItemZogen.c */
 /* Adds num (may be negative) to the owned count of an item (99 at most) and keeps the item list in step: a new item goes into the first free slot, an item that runs out is taken out and the list closed up. */
-void Naibu_ItemZogen(s32 itemArg, s32 num)
+void Naibu_ItemZogen(u16 itemNo, s32 num)
 {
-    u16 itemNo = itemArg;
     s32 i;
     s32 j;
     s32 total;
@@ -3257,7 +3256,7 @@ void func_0051D7E0(Task *task)
                 work->unk3E = -1;
             }
             if (SEM_GetSentoEnshutsuPlayStat() == 0 && DISC_ReadEndChk(work->unk9) == 1 && EVMF_IsUseMsg() != 0) {
-                ((s32 (*)(s32))EVMF_SetPriority)(0x80); /* returns a value in the original; the merged definition is void */
+                EVMF_SetPriority(0x80);
                 work->unk3E = 0;
                 work->state = 3;
             }
@@ -4017,8 +4016,10 @@ void func_0051D7E0(Task *task)
         }
         flag = 0;
         for (i = 0; i < 8; i++) {
+            u8 kind;
             act = &actionResult[i];
-            if (act->kind == 8 || (act->kind == 2 && act->waza == 0x3A) || (act->kind == 4 && act->waza == 0x374)) {
+            kind = act->kind;
+            if (kind == 8 || (kind == 2 && act->waza == 0x3A) || (kind == 4 && act->waza == 0x374)) {
                 if (act->chara[0] >= 6) {
                     no = work->unk2;
                     flag = 1;
@@ -4027,7 +4028,7 @@ void func_0051D7E0(Task *task)
                     flag = 2;
                 }
                 for (j = 0; j < no; j++) {
-                    if (act->hit[act->chara[j + 1]].result == 9 || act->hit[act->chara[j + 1]].result == 0x1F) {
+                    if (act->hit[act->chara[j + 1]][0] == 9 || act->hit[act->chara[j + 1]][0] == 0x1F) {
                         break;
                     }
                 }
@@ -4811,7 +4812,7 @@ void SentoNaibu_Init(void)
         }
         D_005DD850[i] = 0;
         for (j = 0; j < 10; j++) {
-            D_005DD880[i][j] = 0;
+            D_005DD880[i * 10 + j] = 0;
         }
     }
     for (i = 0; i < 5; i++) {
@@ -6274,7 +6275,7 @@ s32 SentoNaibu_SentoTokushuChk(u8 id, s8 kind)
         return D_005DD850[slot] & (1 << kind);
     }
     kind -= 19;
-    return D_005DD880[0][slot * 10 + kind] != 0;
+    return D_005DD880[slot * 10 + kind] != 0;
 }
 
 /* from ovl/sento/work/q0006/SentoNaibu_SetSentoTokushu.c */
@@ -6310,14 +6311,14 @@ s32 SentoNaibu_SetSentoTokushu(u8 id, s8 kind)
     case 23:
         kind -= 19;
         idx = slot * 10 + kind;
-        D_005DD880[0][idx] = 6;
+        D_005DD880[idx] = 6;
         return 1;
     case 20:
     case 22:
     case 24:
         kind -= 19;
         idx = slot * 10 + kind;
-        D_005DD880[0][idx] = 2;
+        D_005DD880[idx] = 2;
         return 1;
     default:
         for (;;) {
@@ -6357,33 +6358,33 @@ s32 SentoNaibu_SentoTokushuKaijyo(u8 id, s8 kind)
         return SentoNaibu_SetMsJyotaiKaijyo(id, 16);
     case 20:
     case 22:
-        if (D_005DD880[0][row + no] == 0) {
+        if (D_005DD880[row + no] == 0) {
             return 0;
         }
-        D_005DD880[0][row + no] = 0;
+        D_005DD880[row + no] = 0;
         return 1;
     case 21:
-        if (D_005DD880[0][row + no] != 0) {
+        if (D_005DD880[row + no] != 0) {
             SentoNaibu_SetMsJyotaiKaijyo(id, 16);
             SentoNaibu_SetMsJyotaiKaijyo(id, 8);
-            D_005DD880[0][row + no] = 0;
+            D_005DD880[row + no] = 0;
             return 1;
         }
         return 0;
     case 23:
-        if (D_005DD880[0][row + no] != 0) {
+        if (D_005DD880[row + no] != 0) {
             SentoNaibu_SetMsJyotaiKaijyo(id, 16);
             SentoNaibu_SetMsJyotaiKaijyo(id, 12);
             SentoNaibu_SetMsJyotaiKaijyo(id, 8);
-            D_005DD880[0][row + 23] = 0; /* sic: clears an entry of the next unit */
+            D_005DD880[row + 23] = 0; /* sic: clears an entry of the next unit */
             return 1;
         }
         return 0;
     case 24:
-        if (D_005DD880[0][row + no] == 0) {
+        if (D_005DD880[row + no] == 0) {
             return 0;
         }
-        D_005DD880[0][row + no] = 0;
+        D_005DD880[row + no] = 0;
         return 1;
     default:
         for (;;) {
@@ -6988,8 +6989,8 @@ void SentoNaibu_JyotaiJikko(void)
             }
         }
         for (j = 0; j < 10; j++) {
-            if (D_005DD880[slot][j] != 0) {
-                if (--D_005DD880[slot][j] == 0) {
+            if (D_005DD880[slot * 10 + j] != 0) {
+                if (--D_005DD880[slot * 10 + j] == 0) {
                     SentoNaibu_SentoTokushuKaijyo(i, j + 0x13);
                 }
             }
@@ -7564,7 +7565,7 @@ void func_00525BD0(void)
 /* Builds an enemy's melee/ranged weapon lists from its MS parts (usable with its charge), shuffles equal-cost ones and picks the list with the dearest weapon. */
 void func_005263D0(BlgEnemy *e, s32 msNo)
 {
-    s32 saved[6];
+    BlgWeapon saved[6];
     s8 keys[6];
     s8 order[6];
     BlgWeaponList *list;
@@ -7630,7 +7631,7 @@ void func_005263D0(BlgEnemy *e, s32 msNo)
         for (j = 0; j < list->count; j++) {
             keys[j] = entry[j].charge;
             order[j] = j;
-            saved[j] = *(s32 *)&entry[j];
+            saved[j] = entry[j];
         }
         BLGF_InsSortS8(keys, order, list->count, 0);
         for (n = 1; n < list->count && keys[0] == keys[n]; n++) {
@@ -7642,7 +7643,7 @@ void func_005263D0(BlgEnemy *e, s32 msNo)
             order[j] = tmp;
         }
         for (j = 0; j < list->count; j++) {
-            *(s32 *)&entry[j] = saved[order[j]];
+            entry[j] = saved[order[j]];
         }
         if (best < entry[0].charge) {
             best = entry[0].charge;
@@ -9473,7 +9474,61 @@ done:
     return 1;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", BLGF_LogicGetUsableCharge);
+/* from ovl/sento/work/q0045/BLGF_LogicGetUsableCharge.c */
+/* Picks how much charge an enemy will use this turn from its charge rule; -1 means it skips charging. */
+s32 BLGF_LogicGetUsableCharge(BlgEnemy *e)
+{
+    BlgChargeRule *rule;
+    s32 kind;
+    s32 percent;
+    s32 high;
+    s32 low;
+    s32 charge;
+
+    kind = e->unk44;
+    if (e->unk45 == 0) {
+        return 0;
+    }
+    if (BLGV_man->turn >= 2) {
+        if (kind == 6) {
+            kind = 0;
+        } else if (kind == 7) {
+            kind = 1;
+        }
+    }
+    if (kind == 8 && e->nowCharge >= e->maxWeaponCharge) {
+        kind = 0;
+    }
+    rule = &D_0058FD08[kind];
+    e->chargeKind = kind;
+    if (e->nowCharge < e->maxCharge) {
+        percent = rule->base - e->nowCharge * rule->step;
+        percent += ((BlgSaveLayout *)BLGV_save)->chargeBonus[e->id];
+        if (percent >= 100) {
+            percent = 100;
+        }
+        if (BLGF_PercentTest(100, percent) == 1) {
+            ((BlgSaveLayout *)BLGV_save)->chargeBonus[e->id] = 0;
+            return -1;
+        }
+        ((BlgSaveLayout *)BLGV_save)->chargeBonus[e->id] = percent;
+    }
+    low = rule->low;
+    if (low == 0) {
+        return e->nowCharge;
+    }
+    high = rule->high;
+    if (high == 0) {
+        high = e->nowCharge;
+    } else if (high < 0) {
+        high = e->nowCharge - high;
+    }
+    charge = BLGF_Rand((high - low < 4) ? low : high - 3, high);
+    if (e->nowCharge < e->maxCharge) {
+        return charge;
+    }
+    return e->nowCharge;
+}
 
 /* from ovl/sento/work/q0045/func_00529E70.c */
 /* Logic pattern: when the enemy's HP rate is low enough, by chance uses a technique of list 11 (own-side ones first). */
@@ -11337,7 +11392,7 @@ void SES_PlayStartBattle(u8 scene)
     SesMainWork *work = (SesMainWork *)D_005950B4->state;
     SesAnimSlot *slot;
     SesAnimSlot *req;
-    SesBattleInfo *info;
+    SesEnshutsuEntry *info;
     s32 i;
 
     work->step = 1;
@@ -11357,17 +11412,17 @@ void SES_PlayStartBattle(u8 scene)
         }
     }
     info = &D_005DFD28[D_005DFD10[scene]];
-    if (info->unk4 == 0x2A || info->unk4 == 0x4C) {
+    if (info->kind == 0x2A || info->kind == 0x4C) {
         D_005E0E9C = D_005997C8[info->unk6];
         D_005E0EA4 = D_005E0EA0 = 0.0f;
         for (i = 0; i < 11; i++) {
             D_005E0EA8[i] = 0;
         }
-    } else if (info->unk4 == 0x5E) {
+    } else if (info->kind == 0x5E) {
         if (info->unk6 == 0x42) {
             D_005E0E9C = D_00599BE8;
         } else {
-            D_005E0E9C = D_00599BC8[info->unk6 - 0x28].unk0;
+            D_005E0E9C = D_00599BC8[(info->unk6 - 0x28) * 2];
         }
         D_005E0EA4 = D_005E0EA0 = 0.0f;
         for (i = 0; i < 11; i++) {
@@ -12255,7 +12310,7 @@ void SES_OpeningEnshutsuDataMake(void)
     u8 off = 0;
 
     header = D_005DFD10;
-    entry = (SesEnshutsuEntry *)D_005DFD28;
+    entry = D_005DFD28;
     effect = D_005DE7D8;
     count = 0;
     *header++ = 0;
@@ -12477,8 +12532,8 @@ void SES_WinningEnshutsuDataMake(void)
  * The per-unit tables are reached through their own pointers (set up before the fill loop). */
 void SES_KotaiEnshutsuDataCnv(u8 unitA, u8 unitB)
 {
-    SentoActResultInit *result = (SentoActResultInit *)actionResult;
-    SentoActResultInit *next = result + 1;
+    SentoActResult *result = actionResult;
+    SentoActResult *next = result + 1;
     SentoActU8Table *hit = (SentoActU8Table *)result->hit;
     SentoActU8Table *unkED = (SentoActU8Table *)result->unkED;
     SentoActS32Table *unk174 = (SentoActS32Table *)result->unk174;
@@ -12545,8 +12600,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
     u8 *cntUser;
     u16 *countp;
     SesEnshutsuEntry *e;
-    SesActResult *cr;
-    SesActResult *act;
+    SentoActResult *cr;
+    SentoActResult *act;
     GlbRecBFA8 *rec;
     SesSkillAnim *tbl;
     u8 j;
@@ -12578,7 +12633,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
     countp = D_005DFD10;
     *countp++ = 0;
     e = D_005DFD28;
-    act = (SesActResult *)actionResult;
+    act = actionResult;
     cntUser = counterUser;
     for (p = 0; p < 100; p++, e++) {
         e->unk0 = 0;
@@ -12610,13 +12665,13 @@ u32 SES_EnshutsuSaiseDataCnv(void)
             waza = act->waza;
             e->unk6 = waza;
             e->unk8 = 0;
-            if (act->result[tgt][0] != 0x1F) {
+            if (act->hit[tgt][0] != 0x1F) {
                 r = GLB_DATA->unkBFA8[GLB_DATA->unk22FC[waza & 0x7FFF].unk20].unkF;
                 if (r < 5 || r == 0x1B || r == 0x1C || r == 0x23) {
                     for (; (tgt = act->target[t]) != 0xFF; t++) {
-                        hits = act->hitNum[t];
-                        if (act->result[attacker][0] != 0xFF && act->counter[0] != 0xFF
-                            && act->result[act->counter[0]][0] == 0x1C) {
+                        hits = act->unk12[t];
+                        if (act->hit[attacker][0] != 0xFF && act->unk1D[0] != 0xFF
+                            && act->hit[act->unk1D[0]][0] == 0x1C) {
                             e->target = tgt;
                             e->unit = attacker;
                             e->kind = 0x65;
@@ -12628,9 +12683,9 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             e->unk18 = act->unk38;
                             e->charge = act->unk32;
                             e++;
-                            e->unit = act->counter[j];
+                            e->unit = act->unk1D[j];
                             e->target = attacker;
-                            shot1 = skCounterShotWeapon[act->counter[j]];
+                            shot1 = skCounterShotWeapon[act->unk1D[j]];
                             e->unk8 = 0x1F;
                             wno = shot1 & 0x7FFF;
                             e->unk6 = shot1;
@@ -12653,15 +12708,15 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             e->unk10 = act->unk384[e->unit][j];
                             e->unk12 = act->unkED[e->unit][j];
                             count++;
-                            e->unk14 = act->unk510[e->unit][j];
-                            e->unk18 = act->unk720[e->unit][j];
+                            e->unk14 = act->hp[e->unit][j];
+                            e->unk18 = act->tp[e->unit][j];
                             e->charge = act->unk48C[e->unit][j];
                             e++;
                             e->unit = attacker;
                             e->target = attacker;
-                            if (act->result[attacker][j] == 0x14) {
+                            if (act->hit[attacker][j] == 0x14) {
                                 e->kind = 0x1D;
-                            } else if (act->result[attacker][j] != 0x12 && act->result[attacker][j] != 0x13) {
+                            } else if (act->hit[attacker][j] != 0x12 && act->hit[attacker][j] != 0x13) {
                                 switch (rec->unk14 & 0x1F) {
                                 case 0:
                                     e->kind = 0x15;
@@ -12676,7 +12731,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                     e->kind = 0x14;
                                     break;
                                 }
-                                if (act->result[attacker][j] == 0xE) {
+                                if (act->hit[attacker][j] == 0xE) {
                                     e->unk0 |= 1;
                                 }
                             } else {
@@ -12695,7 +12750,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                     break;
                                 }
                                 e->unk0 |= 2;
-                                if (act->result[attacker][j] == 0x13) {
+                                if (act->hit[attacker][j] == 0x13) {
                                     e->unk0 |= 1;
                                 }
                             }
@@ -12704,8 +12759,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             count++;
                             e->unk10 = act->unk384[attacker][j];
                             e->unk12 = act->unkED[attacker][j];
-                            e->unk14 = act->unk510[attacker][j];
-                            e->unk18 = act->unk720[attacker][j];
+                            e->unk14 = act->hp[attacker][j];
+                            e->unk18 = act->tp[attacker][j];
                             e->charge = act->unk48C[attacker][j];
                             e->unk1C = act->unk828[attacker][j];
                             e->unk20 = act->unkA38[attacker][j];
@@ -12733,10 +12788,10 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                 e->kind = 0x70;
                             }
                             wno = e->unk6;
-                            if (act->result[tgt][j] == 0xE || act->result[tgt][j] == 0x13) {
+                            if (act->hit[tgt][j] == 0xE || act->hit[tgt][j] == 0x13) {
                                 e->unk0 |= 1;
                             }
-                            if (act->result[tgt][j] == 0x12 || act->result[tgt][j] == 0x13) {
+                            if (act->hit[tgt][j] == 0x12 || act->hit[tgt][j] == 0x13) {
                                 e->unk0 |= 2;
                             }
                             count++;
@@ -12749,19 +12804,19 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             e++;
                             e->unit = tgt;
                             e->target = tgt;
-                            if (act->result[tgt][j] == 0x14) {
+                            if (act->hit[tgt][j] == 0x14) {
                                 e->kind = 0x1D;
-                            } else if (act->result[tgt][j] == 0xF || act->result[tgt][j] == 0xC) {
+                            } else if (act->hit[tgt][j] == 0xF || act->hit[tgt][j] == 0xC) {
                                 e->kind = 0x28;
                             } else {
-                                if (act->result[tgt][j] != 0x12 && act->result[tgt][j] != 0x13) {
+                                if (act->hit[tgt][j] != 0x12 && act->hit[tgt][j] != 0x13) {
                                     if (side == 0) {
                                         e->kind = 0x12;
                                     } else {
                                         hitKind[0] = (side == 1) ? 0x13 : 0x74;
                                         e->kind = hitKind[0];
                                     }
-                                    if (act->result[tgt][j] == 0xE) {
+                                    if (act->hit[tgt][j] == 0xE) {
                                         e->unk0 |= 1;
                                     }
                                 } else {
@@ -12773,7 +12828,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                         e->kind = 0x78;
                                     }
                                     e->unk0 |= 2;
-                                    if (act->result[tgt][j] == 0x13) {
+                                    if (act->hit[tgt][j] == 0x13) {
                                         e->unk0 |= 1;
                                     }
                                 }
@@ -12783,8 +12838,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             e->unk10 = act->unk384[tgt][j];
                             count++;
                             e->unk12 = act->unkED[tgt][j];
-                            e->unk14 = act->unk510[tgt][j];
-                            e->unk18 = act->unk720[tgt][j];
+                            e->unk14 = act->hp[tgt][j];
+                            e->unk18 = act->tp[tgt][j];
                             e->charge = act->unk48C[tgt][j];
                             e->unk1C = act->unk828[tgt][j];
                             e->unk20 = act->unkA38[tgt][j];
@@ -12794,13 +12849,13 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                         isCounter = 0;
                         cr = &counterResult[i][ci];
                         if (ci < *cntUser && cr->unit == tgt) {
-                            if (cr->result[tgt][ci] != 0xFF && cr->counter[0] != 0xFF
-                                && cr->result[cr->counter[0]][0] == 0x1B) {
-                                hits = cr->hitNum[ci];
+                            if (cr->hit[tgt][ci] != 0xFF && cr->unk1D[0] != 0xFF
+                                && cr->hit[cr->unk1D[0]][0] == 0x1B) {
+                                hits = cr->unk12[ci];
                                 for (j = 0; j < hits; j++) {
-                                    e->unit = cr->counter[j];
+                                    e->unit = cr->unk1D[j];
                                     e->target = tgt;
-                                    shot2 = skCounterShotWeapon[cr->counter[j]];
+                                    shot2 = skCounterShotWeapon[cr->unk1D[j]];
                                     e->unk8 = 0x1D;
                                     wno = shot2 & 0x7FFF;
                                     e->unk6 = shot2;
@@ -12823,15 +12878,15 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                     e->unk10 = cr->unk384[e->unit][j];
                                     e->unk12 = cr->unkED[e->unit][j];
                                     count++;
-                                    e->unk14 = cr->unk510[e->unit][j];
-                                    e->unk18 = cr->unk720[e->unit][j];
+                                    e->unk14 = cr->hp[e->unit][j];
+                                    e->unk18 = cr->tp[e->unit][j];
                                     e->charge = cr->unk48C[e->unit][j];
                                     e++;
                                     e->unit = tgt;
                                     e->target = tgt;
-                                    if (cr->result[tgt][j] == 0x14) {
+                                    if (cr->hit[tgt][j] == 0x14) {
                                         e->kind = 0x1D;
-                                    } else if (cr->result[tgt][j] != 0x12 && cr->result[tgt][j] != 0x13) {
+                                    } else if (cr->hit[tgt][j] != 0x12 && cr->hit[tgt][j] != 0x13) {
                                         switch (rec->unk14 & 0x1F) {
                                         case 0:
                                             e->kind = 0x15;
@@ -12846,7 +12901,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                             e->kind = 0x14;
                                             break;
                                         }
-                                        if (cr->result[tgt][j] == 0xE) {
+                                        if (cr->hit[tgt][j] == 0xE) {
                                             e->unk0 |= 1;
                                         }
                                     } else {
@@ -12865,7 +12920,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                             break;
                                         }
                                         e->unk0 |= 2;
-                                        if (cr->result[tgt][j] == 0x13) {
+                                        if (cr->hit[tgt][j] == 0x13) {
                                             e->unk0 |= 1;
                                         }
                                     }
@@ -12874,8 +12929,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                     count++;
                                     e->unk10 = cr->unk384[tgt][j];
                                     e->unk12 = cr->unkED[tgt][j];
-                                    e->unk14 = cr->unk510[tgt][j];
-                                    e->unk18 = cr->unk720[tgt][j];
+                                    e->unk14 = cr->hp[tgt][j];
+                                    e->unk18 = cr->tp[tgt][j];
                                     e->charge = cr->unk48C[tgt][j];
                                     e->unk1C = cr->unk828[tgt][j];
                                     e->unk20 = cr->unkA38[tgt][j];
@@ -12900,21 +12955,21 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                 e++;
                                 e->unit = attacker;
                                 e->target = attacker;
-                                if (cr->result[attacker][0] == 0x14) {
+                                if (cr->hit[attacker][0] == 0x14) {
                                     e->kind = 0x1D;
-                                } else if (cr->result[attacker][0] == 0xF || cr->result[attacker][0] == 0xC) {
+                                } else if (cr->hit[attacker][0] == 0xF || cr->hit[attacker][0] == 0xC) {
                                     e->kind = 0x29;
                                 } else {
-                                    if (cr->result[attacker][0] == 0x12 || cr->result[attacker][0] == 0x13) {
+                                    if (cr->hit[attacker][0] == 0x12 || cr->hit[attacker][0] == 0x13) {
                                         e->kind = 0x45;
                                         isCounter = 1;
                                         e->unk0 |= 2;
-                                        if (cr->result[attacker][0] == 0x13) {
+                                        if (cr->hit[attacker][0] == 0x13) {
                                             e->unk0 |= 1;
                                         }
                                     } else {
                                         e->kind = 0x13;
-                                        if (cr->result[attacker][0] == 0xE) {
+                                        if (cr->hit[attacker][0] == 0xE) {
                                             e->unk0 |= 1;
                                         }
                                     }
@@ -12925,8 +12980,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                 ci++;
                                 e->unk10 = cr->unk384[attacker][0];
                                 e->unk12 = cr->unkED[attacker][0];
-                                e->unk14 = cr->unk510[attacker][0];
-                                e->unk18 = cr->unk720[attacker][0];
+                                e->unk14 = cr->hp[attacker][0];
+                                e->unk18 = cr->tp[attacker][0];
                                 e->charge = cr->unk48C[attacker][0];
                                 e->unk1C = cr->unk828[attacker][0];
                                 e->unk20 = cr->unkA38[attacker][0];
@@ -12935,12 +12990,12 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             }
                         }
                         if (isCounter == 0 && (act->waza < 0x34F || act->waza > 0x352) && ci != 0) {
-                            if ((cr->result[attacker][0] == 0x12 || cr->result[attacker][0] == 0x13) && attacker < 6) {
+                            if ((cr->hit[attacker][0] == 0x12 || cr->hit[attacker][0] == 0x13) && attacker < 6) {
                                 e->kind = 0x1B;
                                 e->unit = attacker;
                                 e->target = attacker;
                                 e->unk0 |= 2;
-                                if (cr->result[attacker][0] == 0x13) {
+                                if (cr->hit[attacker][0] == 0x13) {
                                     e->unk0 |= 1;
                                 }
                                 e++;
@@ -12950,9 +13005,9 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                     }
                 } else {
                     for (; (tgt = act->target[t]) != 0xFF; t++) {
-                        hits = act->hitNum[t];
-                        if (act->result[attacker][0] != 0xFF && act->counter[0] != 0xFF
-                            && act->result[act->counter[0]][0] == 0x1D) {
+                        hits = act->unk12[t];
+                        if (act->hit[attacker][0] != 0xFF && act->unk1D[0] != 0xFF
+                            && act->hit[act->unk1D[0]][0] == 0x1D) {
                             e->unit = attacker;
                             e->target = tgt;
                             e->kind = 0x65;
@@ -12964,9 +13019,9 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             e->unk18 = act->unk38;
                             e->charge = act->unk32;
                             e++;
-                            e->unit = act->counter[j];
+                            e->unit = act->unk1D[j];
                             e->target = attacker;
-                            shot3 = skCounterShotWeapon[act->counter[j]];
+                            shot3 = skCounterShotWeapon[act->unk1D[j]];
                             e->unk8 = 0x21;
                             wno = shot3 & 0x7FFF;
                             e->unk6 = shot3;
@@ -12989,15 +13044,15 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             e->unk10 = act->unk384[e->unit][j];
                             e->unk12 = act->unkED[e->unit][j];
                             count++;
-                            e->unk14 = act->unk510[e->unit][j];
-                            e->unk18 = act->unk720[e->unit][j];
+                            e->unk14 = act->hp[e->unit][j];
+                            e->unk18 = act->tp[e->unit][j];
                             e->charge = act->unk48C[e->unit][j];
                             e++;
                             e->unit = attacker;
                             e->target = attacker;
-                            if (act->result[attacker][j] == 0x14) {
+                            if (act->hit[attacker][j] == 0x14) {
                                 e->kind = 0x1D;
-                            } else if (act->result[attacker][j] != 0x12 && act->result[attacker][j] != 0x13) {
+                            } else if (act->hit[attacker][j] != 0x12 && act->hit[attacker][j] != 0x13) {
                                 switch (rec->unk14 & 0x1F) {
                                 case 0:
                                     e->kind = 0x15;
@@ -13012,7 +13067,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                     e->kind = 0x14;
                                     break;
                                 }
-                                if (act->result[attacker][j] == 0xE) {
+                                if (act->hit[attacker][j] == 0xE) {
                                     e->unk0 |= 1;
                                 }
                             } else {
@@ -13032,7 +13087,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                     break;
                                 }
                                 e->unk0 |= 2;
-                                if (act->result[attacker][j] == 0x13) {
+                                if (act->hit[attacker][j] == 0x13) {
                                     e->unk0 |= 1;
                                 }
                             }
@@ -13041,8 +13096,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             count++;
                             e->unk10 = act->unk384[attacker][j];
                             e->unk12 = act->unkED[attacker][j];
-                            e->unk14 = act->unk510[attacker][j];
-                            e->unk18 = act->unk720[attacker][j];
+                            e->unk14 = act->hp[attacker][j];
+                            e->unk18 = act->tp[attacker][j];
                             e->charge = act->unk48C[attacker][j];
                             e->unk1C = act->unk828[attacker][j];
                             e->unk20 = act->unkA38[attacker][j];
@@ -13071,10 +13126,10 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                     e->kind = side == 0 ? 6 : 0x71;
                                     break;
                                 }
-                                if (act->result[tgt][j] == 0xE || act->result[tgt][j] == 0x13) {
+                                if (act->hit[tgt][j] == 0xE || act->hit[tgt][j] == 0x13) {
                                     e->unk0 |= 1;
                                 }
-                                if (act->result[tgt][j] == 0x12 || act->result[tgt][j] == 0x13) {
+                                if (act->hit[tgt][j] == 0x12 || act->hit[tgt][j] == 0x13) {
                                     e->unk0 |= 2;
                                 }
                                 count++;
@@ -13087,12 +13142,12 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                 e++;
                                 e->unit = tgt;
                                 e->target = tgt;
-                                if (act->result[tgt][j] == 0x14) {
+                                if (act->hit[tgt][j] == 0x14) {
                                     e->kind = 0x1D;
-                                } else if (act->result[tgt][j] == 0xF || act->result[tgt][j] == 0xC) {
+                                } else if (act->hit[tgt][j] == 0xF || act->hit[tgt][j] == 0xC) {
                                     e->kind = 0x27;
                                 } else {
-                                    if (act->result[tgt][j] != 0x12 && act->result[tgt][j] != 0x13) {
+                                    if (act->hit[tgt][j] != 0x12 && act->hit[tgt][j] != 0x13) {
                                         switch (rec->unk14 & 0x1F) {
                                         case 0:
                                             e->kind = side == 0 ? 0x15 : 0x76;
@@ -13107,7 +13162,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                             e->kind = side == 0 ? 0x14 : 0x75;
                                             break;
                                         }
-                                        if (act->result[tgt][j] == 0xE) {
+                                        if (act->hit[tgt][j] == 0xE) {
                                             e->unk0 |= 1;
                                         }
                                     } else {
@@ -13127,12 +13182,12 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                             break;
                                         }
                                         e->unk0 |= 2;
-                                        if (act->result[tgt][j] == 0x13) {
+                                        if (act->hit[tgt][j] == 0x13) {
                                             e->unk0 |= 1;
                                         }
                                     }
                                 }
-                                if (act->result[tgt][j] == 0xE || act->result[tgt][j] == 0x13) {
+                                if (act->hit[tgt][j] == 0xE || act->hit[tgt][j] == 0x13) {
                                     e->unk0 |= 1;
                                 }
                                 e->unk6 = wno;
@@ -13140,8 +13195,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                 e->unk10 = act->unk384[tgt][j];
                                 count++;
                                 e->unk12 = act->unkED[tgt][j];
-                                e->unk14 = act->unk510[tgt][j];
-                                e->unk18 = act->unk720[tgt][j];
+                                e->unk14 = act->hp[tgt][j];
+                                e->unk18 = act->tp[tgt][j];
                                 e->charge = act->unk48C[tgt][j];
                                 e->unk1C = act->unk828[tgt][j];
                                 e->unk20 = act->unkA38[tgt][j];
@@ -13185,7 +13240,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
             }
             break;
         case 2:
-            if (act->result[attacker][0] != 0x1F) {
+            if (act->hit[attacker][0] != 0x1F) {
                 if (GLB_DATA->unk116D8[act->waza].unk1A == 1) {
                     e->unit = attacker;
                     e->kind = 0x5E;
@@ -13219,7 +13274,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                     e++;
                     m = 0;
                     for (t = 0; t < 11 && (tgt = act->target[t]) != 0xFF; t++) {
-                        if (act->result[tgt][0] == 0x16) {
+                        if (act->hit[tgt][0] == 0x16) {
                             list[m++] = tgt;
                         }
                     }
@@ -13234,7 +13289,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                         } else {
                             e->kind = 0x43;
                         }
-                        if (act->result[tgt][0] == 0x13) {
+                        if (act->hit[tgt][0] == 0x13) {
                             e->unk0 |= 1;
                         }
                         e->unk6 = act->waza;
@@ -13243,8 +13298,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                         count++;
                         e->unk10 = act->unk384[tgt][j];
                         e->unk12 = act->unkED[tgt][0];
-                        e->unk14 = act->unk510[tgt][j];
-                        e->unk18 = act->unk720[tgt][j];
+                        e->unk14 = act->hp[tgt][j];
+                        e->unk18 = act->tp[tgt][j];
                         e->charge = act->unk48C[tgt][0];
                         e->unk1C = act->unk828[tgt][j];
                         e->unk20 = act->unkA38[tgt][j];
@@ -13307,7 +13362,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                     }
                     n = t;
                     for (t = 0; t < n; t++) {
-                        hits = act->hitNum[t];
+                        hits = act->unk12[t];
                         tgt = act->target[t];
                         for (j = 0; j < hits; j++) {
                             e->unit = tgt;
@@ -13315,12 +13370,12 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             switch (GLB_DATA->unk116D8[act->waza].unk1A) {
                             case 0:
                             case 2:
-                                if (act->result[tgt][j] == 0x16) {
+                                if (act->hit[tgt][j] == 0x16) {
                                     e->kind = (n < 2) ? 0x21 : (t + 1 == n) ? 0x34 : 0x33;
                                 } else {
                                     e->kind = (n < 2) ? 0x20 : (t + 1 != n) ? 0x31 : 0x32;
                                 }
-                                if (act->result[tgt][j] == 0xE || act->result[tgt][j] == 0x13) {
+                                if (act->hit[tgt][j] == 0xE || act->hit[tgt][j] == 0x13) {
                                     e->unk0 |= 1;
                                 }
                                 break;
@@ -13368,8 +13423,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             e->unk10 = act->unk384[tgt][j];
                             count++;
                             e->unk12 = act->unkED[tgt][j];
-                            e->unk14 = act->unk510[tgt][j];
-                            e->unk18 = act->unk720[tgt][j];
+                            e->unk14 = act->hp[tgt][j];
+                            e->unk18 = act->tp[tgt][j];
                             e->charge = act->unk48C[tgt][j];
                             e->unk1C = act->unk828[tgt][j];
                             e->unk20 = act->unkA38[tgt][j];
@@ -13408,12 +13463,12 @@ u32 SES_EnshutsuSaiseDataCnv(void)
             break;
         case 3:
             sk = act->waza;
-            if (act->result[attacker][0] != 0x1F) {
+            if (act->hit[attacker][0] != 0x1F) {
                 if (!(attacker < 6) && sk >= 0x31) {
                     sk = D_00595DC0[sk - 0x31];
                 }
-                if (act->result[attacker][0] != 0xFF && act->counter[0] != 0xFF
-                    && (act->result[act->counter[0]][0] == 0x1C || act->result[act->counter[0]][0] == 0x1D)) {
+                if (act->hit[attacker][0] != 0xFF && act->unk1D[0] != 0xFF
+                    && (act->hit[act->unk1D[0]][0] == 0x1C || act->hit[act->unk1D[0]][0] == 0x1D)) {
                     e->target = tgt;
                     e->kind = 0x69;
                     e->unit = attacker;
@@ -13436,11 +13491,11 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                     } else if (SK_ChargeTypeCheck(sk, wsave, 2) == 1) {
                         e->unk8 = 0x21;
                     }
-                    e->unit = act->counter[0];
+                    e->unit = act->unk1D[0];
                     e->target = attacker;
-                    e->unk6 = skCounterShotWeapon[act->counter[0]];
-                    e->unit = act->counter[0];
-                    shot4 = skCounterShotWeapon[act->counter[0]];
+                    e->unk6 = skCounterShotWeapon[act->unk1D[0]];
+                    e->unit = act->unk1D[0];
+                    shot4 = skCounterShotWeapon[act->unk1D[0]];
                     wno = shot4 & 0x7FFF;
                     e->unk6 = shot4;
                     rec = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[wno].unk20];
@@ -13462,15 +13517,15 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                     count++;
                     e->unk10 = act->unk384[e->unit][j];
                     e->unk12 = act->unkED[e->unit][j];
-                    e->unk14 = act->unk510[e->unit][j];
-                    e->unk18 = act->unk720[e->unit][j];
+                    e->unk14 = act->hp[e->unit][j];
+                    e->unk18 = act->tp[e->unit][j];
                     e->charge = act->unk48C[e->unit][j];
                     e++;
                     e->unit = attacker;
                     e->target = attacker;
-                    if (act->result[attacker][j] == 0x14) {
+                    if (act->hit[attacker][j] == 0x14) {
                         e->kind = 0x1D;
-                    } else if (act->result[attacker][j] != 0x12 && act->result[attacker][j] != 0x13) {
+                    } else if (act->hit[attacker][j] != 0x12 && act->hit[attacker][j] != 0x13) {
                         switch (rec->unk14 & 0x1F) {
                         case 0:
                             e->kind = 0x15;
@@ -13485,7 +13540,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             e->kind = 0x14;
                             break;
                         }
-                        if (act->result[attacker][j] == 0xE) {
+                        if (act->hit[attacker][j] == 0xE) {
                             e->unk0 |= 1;
                         }
                     } else {
@@ -13504,7 +13559,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             break;
                         }
                         e->unk0 |= 2;
-                        if (act->result[attacker][j] == 0x13) {
+                        if (act->hit[attacker][j] == 0x13) {
                             e->unk0 |= 1;
                         }
                     }
@@ -13513,8 +13568,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                     e->unkC = act->unk174[attacker][j];
                     e->unk10 = act->unk384[attacker][j];
                     e->unk12 = act->unk28;
-                    e->unk14 = act->unk510[attacker][j];
-                    e->unk18 = act->unk720[attacker][j];
+                    e->unk14 = act->hp[attacker][j];
+                    e->unk18 = act->tp[attacker][j];
                     e->charge = act->unk32;
                     e->unk1C = act->unk828[attacker][j];
                     e->unk20 = act->unkA38[attacker][j];
@@ -13690,8 +13745,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             e->unkC = act->unk174[tgt][0];
                             e->unk10 = act->unk384[tgt][0];
                             e->unk12 = act->unkED[tgt][0];
-                            e->unk14 = act->unk510[tgt][0];
-                            e->unk18 = act->unk720[tgt][0];
+                            e->unk14 = act->hp[tgt][0];
+                            e->unk18 = act->tp[tgt][0];
                             e->charge = act->unk48C[tgt][0];
                             e->unk1C = act->unk828[tgt][0];
                             e->unk20 = act->unkA38[tgt][0];
@@ -13707,7 +13762,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                         }
                     }
                 }
-                if (act->result[tgt][0] == 0xE || act->result[tgt][0] == 0x13) {
+                if (act->hit[tgt][0] == 0xE || act->hit[tgt][0] == 0x13) {
                     e->unk0 |= 1;
                 }
                 for (t = 0; t < 11; t++) {
@@ -13718,10 +13773,10 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                 n = t;
                 kakuto = 0;
                 for (t = 0; t < n; t++) {
-                    hits = act->hitNum[t];
+                    hits = act->unk12[t];
                     tgt = act->target[t];
                     for (j = 0; j < hits; j++) {
-                        if (act->result[tgt][j] == 0x12 || act->result[tgt][j] == 0x13) {
+                        if (act->hit[tgt][j] == 0x12 || act->hit[tgt][j] == 0x13) {
                             e->unit = tgt;
                             e->target = tgt;
                             if (n == 1) {
@@ -13735,7 +13790,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                 e->kind = 0x43;
                             }
                             e->unk0 |= 2;
-                            if (act->result[attacker][j] == 0x13) {
+                            if (act->hit[attacker][j] == 0x13) {
                                 e->unk0 |= 1;
                             }
                             e->unk6 = act->waza;
@@ -13744,8 +13799,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                             e->unk10 = act->unk384[tgt][j];
                             count++;
                             e->unk12 = act->unkED[tgt][j];
-                            e->unk14 = act->unk510[tgt][j];
-                            e->unk18 = act->unk720[tgt][j];
+                            e->unk14 = act->hp[tgt][j];
+                            e->unk18 = act->tp[tgt][j];
                             e->charge = act->unk48C[tgt][j];
                             e->unk1C = act->unk828[tgt][j];
                             e->unk20 = act->unkA38[tgt][j];
@@ -13760,12 +13815,12 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                         isCounter = 0;
                         cr = &counterResult[i][ci];
                         if (ci < *cntUser && cr->unit == tgt) {
-                            if (cr->result[tgt][ci] != 0xFF) {
-                                hits = cr->hitNum[ci];
+                            if (cr->hit[tgt][ci] != 0xFF) {
+                                hits = cr->unk12[ci];
                                 for (j = 0; j < hits; j++) {
-                                    e->unit = cr->counter[j];
+                                    e->unit = cr->unk1D[j];
                                     e->target = tgt;
-                                    shot5 = skCounterShotWeapon[cr->counter[j]];
+                                    shot5 = skCounterShotWeapon[cr->unk1D[j]];
                                     e->unk8 = 0x1D;
                                     wno = shot5 & 0x7FFF;
                                     e->unk6 = shot5;
@@ -13788,13 +13843,13 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                     e->unk10 = cr->unk384[e->unit][j];
                                     e->unk12 = cr->unkED[e->unit][j];
                                     count++;
-                                    e->unk14 = cr->unk510[e->unit][j];
-                                    e->unk18 = cr->unk720[e->unit][j];
+                                    e->unk14 = cr->hp[e->unit][j];
+                                    e->unk18 = cr->tp[e->unit][j];
                                     e->charge = cr->unk48C[e->unit][j];
                                     e++;
                                     e->unit = tgt;
                                     e->target = tgt;
-                                    if (cr->result[tgt][j] != 0x12 && cr->result[tgt][j] != 0x13) {
+                                    if (cr->hit[tgt][j] != 0x12 && cr->hit[tgt][j] != 0x13) {
                                         switch (rec->unk14 & 0x1F) {
                                         case 0:
                                             e->kind = 0x15;
@@ -13809,7 +13864,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                             e->kind = 0x14;
                                             break;
                                         }
-                                        if (cr->result[tgt][j] == 0xE) {
+                                        if (cr->hit[tgt][j] == 0xE) {
                                             e->unk0 |= 1;
                                         }
                                     } else {
@@ -13828,7 +13883,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                             break;
                                         }
                                         e->unk0 |= 2;
-                                        if (cr->result[tgt][j] == 0x13) {
+                                        if (cr->hit[tgt][j] == 0x13) {
                                             e->unk0 |= 1;
                                         }
                                     }
@@ -13837,8 +13892,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                     count++;
                                     e->unk10 = cr->unk384[tgt][j];
                                     e->unk12 = cr->unkED[tgt][j];
-                                    e->unk14 = cr->unk510[tgt][j];
-                                    e->unk18 = cr->unk720[tgt][j];
+                                    e->unk14 = cr->hp[tgt][j];
+                                    e->unk18 = cr->tp[tgt][j];
                                     e->charge = cr->unk48C[tgt][j];
                                     e->unk1C = cr->unk828[tgt][j];
                                     e->unk20 = cr->unkA38[tgt][j];
@@ -13862,17 +13917,17 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                 e++;
                                 e->unit = attacker;
                                 e->target = attacker;
-                                if (cr->result[attacker][0] == 0x14) {
+                                if (cr->hit[attacker][0] == 0x14) {
                                     e->kind = 0x1D;
-                                } else if (cr->result[attacker][0] == 0xF || cr->result[attacker][0] == 0xC) {
+                                } else if (cr->hit[attacker][0] == 0xF || cr->hit[attacker][0] == 0xC) {
                                     e->kind = 0x29;
-                                } else if (cr->result[attacker][0] == 0x12 || cr->result[attacker][0] == 0x13) {
+                                } else if (cr->hit[attacker][0] == 0x12 || cr->hit[attacker][0] == 0x13) {
                                     e->kind = 0x45;
                                     isCounter = 1;
                                 } else {
                                     e->kind = 0x13;
                                 }
-                                if (cr->result[attacker][0] == 0xE || cr->result[attacker][0] == 0x13) {
+                                if (cr->hit[attacker][0] == 0xE || cr->hit[attacker][0] == 0x13) {
                                     e->unk0 |= 1;
                                 }
                                 e->unk6 = wno;
@@ -13880,8 +13935,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                                 count++;
                                 e->unk10 = cr->unk384[attacker][0];
                                 e->unk12 = cr->unkED[attacker][0];
-                                e->unk14 = cr->unk510[attacker][0];
-                                e->unk18 = cr->unk720[attacker][0];
+                                e->unk14 = cr->hp[attacker][0];
+                                e->unk18 = cr->tp[attacker][0];
                                 e->charge = cr->unk48C[attacker][0];
                                 e->unk1C = cr->unk828[attacker][0];
                                 e->unk20 = cr->unkA38[attacker][0];
@@ -13893,7 +13948,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                         if (isCounter == 0 && kakuto == 0) {
                             e->unit = attacker;
                             e->target = attacker;
-                            if (ci == 0 || !(cr->result[attacker][0] == 0x12 || cr->result[attacker][0] == 0x13) || attacker < 6) {
+                            if (ci == 0 || !(cr->hit[attacker][0] == 0x12 || cr->hit[attacker][0] == 0x13) || attacker < 6) {
                                 e->kind = 0x2B;
                             }
                             e++;
@@ -13960,7 +14015,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
             }
             n = t;
             for (t = 0; t < n; t++) {
-                hits = act->hitNum[t];
+                hits = act->unk12[t];
                 tgt = act->target[t];
                 for (j = 0; j < hits; j++) {
                     e->unit = tgt;
@@ -14007,8 +14062,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                     e->unk10 = act->unk384[tgt][j];
                     count++;
                     e->unk12 = act->unkED[tgt][j];
-                    e->unk14 = act->unk510[tgt][j];
-                    e->unk18 = act->unk720[tgt][j];
+                    e->unk14 = act->hp[tgt][j];
+                    e->unk18 = act->tp[tgt][j];
                     e->charge = act->unk48C[tgt][j];
                     e->unk1C = act->unk828[tgt][j];
                     e->unk20 = act->unkA38[tgt][j];
@@ -14025,8 +14080,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
             e->unk10 = act->unk384[attacker][0];
             count++;
             e->unk12 = act->unkED[attacker][0];
-            e->unk14 = act->unk510[attacker][0];
-            e->unk18 = act->unk720[attacker][0];
+            e->unk14 = act->hp[attacker][0];
+            e->unk18 = act->tp[attacker][0];
             e->charge = act->unk48C[attacker][0];
             e->unk24 = act->unk3C[attacker];
             D_005E0CD0[attacker] = 1;
@@ -14040,8 +14095,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
             count++;
             e->unk10 = act->unk384[attacker][0];
             e->unk12 = act->unkED[attacker][0];
-            e->unk14 = act->unk510[attacker][0];
-            e->unk18 = act->unk720[attacker][0];
+            e->unk14 = act->hp[attacker][0];
+            e->unk18 = act->tp[attacker][0];
             e->charge = act->unk48C[attacker][0];
             e->unk24 = act->unk3C[attacker];
             e++;
@@ -14053,9 +14108,9 @@ u32 SES_EnshutsuSaiseDataCnv(void)
             e->unkC = act->unk174[attacker][0];
             e->unk10 = act->unk384[attacker][0];
             e->unk12 = act->unkED[attacker][0];
-            e->unk14 = act->unk510[attacker][0];
+            e->unk14 = act->hp[attacker][0];
             count++;
-            e->unk18 = act->unk720[attacker][0];
+            e->unk18 = act->tp[attacker][0];
             count++;
             e->charge = act->unk48C[attacker][0];
             e->unk24 = act->unk3C[attacker];
@@ -14066,8 +14121,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
             e->unkC = act->unk174[tgt][0];
             e->unk10 = act->unk384[tgt][0];
             e->unk12 = act->unkED[tgt][0];
-            e->unk14 = act->unk510[tgt][0];
-            e->unk18 = act->unk720[tgt][0];
+            e->unk14 = act->hp[tgt][0];
+            e->unk18 = act->tp[tgt][0];
             e->charge = act->unk48C[tgt][0];
             e->unk24 = act->unk3C[tgt];
             e++;
@@ -14083,7 +14138,7 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                 attacker = act->target[t];
                 e->unit = attacker;
                 e->target = attacker;
-                if (act->result[attacker][0] == 8) {
+                if (act->hit[attacker][0] == 8) {
                     if (t + 1 == n) {
                         e->kind = 0x48;
                     } else if (t == 0) {
@@ -14098,8 +14153,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
                 e->unkC = act->unk174[attacker][0];
                 e->unk10 = act->unk384[attacker][0];
                 e->unk12 = act->unkED[attacker][0];
-                e->unk14 = act->unk510[attacker][0];
-                e->unk18 = act->unk720[attacker][0];
+                e->unk14 = act->hp[attacker][0];
+                e->unk18 = act->tp[attacker][0];
                 e->charge = act->unk48C[attacker][0];
                 e->unk24 = act->unk3C[attacker];
                 e++;
@@ -14114,14 +14169,14 @@ u32 SES_EnshutsuSaiseDataCnv(void)
             count++;
             e->unk10 = act->unk384[attacker][0];
             e->unk12 = act->unkED[attacker][0];
-            e->unk14 = act->unk510[attacker][0];
-            e->unk18 = act->unk720[attacker][0];
+            e->unk14 = act->hp[attacker][0];
+            e->unk18 = act->tp[attacker][0];
             e->charge = act->unk48C[attacker][0];
             e->unk24 = act->unk3C[attacker];
             e++;
             break;
         }
-        if (act->result[attacker][1] == 0x20) {
+        if (act->hit[attacker][1] == 0x20) {
             e->kind = 0x6E;
             e->unit = attacker;
             e->target = attacker;
@@ -14129,8 +14184,8 @@ u32 SES_EnshutsuSaiseDataCnv(void)
             count++;
             e->unk10 = act->unk384[attacker][1];
             e->unk12 = act->unkED[attacker][1];
-            e->unk14 = act->unk510[attacker][1];
-            e->unk18 = act->unk720[attacker][1];
+            e->unk14 = act->hp[attacker][1];
+            e->unk18 = act->tp[attacker][1];
             e->charge = act->unk48C[attacker][1];
             e->unk1C |= 1;
             e->unk24 = act->unk3C[attacker] | 1;
@@ -16958,11 +17013,180 @@ void func_0053B400(u8 slot)
     }
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0053BA10);
+/* from ovl/sento/work/q0048/func_0053BA10.c */
+/* Adds the animation files needed by one performance entry (looked up by its kind) to the load list; returns the new count. */
+s32 func_0053BA10(SesEnshutsuData *data, s32 count, u8 no)
+{
+    u16 type;
+    u16 fileNo;
+    s32 i;
+    s32 j;
+    s32 result;
+    u8 mask;
+    u8 ofs;
+    s16 signedNo;
+    GlbRec1BAE8 *ms;
+    SesAnimSlot *slot;
+    s32 limit;
+
+    type = D_0059B058[data->kind];
+    if (type == 0xFFF9) {
+        type = 0xFFFF;
+        if (data->attacker >= 6
+            && (GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[data->attacker - 6].unk0].unk2].unk12 & 1)) {
+            if (data->kind != 0x2D && data->kind != 0x43 && data->kind != 0x44) {
+                type = 0xFFFB;
+            }
+        }
+    }
+    if (type == 0xFFFF) {
+        return count;
+    }
+    if (type == 0xFFFC) {
+        type = func_0053D9F8(data->attacker, data->tech, data->unk8);
+    } else if (type == 0xFFFB) {
+        result = 0;
+        for (i = 0; i < no; i++) {
+            for (j = 0; j < 11 && actionResult[i].target[j] != 0xFF; j++) {
+                if (actionResult[i].target[j] == data->attacker && (actionResult[i].unk828[data->attacker][0] & 0x800004)) {
+                    result = 1;
+                } else if (counterResult[i][j].unit == data->attacker && (counterResult[i][j].unk828[data->attacker][0] & 0x800004)) {
+                    result = 1;
+                }
+            }
+            if (actionResult[i].unit == data->attacker) {
+                if (actionResult[i].kind == 5
+                    || (actionResult[i].kind == 3 && (actionResult[i].waza == 0xF || actionResult[i].waza == 0x5B)
+                        && actionResult[i].hit[actionResult[i].unit][0] != 0x1F)) {
+                    result = 2;
+                } else if (actionResult[i].kind == 3 && actionResult[i].waza == 0x2A
+                           && actionResult[i].hit[actionResult[i].unit][0] != 0x1F) {
+                    result = 3;
+                }
+            }
+        }
+        if (result == 2) {
+            type = 0xA;
+        } else if (result == 3) {
+            type = 0xD;
+        } else {
+            type = 0x12;
+        }
+    } else if (type == 0xFFFA) {
+        type = D_00595CE0[data->tech];
+        if (type == 0xFFFC) {
+            type = func_0053D9F8(data->attacker, data->unk8, 0);
+        }
+    }
+
+    for (i = 0; i < 3 && D_00595750[type][i].unk2 != 0xFFFF; i++) {
+        fileNo = D_005954F2[D_00595750[type][i].unk2].unk0;
+        if (type == 0x1A) {
+            if (data->kind != 0x4C) {
+                if (data->attacker < 6) {
+                    ofs = GLB_DATA->unk1880[GLB_DATA->unkB90[GLB_DATA->unkB89[data->attacker]].unk0].unkF;
+                } else {
+                    ofs = GLB_DATA->unk144C8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[data->attacker - 6].unk0].unk4].unkE;
+                }
+                fileNo += ofs;
+            } else {
+                fileNo += 5;
+            }
+        } else if (type == 0x23 || type == 0x1E) {
+            if (data->tech & 0x8000) {
+                fileNo += 10;
+            } else {
+                signedNo = fileNo;
+                fileNo = signedNo + ((s8)D_00595338[GLB_DATA->unk22FC[data->tech & 0x7FFF].unk20] - 1);
+            }
+        }
+        slot = D_005E1084;
+        j = 0x21;
+        while (j < D_005E0ED8 + 0x21 && fileNo != slot->fileNo) {
+            j++;
+            slot++;
+        }
+        if (j == D_005E0ED8 + 0x21) {
+            slot->unk0 = data->attacker;
+            slot->fileNo = fileNo;
+            D_005E0ED8++;
+            D_005DEC90[count++] = fileNo;
+        }
+    }
+
+    if (data->kind == 0x2A) {
+        mask = 0;
+        if (data->attacker < 6) {
+            for (i = 0; i < 2; i++) {
+                if (((u16 *)&D_005E0FF8)[i] != 0xFFFF) {
+                    ms = &GLB_DATA->unk1BAE8[((u16 *)&D_005E0FF8)[i]];
+                    if ((ms->unk3A[4] == 0xFFFF || ms->unk3A[3] == 0xFFFF || ms->unk3A[5] == 0xFFFF)
+                        && D_005960F0[ms->unk3A[0] - 0x10C] != 0xFF) {
+                        mask |= 1 << (i + 1);
+                    } else {
+                        mask |= 1;
+                    }
+                } else {
+                    mask |= 1;
+                }
+            }
+        } else {
+            mask = 1;
+        }
+        if (mask & 1) {
+            fileNo = D_0059553E;
+            slot = D_005E1084;
+            j = 0x21;
+            while (j < D_005E0ED8 + 0x21 && fileNo != slot->fileNo) {
+                j++;
+                slot++;
+            }
+            if (j == D_005E0ED8 + 0x21) {
+                slot->unk0 = data->attacker;
+                slot->fileNo = fileNo;
+                D_005E0ED8++;
+                D_005DEC90[count++] = fileNo;
+            }
+        }
+        if (mask & 2) {
+            ms = &GLB_DATA->unk1BAE8[D_005E0FF8.unk0];
+            fileNo = D_005962F8[D_005960F0[ms->unk3A[0] - 0x10C]][6].unk2;
+            slot = D_005E1084;
+            limit = D_005E0ED8 + 0x21;
+            for (j = 0x21; j < limit; j++, slot++) {
+                if (fileNo == slot->fileNo) {
+                    break;
+                }
+            }
+            if (j == D_005E0ED8 + 0x21) {
+                slot->unk0 = data->attacker;
+                slot->fileNo = fileNo;
+                D_005E0ED8++;
+                D_005DEC90[count++] = fileNo;
+            }
+        }
+        if (mask & 4) {
+            ms = &GLB_DATA->unk1BAE8[D_005E0FF8.unk2];
+            fileNo = D_005962F8[D_005960F0[ms->unk3A[0] - 0x10C]][6].unk2;
+            slot = D_005E1084;
+            limit = D_005E0ED8 + 0x21;
+            for (j = 0x21; j < limit; j++, slot++) {
+                if (fileNo == slot->fileNo) {
+                    break;
+                }
+            }
+            if (j == D_005E0ED8 + 0x21) {
+                slot->unk0 = data->attacker;
+                slot->fileNo = fileNo;
+                D_005E0ED8++;
+                D_005DEC90[count++] = fileNo;
+            }
+        }
+    }
+    return count;
+}
 
 /* from ovl/sento/work/q0049/func_0053C2E8.c */
-#define ACT_VIEW (((SentoActResultTable *)actionResult)->act)
-#define COUNTER_VIEW (((SentoCounterTable *)counterResult)->act)
 /* Enemy-MS version of func_0053BA10: adds the animation files one performance entry needs to the load list; returns the new count. */
 s32 func_0053C2E8(SesEnshutsuData *data, s32 count, u8 no)
 {
@@ -16995,20 +17219,20 @@ s32 func_0053C2E8(SesEnshutsuData *data, s32 count, u8 no)
     } else if (type == 0xFFF7) {
         result = 0;
         for (i = 0; i < no; i++) {
-            for (j = 0; j < 11 && ACT_VIEW[i].target[j].unit != 0xFF; j++) {
-                if (ACT_VIEW[i].target[j].unit == data->attacker && (ACT_VIEW[i].unk828[data->attacker][0] & 0x800004)) {
+            for (j = 0; j < 11 && actionResult[i].target[j] != 0xFF; j++) {
+                if (actionResult[i].target[j] == data->attacker && (actionResult[i].unk828[data->attacker][0] & 0x800004)) {
                     result = 1;
-                } else if (COUNTER_VIEW[i][j].unit == data->attacker && (COUNTER_VIEW[i][j].unk828[data->attacker][0] & 0x800004)) {
+                } else if (counterResult[i][j].unit == data->attacker && (counterResult[i][j].unk828[data->attacker][0] & 0x800004)) {
                     result = 1;
                 }
             }
-            if (ACT_VIEW[i].unit == data->attacker) {
-                if (ACT_VIEW[i].kind == 5
-                    || (ACT_VIEW[i].kind == 3 && (ACT_VIEW[i].waza == 0xF || ACT_VIEW[i].waza == 0x5B)
-                        && ACT_VIEW[i].hit[ACT_VIEW[i].unit].result != 0x1F)) {
+            if (actionResult[i].unit == data->attacker) {
+                if (actionResult[i].kind == 5
+                    || (actionResult[i].kind == 3 && (actionResult[i].waza == 0xF || actionResult[i].waza == 0x5B)
+                        && actionResult[i].hit[actionResult[i].unit][0] != 0x1F)) {
                     result = 2;
-                } else if (ACT_VIEW[i].kind == 3 && ACT_VIEW[i].waza == 0x2A
-                           && ACT_VIEW[i].hit[ACT_VIEW[i].unit].result != 0x1F) {
+                } else if (actionResult[i].kind == 3 && actionResult[i].waza == 0x2A
+                           && actionResult[i].hit[actionResult[i].unit][0] != 0x1F) {
                     result = 3;
                 }
             }
@@ -17043,11 +17267,11 @@ s32 func_0053C2E8(SesEnshutsuData *data, s32 count, u8 no)
         }
         slot = D_005E1084;
         j = 0x21;
-        while (j < (u8)D_005E0ED8 + 0x21 && fileNo != slot->fileNo) {
+        while (j < D_005E0ED8 + 0x21 && fileNo != slot->fileNo) {
             j++;
             slot++;
         }
-        if (j == (u8)D_005E0ED8 + 0x21) {
+        if (j == D_005E0ED8 + 0x21) {
             slot->unk0 = data->attacker;
             slot->fileNo = fileNo;
             D_005E0ED8++;
@@ -17060,11 +17284,11 @@ s32 func_0053C2E8(SesEnshutsuData *data, s32 count, u8 no)
         fileNo = D_0059553E;
         slot = D_005E1084;
         j = 0x21;
-        while (j < (u8)D_005E0ED8 + 0x21 && fileNo != slot->fileNo) {
+        while (j < D_005E0ED8 + 0x21 && fileNo != slot->fileNo) {
             j++;
             slot++;
         }
-        if (j == (u8)D_005E0ED8 + 0x21) {
+        if (j == D_005E0ED8 + 0x21) {
             slot->unk0 = data->attacker;
             slot->fileNo = fileNo;
             D_005E0ED8++;
@@ -18244,9 +18468,9 @@ void func_0053EF68(SesMainWork *work)
         }
         do {
             work->unkB = D_005DFD28[work->unk8].unit;
-            work->unkC = D_0059B960[D_005DFD28[work->unk8].unk4];
+            work->unkC = D_0059B960[D_005DFD28[work->unk8].kind];
             work->unkA = 1;
-            kind = D_005DFD28[work->unk8].unk4;
+            kind = D_005DFD28[work->unk8].kind;
             end = D_0059B660[kind + 1].start;
             for (act = D_0059B660[kind].start; act < end; act++) {
                 if (D_005E1119 == 0xFF) {
@@ -18271,26 +18495,26 @@ void func_0053EF68(SesMainWork *work)
                 node->unk1 = 0;
                 node->unit = D_005DFD28[work->unk8].unit;
                 node->target = D_005DFD28[work->unk8].target;
-                node->kind = D_005DFD28[work->unk8].unk4;
+                node->kind = D_005DFD28[work->unk8].kind;
                 node->unk6 = D_005DFD28[work->unk8].unk6;
                 node->unk8 = D_005DFD28[work->unk8].unk8;
                 node->entryNo = work->unk8;
-                node->startFrame = D_0059B660[D_005DFD28[work->unk8].unk4].frame + D_005E1C85;
+                node->startFrame = D_0059B660[D_005DFD28[work->unk8].kind].frame + D_005E1C85;
                 node->actionNo = act;
                 if (node->kind == 0x1D) {
-                    prevKind = D_005DFD28[work->unk8 - 1].unk4;
+                    prevKind = D_005DFD28[work->unk8 - 1].kind;
                     if (prevKind == 4) {
                         node->startFrame = D_0059B660[18].frame + D_005E1C85;
                     } else if (prevKind == 5) {
                         node->startFrame = D_0059B660[19].frame + D_005E1C85;
                     }
                 }
-                if (node->kind == 0x17 && D_005DFD28[work->unk8 - 1].unk4 == 5) {
+                if (node->kind == 0x17 && D_005DFD28[work->unk8 - 1].kind == 5) {
                     node->startFrame = D_0059B660[19].frame + D_005E1C85;
                 }
                 D_005E1118++;
             }
-            if (!D_0059B660[D_005DFD28[work->unk8].unk4].chain) {
+            if (!D_0059B660[D_005DFD28[work->unk8].kind].chain) {
                 break;
             }
             work->unk8++;
@@ -18333,11 +18557,2678 @@ void func_0053EF68(SesMainWork *work)
     }
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0053FAD0);
+/* from ovl/sento/work/q0051/func_0053FAD0.c */
+/* Battle action node: runs one unit's performance step (camera, sound, effects, motion, damage numbers,
+ * status windows), waits for it to finish and then unlinks the node from the action queue. */
+void func_0053FAD0(u8 no)
+{
+    s8 msList[16];
+    s8 charaList[16];
+    s16 dmg[12];
+    B3dV3d dirA;
+    B3dV3d dirB;
+    f32 scale[3];
+    B3dV3d tmp;
+    u8 color[4];
+    s32 args[1];
+    s32 i;
+    u8 slot;
+    s32 j;
+    s32 h;
+    s32 isTeki;
+    s32 multi;
+    u8 delay;
+    u8 interval;
+    u8 lastRnd;
+    u16 type;
+    s32 dmgSum;
+    s32 dmgCnt;
+    SesEffectPattern *pat;
+    SesActionCmd *cmd;
+    SesEnshutsuEntry *entry;
+    SesActionNode *node;
+    SesUnitEffect *eff;
+    SesUnitEffect *unitEff;
+    GlbRec1BAE8 *tms;
+    GlbRecBFA8 *item;
+    B3dModel *model;
+    B3dModel *model2;
+    B3dModel *shadow;
+    B3dRwMatrix *mat;
+    SesActionNode *p;
+    u16 camera;
+    u8 camTarget;
+    s8 camMode;
+    u8 attacker;
+    u8 prevUnit;
+    u8 hits;
+    u8 count;
+    u8 reps;
+    u8 frames;
+    u8 rnd;
+    s32 variant;
+    s8 motion;
+    s32 mode;
+    s32 adj;
+    u16 se;
+    s16 base;
+    s16 rest;
+    u32 bit;
+    u8 n;
+    u8 side;
+    u8 nChara;
+    u8 st;
+    s32 done;
+    s32 zero = 0;
+    f32 ang;
+    void *sndAddr;
+    u8 msKind;
+    u16 motionNo;
+    SesModelEntry *ent;
+    B3dV3d *pos;
+    B3dV3d *pos1;
+    B3dV3d *pos2;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00544A00);
+    node = &D_005E1188[no];
+    eff = &D_005DE7D8[node->unit];
+    cmd = &D_0059B9E0[((u8 *)D_0059B960)[node->kind]];
+    entry = &D_005DFD28[node->entryNo];
+    switch (node->unk1) {
+    case 0:
+        eff->unk54 = 0;
+        if (node->startFrame > 0.0f) {
+            node->startFrame -= sesPlaySpeed;
+            return;
+        }
+        camera = cmd->camera;
+        if (D_005E1C83 == 1 && ((cmd->flags & 5) || node->kind == 0x27 || node->kind == 0x1D)) {
+            camera = 0xFFFF;
+        } else if (D_005E1C83 == 0
+                   && ((cmd->flags & 5) || node->kind == 0x27
+                       || (node->kind == 0x1D && D_005DFD28[node->entryNo - 1].kind != 4
+                           && D_005DFD28[node->entryNo - 1].kind != 0x6F && D_005DFD28[node->entryNo - 1].kind != 5))) {
+            camera = 0x18;
+            if (D_005DFD28[node->entryNo - 1].kind >= 0x6B && D_005DFD28[node->entryNo - 1].kind <= 0x6D) {
+                camera = 0x29;
+            }
+            prevUnit = D_005DFD28[node->entryNo - 1].unit;
+            if (prevUnit < 6) {
+                i = 0;
+                do {
+                    if (SES_MIKATA_MS(prevUnit).unk22[i].type == 0) {
+                        SEF_WeaponDispChange(prevUnit, GLB_DATA->unk22FC[SES_MIKATA_MS(prevUnit).unk22[i].part].unk20, 1, 0, 1);
+                        break;
+                    }
+                    i++;
+                } while (i < 6);
+                if (i == 6) {
+                    SEF_WeaponDispChange(prevUnit, 0xFFFF, 1, 0, 1);
+                }
+            } else if (func_0053D8D8(prevUnit) != 2) {
+                i = 0;
+                do {
+                    if (SES_TEKI_MS(prevUnit).unk22[i].type == 0) {
+                        SEF_WeaponDispChange(prevUnit, GLB_DATA->unk22FC[SES_TEKI_MS(prevUnit).unk22[i].part].unk20, 1, 0, 1);
+                        break;
+                    }
+                    i++;
+                } while (i < 6);
+                if (i == 6) {
+                    SEF_WeaponDispChange(prevUnit, 0xFFFF, 1, 0, 1);
+                }
+            }
+            if (prevUnit < 6 || func_0053D8D8(prevUnit) != 2) {
+                isTeki = 0;
+            } else {
+                isTeki = 1;
+            }
+            func_0053C930(prevUnit, D_0059C7F8[0][isTeki], 1, 0xFF);
+        } else if (node->kind == 0x1D && D_005DFD28[node->entryNo - 1].kind == 5) {
+            camera = 0xFFFF;
+        } else if (node->kind == 0x6E) {
+            if (!((D_005DFD28[node->entryNo - 1].kind >= 0x12 && D_005DFD28[node->entryNo - 1].kind <= 0x13)
+                  || D_005DFD28[node->entryNo - 1].kind == 0x17 || D_005DFD28[node->entryNo - 1].kind == 0x45
+                  || D_005DFD28[node->entryNo - 1].kind == 0x28
+                  || (D_005DFD28[node->entryNo - 2].kind == 4 && D_005DFD28[node->entryNo - 1].kind == 0x1D))) {
+                camera = 7;
+                model = B3D_GetModel(D_005DF058[node->unit].modelID);
+                if (!(model->unkE & 1)) {
+                    model->unkE |= 1;
+                    model2 = B3D_GetModel(D_005DEFB8[node->unit]);
+                    model2->unkE |= 1;
+                    func_0053EB28(node->unit, 1);
+                    if ((eff->flags & 1) && eff->effect[0] == 0xFF) {
+                        eff->effect[0] = SEF_FuncRgst(0x1E, node->unit, node->unit, 0, 0, 0, -1);
+                    }
+                    if ((eff->flags & 2) && eff->effect[1] == 0xFF) {
+                        eff->effect[1] = SEF_FuncRgst(0x1F, node->unit, node->unit, 0, 0, 0, -1);
+                    }
+                    if ((eff->flags & 4) && !(eff->flags & 2) && eff->effect[2] == 0xFF) {
+                        eff->effect[2] = SEF_FuncRgst(0x20, node->unit, node->unit, 0, 0, 0, -1);
+                    }
+                    if (node->unit < 6) {
+                        i = 0;
+                        do {
+                            if (SES_MIKATA_MS(node->unit).unk22[i].type == 0) {
+                                SEF_WeaponDispChange(node->unit, GLB_DATA->unk22FC[SES_MIKATA_MS(node->unit).unk22[i].part].unk20, 1, 0, 1);
+                                break;
+                            }
+                            i++;
+                        } while (i < 6);
+                        if (i == 6) {
+                            SEF_WeaponDispChange(node->unit, 0xFFFF, 1, 0, 1);
+                        }
+                    } else if (func_0053D8D8(node->unit) != 2) {
+                        i = 0;
+                        do {
+                            if (SES_TEKI_MS(node->unit).unk22[i].type == 0) {
+                                SEF_WeaponDispChange(node->unit, GLB_DATA->unk22FC[SES_TEKI_MS(node->unit).unk22[i].part].unk20, 1, 0, 1);
+                                break;
+                            }
+                            i++;
+                        } while (i < 6);
+                        if (i == 6) {
+                            SEF_WeaponDispChange(node->unit, 0xFFFF, 1, 0, 1);
+                        }
+                    }
+                    camera = 0x29;
+                }
+            } else {
+                camera = cmd->camera;
+            }
+        } else if ((node->kind == 0x17 || node->kind == 0x2D) && func_00553460(node->target, 1) == 1) {
+            camera = 0x13;
+        } else {
+            camera = cmd->camera;
+        }
+        if (D_005E1C84 == 1) {
+            SEC_SetCommandCamera();
+            D_005E1C84 = 0;
+        } else if (camera != 0xFFFF) {
+            if (cmd->camTarget == 1) {
+                camTarget = node->target;
+            } else if (cmd->camTarget == 2) {
+                if (node->unit <= 5) {
+                    camTarget = 0xB;
+                } else {
+                    camTarget = 0xC;
+                }
+            } else if (cmd->camTarget == 3) {
+                camTarget = node->target;
+            }
+            camMode = entry->unk0 & 1;
+            if (entry->unk0 & 2) {
+                camMode |= 2;
+            }
+            SEC_StartEnshutsuCamera(camera, node->unit, camTarget, (u16)node->unk6, camMode);
+        }
+        if (cmd->se == 0xFFFF) {
+        } else if (cmd->se == 0xFFFE) {
+            if (((u16)node->unk6 >= 0x28 && (u16)node->unk6 <= 0x2B) || (u16)node->unk6 == 0x42) {
+            } else if (D_00595E00[(u16)node->unk6] >= 1000) {
+                se = D_00595E00[(u16)node->unk6] - 1000;
+                if (D_005E0EB8[0].id == se && D_005E0EB8[0].owner == node->unit) {
+                    sndAddr = FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[0].id))));
+                    if (SNDDRV_RegistSndData_USR(D_005E0EB8[0].id, (u32)sndAddr, 0) == 0) {
+                        SNDDRV_StartSound(D_005E0EB8[0].id);
+                    }
+                } else if (D_005E0EB8[1].id == se && D_005E0EB8[1].owner == node->unit) {
+                    sndAddr = FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[1].id))));
+                    if (SNDDRV_RegistSndData_USR(D_005E0EB8[1].id, (u32)sndAddr, 0) == 0) {
+                        SNDDRV_StartSound(D_005E0EB8[1].id);
+                    }
+                }
+            } else {
+                func_00536820(D_00595E00[(u16)node->unk6], cmd->seArg);
+            }
+        } else if (cmd->se == 0xFFFD) {
+            if (D_00596050[(u16)node->unk6 - 0x354] >= 1000) {
+                se = D_00596050[(u16)node->unk6 - 0x354] - 1000;
+                if (D_005E0EB8[0].id == se && D_005E0EB8[0].owner == node->unit) {
+                    sndAddr = FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[0].id))));
+                    if (SNDDRV_RegistSndData_USR(D_005E0EB8[0].id, (u32)sndAddr, 0) == 0) {
+                        SNDDRV_StartSound(D_005E0EB8[0].id);
+                    }
+                } else if (D_005E0EB8[1].id == se && D_005E0EB8[1].owner == node->unit) {
+                    sndAddr = FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[1].id))));
+                    if (SNDDRV_RegistSndData_USR(D_005E0EB8[1].id, (u32)sndAddr, 0) == 0) {
+                        SNDDRV_StartSound(D_005E0EB8[1].id);
+                    }
+                }
+            } else {
+                func_00536820(D_00596050[(u16)node->unk6 - 0x354], cmd->seArg);
+            }
+        } else if (cmd->se == 0x11E) {
+            item = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[(u16)node->unk6 & 0x7FFF].unk20];
+            switch (item->unkF) {
+            case 0:
+            case 27:
+            case 28:
+            case 35:
+                func_00536820(0x11E, cmd->seArg);
+                break;
+            case 1:
+            case 2:
+                func_00536820(0x11B, cmd->seArg);
+                break;
+            case 3:
+                func_00536820(0x11C, cmd->seArg);
+                break;
+            case 4:
+                func_00536820(0x12E, cmd->seArg);
+                break;
+            }
+        } else if (cmd->se == 0x119) {
+            delay = cmd->seArg;
+            if (cmd->flags & 5) {
+                item = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[(u16)node->unk6 & 0x7FFF].unk20];
+                attacker = D_005DFD28[node->entryNo - 1].unit;
+                hits = item->unk1A;
+                if (D_005DFD28[node->entryNo - 1].kind >= 0x6B && D_005DFD28[node->entryNo - 1].kind <= 0x6D) {
+                    hits = 1;
+                }
+                if (attacker < 6 || func_0053D8D8(attacker) != 2) {
+                    motionNo = func_0053D9F8(attacker, (u16)node->unk6, 0);
+                    interval = D_005954F0[D_00595750[motionNo][1].unk2].unk0;
+                } else {
+                    tms = &SES_TEKI_MS(attacker);
+                    if (tms->unk22[0].type == 0) {
+                        adj = 1;
+                    } else {
+                        adj = 0;
+                    }
+                    for (i = 0; i < 6; i++) {
+                        if (tms->unk22[i].part == ((u16)node->unk6 & 0x7FFF)) {
+                            break;
+                        }
+                    }
+                    motionNo = i + 14 - adj;
+                    msKind = D_005960F0[tms->unk3A[0] - 0x10C];
+                    interval = D_005962F8[msKind][D_00595BB0[motionNo][1].unk2].unk0;
+                }
+                for (i = 0; i < hits; i++) {
+                    if (!(item->unk14 & 0x1F)) {
+                        func_00536820(0x11A, delay);
+                    } else {
+                        func_00536820(cmd->se, delay);
+                    }
+                    delay += interval;
+                }
+            } else {
+                item = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[(u16)node->unk6 & 0x7FFF].unk20];
+                if (!(item->unk14 & 0x1F)) {
+                    func_00536820(0x11A, cmd->seArg);
+                } else {
+                    func_00536820(cmd->se, cmd->seArg);
+                }
+            }
+        } else {
+            func_00536820(cmd->se, cmd->seArg);
+        }
+        if (cmd->flags & 0xE0) {
+            scale[0] = scale[1] = scale[2] = 1.0f;
+            color[0] = color[1] = color[2] = color[3] = 0xFF;
+            interval = 0;
+            delay = 0;
+            lastRnd = 0;
+            rnd = 0;
+            variant = 0;
+            hits = 1;
+            if (cmd->flags & 0x40) {
+                pat = &D_0059C380[(u16)node->unk6];
+            } else if (cmd->flags & 0x80) {
+                pat = &D_0059A1EC[(u16)node->unk6];
+            } else {
+                pat = &D_0059BF90[((u8 *)D_0059B960)[node->kind]];
+                if (cmd->flags & 0x200) {
+                    item = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[(u16)node->unk6 & 0x7FFF].unk20];
+                    scale[0] = scale[1] = (s16)item->unk18 / 10.0f;
+                    scale[2] = 1.0f;
+                }
+                if (cmd->flags & 5) {
+                    item = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[(u16)node->unk6 & 0x7FFF].unk20];
+                    attacker = D_005DFD28[node->entryNo - 1].unit;
+                    hits = item->unk1A;
+                    if (D_005DFD28[node->entryNo - 1].kind >= 0x6B && D_005DFD28[node->entryNo - 1].kind <= 0x6D) {
+                        hits = 1;
+                    }
+                    if (attacker < 6 || func_0053D8D8(attacker) != 2) {
+                        motionNo = func_0053D9F8(attacker, (u16)node->unk6, 0);
+                        interval = D_005954F0[D_00595750[motionNo][1].unk2].unk0;
+                    } else {
+                        tms = &SES_TEKI_MS(attacker);
+                        if (tms->unk22[0].type == 0) {
+                            adj = 1;
+                        } else {
+                            adj = 0;
+                        }
+                        for (i = 0; i < 6; i++) {
+                            if (tms->unk22[i].part == ((u16)node->unk6 & 0x7FFF)) {
+                                break;
+                            }
+                        }
+                        motionNo = i + 14 - adj;
+                        msKind = D_005960F0[tms->unk3A[0] - 0x10C];
+                        interval = D_005962F8[msKind][D_00595BB0[motionNo][1].unk2].unk0;
+                    }
+                    variant = 1;
+                } else {
+                    if (node->kind >= 0x4F && node->kind <= 0x51) {
+                        variant = 1;
+                    }
+                }
+            }
+            if (pat->tekiScale == 1 && node->unit >= 6) {
+                scale[0] = scale[1] = scale[2] = SES_TEKI_MS(node->unit).unk20 / 10.0f;
+            }
+            for (i = 0; i < 3 && pat->fx[i].kind != -1; i++) {
+                for (h = 0; h < hits; h++) {
+                    if (variant == 1) {
+                        do {
+                            rnd = D_0059C850[((RND_Godo0() >> 8) * 15) >> 24];
+                        } while (rnd == lastRnd);
+                        lastRnd = rnd;
+                    }
+                    SEF_FuncRgst2(pat->fx[i].kind + variant, node->unit, node->target, 0, scale, color, rnd,
+                                  pat->fx[i].delay + delay, pat->fx[i].arg);
+                    delay += interval;
+                }
+            }
+        } else {
+            pat = &D_0059BF90[((u8 *)D_0059B960)[node->kind]];
+        }
+        if (cmd->type == 2) {
+            if (node->unit >= 6 && (SES_TEKI_MS(node->unit).unk12 & 1)) {
+                eff->unk5C = 30.0f;
+                eff->unk0 |= 0x80;
+            } else {
+                if (node->unit >= 6 && SES_TEKI_MS(node->unit).unk20 >= 0xB) {
+                    if (func_0053D8D8(node->unit) != 2) {
+                        eff->unk5C = 51.0f;
+                    } else {
+                        tms = &SES_TEKI_MS(node->unit);
+                        msKind = D_005960F0[tms->unk3A[0] - 0x10C];
+                        eff->unk5C = D_005962F8[msKind][D_00595BB0[7][0].unk2].unk0;
+                        func_0053E708(node->unit, node->target, 0xB, eff->unk5C - 8.0f);
+                    }
+                } else {
+                    if ((node->kind >= 0x33 && node->kind <= 0x34) || node->kind == 0x43 || node->kind == 0x44) {
+                        eff->unk5C = D_0059C848[(RND_Godo0() >> 30) + 1];
+                    } else if (cmd->flags & 2) {
+                        eff->unk5C = 31.0f;
+                    } else if (cmd->flags & 4) {
+                        eff->unk5C = 11.0f;
+                    } else {
+                        eff->unk5C = D_0059C848[(RND_Godo0() >> 30) + 1];
+                    }
+                }
+                eff->unk60 = 0;
+            }
+            D_005E1C78[node->unit] |= 0x80;
+        } else {
+            eff->unk5C = pat->time;
+        }
+        if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+            isTeki = 0;
+        } else {
+            isTeki = 1;
+        }
+        if (cmd->motion >= 0) {
+            if (cmd->type == 8) {
+                if (D_005E0CE0[node->unit] == 1) {
+                    if (node->kind < 0x27 || node->kind > 0x29) {
+                        motion = 2;
+                    } else {
+                        motion = cmd->motion;
+                    }
+                } else if (D_005E0CE0[node->unit] == 2) {
+                    if (node->kind < 0x27 || node->kind > 0x29) {
+                        motion = 5;
+                    } else {
+                        motion = cmd->motion;
+                    }
+                } else {
+                    motion = cmd->motion;
+                }
+            } else if (cmd->motion == 10) {
+                motion = -1;
+                if (D_005E1C78[node->unit] & 1) {
+                    D_005E1C78[node->unit] = 0;
+                    motion = cmd->motion;
+                }
+            } else if (node->kind != 1 && cmd->motion == 0) {
+                if ((D_005E0CE0[node->unit] < 1 || D_005E0CE0[node->unit] > 2) && !(D_005E1C78[node->unit] & 1)) {
+                    motion = cmd->motion;
+                } else {
+                    motion = -1;
+                }
+            } else if (cmd->type == 2 && (eff->unk0 & 0x80)) {
+                if (node->kind != 0x2D && node->kind != 0x43 && node->kind != 0x44) {
+                    motion = 8;
+                    if (D_005E0CE0[node->unit] == 1) {
+                        motion = 2;
+                    }
+                } else {
+                    motion = -1;
+                    eff->unk5C = 1.0f;
+                }
+            } else if (entry->unkC == 25000 || (node->kind == 1 && !(eff->flags & 0xA) && eff->unkC == 7)) {
+                motion = -1;
+            } else {
+                motion = cmd->motion;
+            }
+            if (motion != -1) {
+                if (cmd->flags & 1) {
+                    item = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[(u16)node->unk6 & 0x7FFF].unk20];
+                    attacker = D_005DFD28[node->entryNo - 1].unit;
+                    hits = item->unk1A;
+                    if (D_005DFD28[node->entryNo - 1].kind >= 0x6B && D_005DFD28[node->entryNo - 1].kind <= 0x6D) {
+                        hits = 1;
+                    }
+                    if (attacker < 6 || func_0053D8D8(attacker) != 2) {
+                        motionNo = func_0053D9F8(attacker, (u16)node->unk6, 0);
+                        interval = D_005954F0[D_00595750[motionNo][1].unk2].unk0;
+                    } else {
+                        tms = &SES_TEKI_MS(attacker);
+                        if (tms->unk22[0].type == 0) {
+                            adj = 1;
+                        } else {
+                            adj = 0;
+                        }
+                        for (i = 0; i < 6; i++) {
+                            if (tms->unk22[i].part == ((u16)node->unk6 & 0x7FFF)) {
+                                break;
+                            }
+                        }
+                        motionNo = i + 14 - adj;
+                        msKind = D_005960F0[tms->unk3A[0] - 0x10C];
+                        interval = D_005962F8[msKind][D_00595BB0[motionNo][1].unk2].unk0;
+                    }
+                    if (isTeki == 0) {
+                        frames = D_005954F0[D_00595750[D_0059C7F8[motion][0]][0].unk2].unk0;
+                    } else {
+                        tms = &SES_TEKI_MS(node->unit);
+                        msKind = D_005960F0[tms->unk3A[0] - 0x10C];
+                        frames = D_005962F8[msKind][D_00595BB0[D_0059C7F8[motion][isTeki]][0].unk2].unk0;
+                    }
+                    hits = hits * interval;
+                    reps = hits / frames;
+                    if (frames / 3 < hits % frames) {
+                        reps++;
+                    }
+                    if (item->unk1A < reps) {
+                        reps = item->unk1A;
+                    }
+                    func_0053C930(node->unit, D_0059C7F8[motion][isTeki], reps, 0xFF);
+                    eff->unk5C = hits + 10;
+                    if (eff->unk5C < 15.0f) {
+                        eff->unk5C = 15.0f;
+                    }
+                } else {
+                    func_0053C930(node->unit, D_0059C7F8[motion][isTeki], 1, 0xFF);
+                    if ((u8)(motion - 0x10) < 2) {
+                        SEF_WeaponEraseCustomMS(node->unit, 0);
+                    }
+                }
+            }
+        }
+        if (zero == 1 || node->kind == 0x1D || (cmd->type != 3 && entry->unkC == 25000)
+            || (D_005E0CE0[node->unit] == 2 && (cmd->type == 8 || cmd->type == 2))) {
+            scale[0] = scale[1] = scale[2] = 1.0f;
+            color[0] = color[1] = color[2] = color[3] = 0xFF;
+            if (node->unit >= 6) {
+                scale[0] = scale[1] = scale[2] = SES_TEKI_MS(node->unit).unk20 / 10.0f;
+            }
+            SEF_FuncRgst2(0x38, node->unit, node->target, 0, scale, color, 0, 0, 1);
+            func_00536820(0x13D, 1);
+            eff->unk5C = 30.0f;
+        }
+        if (node->kind != 1 && node->kind != 0x1D && node->kind != 0x49 && node->kind != 0x5C && node->kind != 0x1C) {
+            if (cmd->flags & 0x400) {
+                if (node->unit < 6) {
+                    SNTZENEIW_ChangeHP(node->unit, entry->unk14);
+                } else {
+                    SNTANALYSEW_SetEnemyHP(node->unit, entry->unk14);
+                }
+            }
+            if ((cmd->flags & 0x800) && node->unit < 6) {
+                SNTZENEIW_ChangeTP(node->unit, entry->unk18);
+            }
+            if (node->kind != 0x4D) {
+                if (node->unit < 6) {
+                    SNTZENEIW_ChangeCharge(node->unit, entry->charge);
+                } else {
+                    SNTANALYSEW_SetEnemyEN(node->unit, entry->charge);
+                }
+            }
+            if (entry->unk24 != 0xFFFFFFFF) {
+                bit = 1;
+                nChara = 0;
+                count = 0;
+                for (n = 0; n < 32; n++, bit <<= 1) {
+                    if (entry->unk24 & bit) {
+                        if (n < 21) {
+                            msList[count++] = D_005960A0[n];
+                        } else {
+                            charaList[nChara++] = D_005960A0[n];
+                        }
+                    }
+                }
+                charaList[nChara] = -1;
+                msList[count] = -1;
+                if (node->unit < 6) {
+                    SNTZENEIW_SetMSStatus(node->unit, msList);
+                    SNTSTW_SetMSStatus(node->unit, msList);
+                    SNTZENEIW_SetCharaStatus(node->unit, charaList);
+                } else {
+                    SNTANALYSEW_SetMSStatus(node->unit, msList);
+                    SNTANALYSEW_SetCharaStatus(node->unit, charaList);
+                }
+            }
+        }
+        if (node->kind == 0x20 || node->kind == 0x31 || node->kind == 0x32 || node->kind == 0x21 || node->kind == 0x33 || node->kind == 0x34
+            || node->kind == 0x30 || node->kind == 0x3B || node->kind == 0x3C || node->kind == 0x2E || node->kind == 0x39 || node->kind == 0x3A
+            || node->kind == 0x23 || node->kind == 0x37 || node->kind == 0x38 || node->kind == 0x26 || node->kind == 0x3F || node->kind == 0x40) {
+            D_005E1C86++;
+            if (entry->unkC == 15000 || entry->unkC == 20000) {
+                D_005E1C87++;
+            }
+        }
+        dmgSum = 0;
+        dmgCnt = 0;
+        if ((cmd->flags & 0x100) && entry->unkC != 15000 && entry->unkC != 20000) {
+            hits = 1;
+            interval = 0;
+            delay = 1;
+            multi = 0;
+            for (i = 0; i < 12; i++) {
+                dmg[i] = 0;
+            }
+            if (entry->unk1C != 0) {
+                count = 0;
+                for (bit = 1, n = 0; n < 32; n++, bit <<= 1) {
+                    if (entry->unk1C & bit) {
+                        count++;
+                    }
+                }
+                multi = count >= 2;
+                if (node->kind == 0x23) {
+                    if ((u16)entry->unk6 == 0x3F) {
+                        hits = 0;
+                    }
+                }
+            }
+            if (zero == 1 || entry->unkC == 25000 || node->kind == 0x1D) {
+                type = 1;
+                delay = 8;
+            } else if (entry->unkC == 10000) {
+                type = 4;
+                delay = 8;
+            } else if (node->kind == 0x6E) {
+                type = 0x13;
+                dmg[0] = entry->unkC;
+            } else if (node->kind >= 0x27 && node->kind <= 0x29) {
+                type = 2;
+                delay = 8;
+            } else if (cmd->type == 8 || cmd->type == 2) {
+                if (D_005E0CE0[node->unit] == 2) {
+                    type = 1;
+                } else {
+                    type = (entry->unk0 & 1) ? 0 : 0x4000;
+                    if (cmd->flags & 5) {
+                        item = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[(u16)node->unk6 & 0x7FFF].unk20];
+                        attacker = D_005DFD28[node->entryNo - 1].unit;
+                        hits = item->unk1A;
+                        if (D_005DFD28[node->entryNo - 1].kind >= 0x6B && D_005DFD28[node->entryNo - 1].kind <= 0x6D) {
+                            hits = 1;
+                        }
+                        if (attacker < 6 || func_0053D8D8(attacker) != 2) {
+                            motionNo = func_0053D9F8(attacker, (u16)node->unk6, 0);
+                            interval = D_005954F0[D_00595750[motionNo][1].unk2].unk0;
+                        } else {
+                            tms = &SES_TEKI_MS(attacker);
+                            if (tms->unk22[0].type == 0) {
+                            adj = 1;
+                        } else {
+                            adj = 0;
+                        }
+                            for (i = 0; i < 6; i++) {
+                                if (tms->unk22[i].part == ((u16)node->unk6 & 0x7FFF)) {
+                                    break;
+                                }
+                            }
+                            motionNo = i + 14 - adj;
+                            msKind = D_005960F0[tms->unk3A[0] - 0x10C];
+                            interval = D_005962F8[msKind][D_00595BB0[motionNo][1].unk2].unk0;
+                        }
+                        rest = 0;
+                        base = ((entry->unkC < 0) ? -entry->unkC : entry->unkC) / hits;
+                        for (i = 0; i < hits; i++) {
+                            dmg[i] = ((RND_Godo0() >> 8) * (base / 4)) >> 24;
+                            if ((s32)RND_Godo0() >= 0) {
+                                rest -= dmg[i];
+                                dmg[i] = base - dmg[i];
+                            } else {
+                                rest += dmg[i];
+                                dmg[i] = base + dmg[i];
+                            }
+                        }
+                        rest += entry->unkC % hits;
+                        while (rest != 0) {
+                            if (rest < 0) {
+                                dmg[((RND_Godo0() >> 8) * hits) >> 24]++;
+                                rest++;
+                            } else {
+                                dmg[((RND_Godo0() >> 8) * hits) >> 24]--;
+                                rest--;
+                            }
+                        }
+                        for (i = 0; i < hits; i++) {
+                            dmg[i] = -dmg[i];
+                        }
+                    } else {
+                        dmg[0] = entry->unkC;
+                    }
+                    if (node->kind != 0x20 && node->kind != 0x31 && node->kind != 0x32 && node->kind != 0x21 && node->kind != 0x33 && node->kind != 0x34) {
+                        multi = 1;
+                    }
+                    if (node->kind == 0x32 || node->kind == 0x34) {
+                        j = node->entryNo - 1;
+                        while (1) {
+                            if (D_005DFD28[j].kind == 0x31 || D_005DFD28[j].kind == 0x33) {
+                                if (D_005DFD28[j].unkC < 0) {
+                                    dmgSum += D_005DFD28[j].unkC;
+                                    dmgCnt++;
+                                }
+                                j--;
+                            } else {
+                                break;
+                            }
+                        }
+                        if (entry->unkC < 0) {
+                            dmgSum += entry->unkC;
+                            dmgCnt++;
+                        }
+                    } else if (node->kind != 0x31 && node->kind != 0x33) {
+                        dmgSum = entry->unkC;
+                        dmgCnt = 1;
+                    }
+                }
+            } else {
+                if (entry->unk10 > 0) {
+                    dmg[0] = entry->unk10;
+                    type = 0x16;
+                } else if (entry->unk12 > 0) {
+                    dmg[0] = entry->unk12;
+                    type = 0x17;
+                } else {
+                    type = 0x15;
+                    dmg[0] = entry->unkC;
+                }
+                if (node->kind < 0x7C || node->kind > 0x7E) {
+                    delay = 8;
+                }
+            }
+            if (entry->unk1C != 0 && type != 0x13 && multi == 0) {
+                if (entry->unk1C & 1) {
+                    type = 0xB;
+                } else if (entry->unk1C & 2) {
+                    type = 0xC;
+                } else if (entry->unk1C & 4) {
+                    type = 0xD;
+                } else if (entry->unk1C & 8) {
+                    type = 1;
+                    delay = 0x1E;
+                } else if (entry->unk1C & 0x10) {
+                    type = 1;
+                    delay = 0x1E;
+                } else if (entry->unk1C & 0x20) {
+                    type = 1;
+                    delay = 0x1E;
+                } else if (entry->unk1C & 0x180) {
+                    type = 5;
+                    delay = 0x1E;
+                } else if (entry->unk1C & 0x600) {
+                    type = 6;
+                    delay = 0x1E;
+                } else if (entry->unk1C & 0x1800) {
+                    type = 7;
+                    delay = 0x1E;
+                } else if (entry->unk1C & 0x6000) {
+                    type = 8;
+                    delay = 0xA;
+                } else if (entry->unk1C & 0x18000) {
+                    type = 9;
+                    delay = 0xA;
+                } else if (entry->unk1C & 0x60000) {
+                    type = 0xA;
+                    delay = 0xA;
+                } else if (entry->unk1C & 0x200000) {
+                    type = 0xE;
+                    delay = 0xA;
+                } else if (entry->unk1C & 0x400000) {
+                    type = 0x10;
+                    delay = 0xA;
+                } else if (entry->unk1C & 0x800000) {
+                    type = 0xF;
+                    delay = 0xA;
+                } else if (entry->unk1C & 0x3000000) {
+                    type = 0x11;
+                    delay = 0xA;
+                } else if (entry->unk1C & 0x20000000) {
+                    type = 1;
+                    delay = 0x1E;
+                }
+            }
+            if (entry->unk20 != 0 && type != 1) {
+                delay = 0x1E;
+                type = 0x12;
+                if (node->kind == 0x4B) {
+                    type = 0x14;
+                }
+            }
+            for (i = 0; i < hits; i++) {
+                if (i > 0 && (type == 0 || type == 0xB || type == 0xC || type == 0xD || type == 0xE || type == 0x10
+                              || type == 0xF || type == 0x11)) {
+                    type = 0x2000;
+                }
+                SEF_DamageNumDisp(node->unit, type, dmg[i], delay, i);
+                delay += interval;
+            }
+            if (entry->unk1C != 0 && multi == 1) {
+                delay = 10;
+                bit = 1;
+                count = 0;
+                for (n = 0; n < 32; n++, bit <<= 1) {
+                    if (entry->unk1C & bit) {
+                        if (bit & 1) {
+                            type = 0xB;
+                        } else if (bit & 2) {
+                            type = 0xC;
+                        } else if (bit & 4) {
+                            type = 0xD;
+                        } else if (bit & 0x180) {
+                            type = 5;
+                        } else if (bit & 0x600) {
+                            type = 6;
+                        } else if (bit & 0x1800) {
+                            type = 7;
+                        } else if (bit & 0x6000) {
+                            type = 8;
+                        } else if (bit & 0x18000) {
+                            type = 9;
+                        } else if (bit & 0x60000) {
+                            type = 0xA;
+                        } else if (bit & 0x200000) {
+                            type = 0xE;
+                        } else if (bit & 0x400000) {
+                            type = 0x10;
+                        } else if (bit & 0x800000) {
+                            type = 0xF;
+                        } else if (bit & 0x3000000) {
+                            type = 0x11;
+                        } else {
+                            type = 0;
+                        }
+                        if (type != 0) {
+                            type |= 0x8000;
+                            SEF_DamageNumDisp(node->unit, type, 0, delay, count);
+                            delay += 2;
+                            count++;
+                        }
+                    }
+                }
+            }
+            if ((cmd->flags & 4) && eff->unk5C + 10.0f <= delay) {
+                if (delay < 0x33) {
+                    eff->unk5C = delay;
+                } else {
+                    eff->unk5C = 51.0f;
+                }
+            }
+        }
+        if (dmgCnt > 0) {
+            INFOW_Open(-1, NULL);
+            D_005E1C88 = 1;
+            if (dmgCnt >= 2) {
+                INFOW_SetDamageMessage(1, dmgSum / dmgCnt);
+            } else {
+                INFOW_SetDamageMessage(0, dmgSum);
+            }
+        }
+        if (cmd->msg != 0xFFFE && cmd->msg != 0xFFFF) {
+            st = entry->unk3;
+            if (st & 0xF) {
+                if (st & 1) {
+                    INFOW_Open(0x66, NULL);
+                } else if (st & 2) {
+                    INFOW_Open(0x67, NULL);
+                } else if (st & 4) {
+                    INFOW_Open(0x68, NULL);
+                } else if (st & 8) {
+                    INFOW_Open(0x69, NULL);
+                }
+            } else {
+                args[0] = (u16)node->unk6 & 0x7FFF;
+                INFOW_Open(cmd->msg, args);
+            }
+        } else {
+            if ((node->kind == 0x20 || node->kind == 0x32 || node->kind == 0x21 || node->kind == 0x34 || node->kind == 0x30 || node->kind == 0x3C
+                 || node->kind == 0x23 || node->kind == 0x38 || node->kind == 0x26 || node->kind == 0x40)
+                && D_005E1C86 != 0 && D_005E1C87 != 0 && D_005E1C86 == D_005E1C87) {
+                if (entry->unkC == 15000) {
+                    args[0] = 0;
+                    INFOW_Open(0x6B, args);
+                } else if (entry->unkC == 20000) {
+                    args[0] = 0;
+                    INFOW_Open(0x6C, args);
+                }
+                D_005E1C88 = 1;
+            }
+        }
+        if (node->kind != 0x6E && D_005DFD28[node->entryNo].unk20 != 0) {
+            if ((entry->unk20 & 0x100001) && (eff->flags & 1)) {
+                eff->flags &= ~1;
+                if (eff->effect[0] != 0xFF) {
+                    SEF_FuncDelete(eff->effect[0]);
+                    eff->effect[0] = 0xFF;
+                }
+            }
+            if ((entry->unk20 & 0x100004) && (eff->flags & 2)) {
+                eff->flags &= ~2;
+                if (eff->effect[1] != 0xFF) {
+                    SEF_FuncDelete(eff->effect[1]);
+                    eff->effect[1] = 0xFF;
+                }
+                if (eff->flags & 4) {
+                    eff->effect[2] = SEF_FuncRgst(0x20, node->unit, node->unit, 0, 0, 0, -1);
+                }
+            }
+            if ((entry->unk20 & 0x100002) && (eff->flags & 4)) {
+                eff->flags &= ~4;
+                if (eff->effect[2] != 0xFF) {
+                    SEF_FuncDelete(eff->effect[2]);
+                    eff->effect[2] = 0xFF;
+                }
+            }
+            if ((entry->unk20 & 0x3E00000) && (eff->flags & 8)) {
+                eff->flags &= ~8;
+            }
+            if ((entry->unk20 & 0x800004) && !(eff->flags & 0xA)) {
+                func_0053C930(node->unit, D_0059C7F8[18][isTeki], 1, 0xFF);
+            }
+        }
+        if (node->kind == 0x2F || node->kind == 0x5D) {
+            SES_SetModelStatusPosition(node->unit);
+        } else if (node->kind == 0x2E) {
+            if (node->unit < 6) {
+                for (i = 6; i < 11; i++) {
+                    if (D_005DF058[i].modelID != 0xFFFFFFFF && (!(D_005E1C78[i] & 1) || (D_005E1C78[i] & 2))) {
+                        model = B3D_GetModel(D_005DF058[i].modelID);
+                        model2 = B3D_GetModel(D_005DEFB8[i]);
+                        pos1 = &model->matrix->pos;
+                        pos2 = &model2->matrix->pos;
+                        pos1->y -= 500.0f;
+                        pos2->y -= 500.0f;
+                        B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                        B3D_MatrixUpdate((B3dMatrix *)model2->matrix);
+                    }
+                }
+            } else {
+                for (i = 0; i < 6; i++) {
+                    if (D_005DF058[i].modelID != 0xFFFFFFFF) {
+                        model = B3D_GetModel(D_005DF058[i].modelID);
+                        model2 = B3D_GetModel(D_005DEFB8[i]);
+                        pos1 = &model->matrix->pos;
+                        pos2 = &model2->matrix->pos;
+                        pos1->y -= 500.0f;
+                        pos2->y -= 500.0f;
+                        B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                        B3D_MatrixUpdate((B3dMatrix *)model2->matrix);
+                    }
+                }
+            }
+        }
+        if ((node->kind == 0x12 || node->kind == 0x28 || node->kind == 0x29
+             || (node->kind == 0x1D && (D_005DFD28[node->entryNo - 1].kind == 4 || D_005DFD28[node->entryNo - 1].kind == 5)))
+            && D_005E1C83 == 1) {
+            attacker = D_005DFD28[node->entryNo - 1].unit;
+            if (node->unit < 6) {
+                side = node->unit;
+            } else {
+                side = node->unit - 6;
+            }
+            dirA.x = D_005950C0[node->unit].x;
+            dirA.y = D_005950C0[node->unit].y;
+            dirA.z = 0.0f;
+            tmp.x = dirA.x - eff->unk28;
+            tmp.y = dirA.y - eff->unk2C;
+            tmp.z = dirA.z - eff->unk30;
+            RwV3dNormalize(&dirA, &tmp);
+            dirB.x = D_00595148[attacker][side].x;
+            dirB.y = 0.3f;
+            dirB.z = D_00595148[attacker][side].z;
+            tmp.x = dirB.x - eff->unk28;
+            tmp.y = dirB.y - eff->unk2C;
+            tmp.z = dirB.z - eff->unk30;
+            RwV3dNormalize(&dirB, &tmp);
+            tmp.x = dirA.x * dirB.x;
+            tmp.z = dirA.z * dirB.z;
+            ang = acosf(tmp.x + tmp.z) / 6.2831855f;
+            if ((node->unit < 6 && dirB.x > 0.0f) || (node->unit >= 6 && dirB.x < 0.0f)) {
+                ang = 0.0f - ang;
+            }
+            eff->unk50 = 10.0f;
+            eff->unk0 |= 4;
+            eff->unk4C = ang / 10.0f;
+        }
+        if (node->kind >= 0x61 && node->kind <= 0x64) {
+            eff->unk0 |= 8;
+            eff->unk7 = eff->unk8 = 0x18;
+            B3D_ModelSetNodeAlpha(SES_GetModelID(node->unit), -1, 1);
+            B3D_ModelSetMaterialAlpha(0xFF, SES_GetModelID(node->unit), -1);
+            SEF_WeaponEraseCustomMS(node->unit, 0);
+            model = B3D_GetModel(D_005DEFB8[node->unit]);
+            model->unkE = (u16)model->unkE & 0xFFFE;
+            func_0053EB28(node->unit, 2);
+            if (eff->flags & 1) {
+                eff->flags &= ~1;
+                if (eff->effect[0] != 0xFF) {
+                    SEF_FuncDelete(eff->effect[0]);
+                    eff->effect[0] = 0xFF;
+                }
+            }
+            if (eff->flags & 2) {
+                eff->flags &= ~2;
+                if (eff->effect[1] != 0xFF) {
+                    SEF_FuncDelete(eff->effect[1]);
+                    eff->effect[1] = 0xFF;
+                }
+            }
+            if (eff->flags & 4) {
+                eff->flags &= ~4;
+                if (eff->effect[2] != 0xFF) {
+                    SEF_FuncDelete(eff->effect[2]);
+                    eff->effect[2] = 0xFF;
+                }
+            }
+        }
+        if (node->unit < 6 && (node->kind >= 0x4A && node->kind <= 0x4B)) {
+            func_0053EB28(node->unit, 1);
+        }
+        if (node->unit >= 6 && node->kind == 0x4A && func_0053D8D8(node->unit) == 2) {
+            eff->unk0 |= 0x10;
+            eff->unk7 = eff->unk8 = 0x1E;
+            B3D_ModelSetNodeAlpha(SES_GetModelID(node->unit), -1, 1);
+            B3D_ModelSetMaterialAlpha(0, SES_GetModelID(node->unit), -1);
+            model = B3D_GetModel(SES_GetModelID(node->unit));
+            model->unkE |= 1;
+        }
+        if (node->kind >= 0x4D && node->kind <= 0x52) {
+            func_00536938(3, 0, 0, 0);
+            if (node->kind == 0x4E || node->kind == 0x52) {
+                SEC_StartCameraVibration(10);
+            }
+        }
+        node->unk1 = 1;
+    case 1:
+        done = 1;
+        if (!(eff->unk54 & 4)) {
+            done = 0;
+            switch (cmd->type) {
+            case 2:
+                eff->unk5C -= sesPlaySpeed;
+                if (eff->unk60 > 0 && eff->unk60 != 0xFF && eff->unk60 != 0xFE) {
+                    eff->unk60 = eff->unk60 - sesPlaySpeed;
+                }
+                if (eff->unk54 & 2) {
+                    if (eff->unk60 <= 0) {
+                        if (D_005E0EB8[2].id == 0xF6 && D_005E0EB8[2].owner == node->unit) {
+                            sndAddr = FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[2].id))));
+                            if (SNDDRV_RegistSndData_USR(D_005E0EB8[2].id, (u32)sndAddr, 0) == 0) {
+                                SNDDRV_StartSound(D_005E0EB8[2].id);
+                            }
+                        } else if (D_005E0EB8[3].id == 0xF6 && D_005E0EB8[3].owner == node->unit) {
+                            sndAddr = FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[3].id))));
+                            if (SNDDRV_RegistSndData_USR(D_005E0EB8[3].id, (u32)sndAddr, 0) == 0) {
+                                SNDDRV_StartSound(D_005E0EB8[3].id);
+                            }
+                        }
+                        eff->unk60 = 0xFE;
+                    } else if (eff->unk60 == 0xFE && !(eff->unk54 & 8)) {
+                        if (D_005E0EB8[2].id == 0xF6 && D_005E0EB8[2].owner == node->unit) {
+                            if (SNDDRV_GetStat(D_005E0EB8[2].id) == 4 || SNDDRV_GetStat(D_005E0EB8[2].id) == 0) {
+                                FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[2].id))));
+                                FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[2].id))));
+                                D_005E0EB8[2].id = -1;
+                                eff->unk60 = 0xFF;
+                            }
+                        } else if (D_005E0EB8[3].id == 0xF6 && D_005E0EB8[3].owner == node->unit) {
+                            if (SNDDRV_GetStat(D_005E0EB8[3].id) == 4 || SNDDRV_GetStat(D_005E0EB8[3].id) == 0) {
+                                FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[3].id))));
+                                FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[3].id))));
+                                D_005E0EB8[3].id = -1;
+                                eff->unk60 = 0xFF;
+                            }
+                        } else {
+                            eff->unk60 = 0xFF;
+                        }
+                    }
+                    if (eff->unk5C <= 0.0f && SEC_JikkoIsEndCamera() == 1 && eff->unk60 == 0xFF) {
+                        done = 1;
+                    }
+                } else if (eff->unk0 & 0x80) {
+                    if (eff->unk5C <= 0.0f) {
+                        D_005E1C78[node->unit] = 3;
+                        if (node->unit >= 6) {
+                            if (func_0053D8D8(node->unit) == 0) {
+                                func_0053EB28(node->unit, 0);
+                            }
+                        }
+                        if (node->unit >= 6 && func_0053D8D8(node->unit) != 2) {
+                            func_0053C930(node->unit, 3, 1, 0xFF);
+                            eff->unk60 = 0xFF;
+                            eff->unk5C = 30.0f;
+                            if (GLB_DATA->unk12F60[node->unit - 6].unk0 != 0xAC && GLB_DATA->unk12F60[node->unit - 6].unk0 != 0xAE) {
+                                func_0053E708(node->unit, node->target, 0xB, 0xF);
+                            }
+                        } else {
+                            func_0053C930(node->unit, 7, 1, 0xFF);
+                            tms = &SES_TEKI_MS(node->unit);
+                            msKind = D_005960F0[tms->unk3A[0] - 0x10C];
+                            eff->unk60 = D_00596148[msKind];
+                            eff->unk5C = D_005962F8[msKind][D_00595BB0[7][0].unk2].unk0 + 15.0f;
+                            if (eff->unk5C < 100.0f) {
+                                func_0053E708(node->unit, node->target, 0xB, eff->unk5C);
+                            } else {
+                                func_0053E708(node->unit, node->target, 0xB, 100);
+                            }
+                        }
+                        eff->unk54 |= 2;
+                    }
+                } else {
+                    if (eff->unk5C < 6.0f && !(eff->unk54 & 1)) {
+                        func_0053E4B0(node->unit, node->target, 0xB, 0, 1);
+                        func_00536820(0x11F, 1);
+                        eff->unk54 |= 1;
+                        func_00536938(3, 0, 0, 0);
+                    }
+                    eff->unk60++;
+                    if (node->unit < 6 && eff->unk60 == 0x29) {
+                        SEF_FuncRgst(1, node->unit, node->target, 0, 0, 0, 1);
+                    }
+                    if (eff->unk5C <= 0.0f) {
+                        if (!(D_005E1C78[node->unit] & 1)) {
+                            if (node->unit < 6) {
+                                func_0053EB28(node->unit, 0);
+                            } else {
+                                model = B3D_GetModel(D_005DF058[node->unit].modelID);
+                                model->unkE = (u16)model->unkE & 0xFFFE;
+                                SEF_WeaponEraseCustomMS(node->unit, 0);
+                                model = B3D_GetModel(D_005DEFB8[node->unit]);
+                                model->unkE = (u16)model->unkE & 0xFFFE;
+                                func_0053EB28(node->unit, 2);
+                                func_0053C930(node->unit, 0, 1, 0xFF);
+                            }
+                            D_005E1C78[node->unit] = 1;
+                            if (eff->effect[0] != 0xFF) {
+                                eff->flags &= ~1;
+                                SEF_FuncDelete(eff->effect[0]);
+                                eff->effect[0] = 0xFF;
+                            }
+                            if (eff->effect[1] != 0xFF) {
+                                eff->flags &= ~2;
+                                SEF_FuncDelete(eff->effect[1]);
+                                eff->effect[1] = 0xFF;
+                            }
+                            if (eff->flags & 4) {
+                                eff->flags &= ~4;
+                                if (eff->effect[2] != 0xFF) {
+                                    SEF_FuncDelete(eff->effect[2]);
+                                    eff->effect[2] = 0xFF;
+                                }
+                            }
+                            if (eff->flags & 8) {
+                                eff->flags &= ~8;
+                            }
+                            bit = 1;
+                            nChara = 0;
+                            count = 0;
+                            for (n = 0; n < 32; n++, bit <<= 1) {
+                                if (entry->unk24 & bit) {
+                                    if (n < 21) {
+                                        msList[count++] = D_005960A0[n];
+                                    } else {
+                                        charaList[nChara++] = D_005960A0[n];
+                                    }
+                                }
+                            }
+                            charaList[nChara] = -1;
+                            msList[count] = -1;
+                            if (node->unit < 6) {
+                                SNTZENEIW_SetMSStatus(node->unit, msList);
+                                SNTSTW_SetMSStatus(node->unit, msList);
+                                SNTZENEIW_SetCharaStatus(node->unit, charaList);
+                            } else {
+                                SNTANALYSEW_SetMSStatus(node->unit, msList);
+                                SNTANALYSEW_SetCharaStatus(node->unit, charaList);
+                            }
+                        }
+                        eff->unk54 |= 2;
+                        eff->unk5C = 30.0f;
+                    }
+                }
+                break;
+            case 3:
+                eff->unk5C -= sesPlaySpeed;
+                if (eff->unk5C <= 30.0f) {
+                    if (eff->unk5C == 30.0f) {
+                        if (entry->unkC != 25000) {
+                            motion = 8;
+                            if (D_005E0CE0[node->unit] == 1) {
+                                motion = 2;
+                            } else if (D_005E0CE0[node->unit] == 2) {
+                                motion = 5;
+                            }
+                            if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                                isTeki = 0;
+                            } else {
+                                isTeki = 1;
+                            }
+                            func_0053C930(node->unit, D_0059C7F8[motion][isTeki], 1, 0xFF);
+                            func_00536820(0x119, 1);
+                            if (entry->unkC != 20000) {
+                                if (entry->unk1C != 0) {
+                                    if (entry->unk1C & 0x6000) {
+                                        type = 8;
+                                    } else if (entry->unk1C & 0x18000) {
+                                        type = 9;
+                                    } else if (entry->unk1C & 0x60000) {
+                                        type = 0xA;
+                                    }
+                                } else {
+                                    type = 4;
+                                }
+                                SEF_DamageNumDisp(node->unit, type, 0, 1, 0);
+                            }
+                        } else {
+                            scale[0] = scale[1] = scale[2] = 1.0f;
+                            color[0] = color[1] = color[2] = color[3] = 0xFF;
+                            if (node->unit >= 6) {
+                                scale[0] = scale[1] = scale[2] = SES_TEKI_MS(node->unit).unk20 / 10.0f;
+                            }
+                            SEF_FuncRgst2(0x38, node->unit, node->target, 0, scale, color, 0, 0, 1);
+                            func_00536820(0x13D, 1);
+                            SEF_DamageNumDisp(node->unit, 1, 0, delay, 0);
+                        }
+                        if ((node->kind == 0x2E || node->kind == 0x3A) && D_005E1C86 != 0 && D_005E1C87 != 0
+                            && D_005E1C86 == D_005E1C87) {
+                            args[0] = 0;
+                            INFOW_Open(0x6C, args);
+                            D_005E1C88 = 1;
+                        }
+                    }
+                    if (eff->unk5C <= 0.0f) {
+                        done = 1;
+                    }
+                }
+                break;
+            case 4:
+                eff->unk5C -= sesPlaySpeed;
+                eff->unk60++;
+                if (eff->unk60 == 6) {
+                    motion = 8;
+                    if (D_005E0CE0[node->unit] == 1) {
+                        motion = 2;
+                    } else if (D_005E0CE0[node->unit] == 2) {
+                        motion = 5;
+                    }
+                    if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                        isTeki = 0;
+                    } else {
+                        isTeki = 1;
+                    }
+                    func_0053C930(node->unit, D_0059C7F8[motion][isTeki], 1, 0xFF);
+                }
+                if (eff->unk5C <= 0.0f) {
+                    done = 1;
+                }
+                break;
+            case 5:
+                if (eff->unk5C > 0.0f) {
+                    eff->unk5C -= sesPlaySpeed;
+                    if (eff->unk5C <= 0.0f) {
+                        SNTANALYSE_Start(node->unit);
+                        INFOW_Open(0x24, NULL);
+                    }
+                } else if (SNTANALYSEW_IsEnd() == 1) {
+                    INFOW_Close();
+                    done = 1;
+                }
+                break;
+            case 0:
+                done = 1;
+                break;
+            case 1:
+            case 6:
+            case 8:
+                eff->unk5C -= sesPlaySpeed;
+                if (eff->unk5C <= 0.0f) {
+                    done = 1;
+                }
+                break;
+            case 7:
+                done = func_0053D788(node->unit, 0, 1, 0xFF) == 2;
+                break;
+            }
+        }
+        if (done != 1) {
+            return;
+        }
+        eff->unk54 |= 4;
+        if (((cmd->flags & 0x40) && D_00595E00[(u16)node->unk6] >= 1000)
+            || ((cmd->flags & 0x80) && D_00596050[(u16)node->unk6 - 0x354] >= 1000)) {
+            if (cmd->flags & 0x40) {
+                se = D_00595E00[(u16)node->unk6] - 1000;
+            } else {
+                se = D_00596050[(u16)node->unk6 - 0x354] - 1000;
+            }
+            if (!(eff->unk54 & 8)) {
+                if (D_005E0EB8[0].id == se && D_005E0EB8[0].owner == node->unit) {
+                    if (SNDDRV_GetStat(D_005E0EB8[0].id) == 4 || SNDDRV_GetStat(D_005E0EB8[0].id) == 0) {
+                        FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[0].id))));
+                        FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[0].id))));
+                        D_005E0EB8[0].id = -1;
+                        eff->unk54 |= 8;
+                    }
+                } else if (D_005E0EB8[1].id == se && D_005E0EB8[1].owner == node->unit) {
+                    if (SNDDRV_GetStat(D_005E0EB8[1].id) == 4 || SNDDRV_GetStat(D_005E0EB8[1].id) == 0) {
+                        FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[1].id))));
+                        FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[1].id))));
+                        D_005E0EB8[1].id = -1;
+                        eff->unk54 |= 8;
+                    }
+                } else {
+                    eff->unk54 |= 8;
+                }
+            }
+        } else {
+            eff->unk54 |= 8;
+        }
+        if ((eff->unk54 & 0xC) != 0xC) {
+            return;
+        }
+        if (cmd->type != 2) {
+            if (cmd->type != 8 && cmd->type != 5 && (node->kind == 0x46 || node->kind == 0xC)) {
+                if (node->unit < 6) {
+                    i = 0;
+                    do {
+                        if (SES_MIKATA_MS(node->unit).unk22[i].type == 0) {
+                            SEF_WeaponDispChange(node->unit, GLB_DATA->unk22FC[SES_MIKATA_MS(node->unit).unk22[i].part].unk20, 1, 0, 0);
+                            break;
+                        }
+                        i++;
+                    } while (i < 6);
+                } else {
+                    for (i = 0; i < 6; i++) {
+                        if (func_0053D8D8(node->unit) != 2) {
+                            if (SES_TEKI_MS(node->unit).unk22[i].type == 0) {
+                                SEF_WeaponDispChange(node->unit, GLB_DATA->unk22FC[SES_TEKI_MS(node->unit).unk22[i].part].unk20, 1, 0, 0);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            if (node->kind != 0x6E && entry->unk1C != 0) {
+                if (entry->unk1C & 1) {
+                    eff->effect[0] = SEF_FuncRgst(0x1E, node->unit, node->target, 0, 0, 0, -1);
+                    eff->flags |= 1;
+                }
+                if (entry->unk1C & 4) {
+                    eff->effect[1] = SEF_FuncRgst(0x1F, node->unit, node->target, 0, 0, 0, -1);
+                    eff->flags |= 2;
+                    D_005E0CE0[node->unit] = 0;
+                    if (eff->effect[2] != 0xFF) {
+                        SEF_FuncDelete(eff->effect[2]);
+                        eff->effect[2] = 0xFF;
+                    }
+                }
+                if (entry->unk1C & 2) {
+                    eff->flags |= 4;
+                    if (!(eff->flags & 2) && eff->effect[1] == 0xFF) {
+                        eff->effect[2] = SEF_FuncRgst(0x20, node->unit, node->target, 0, 0, 0, -1);
+                    }
+                }
+                if (entry->unk1C & 0x800000) {
+                    eff->flags |= 8;
+                    D_005E0CE0[node->unit] = 0;
+                }
+            }
+            if (node->kind != 9 && node->kind != 0x5B && node->kind != 0x1C) {
+                if (D_005E0CE0[node->unit] == 1 || D_005E0CE0[node->unit] == 2) {
+                    mode = 0;
+                } else {
+                    mode = 1;
+                }
+                if (D_005E1C78[node->unit] & 1) {
+                    mode = 2;
+                }
+                if (mode == 1) {
+                    if (node->kind == 1 && !(eff->flags & 0xA) && eff->unkC == 7) {
+                        if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                            func_0053C930(node->unit, 8, 1, 0xFF);
+                        } else {
+                            func_0053C930(node->unit, 0, 1, 0xFF);
+                        }
+                    } else {
+                        func_0053C930(node->unit, 0, 1, 0xFF);
+                    }
+                } else if ((node->kind >= 0x27 && node->kind <= 0x28) || node->kind == 0x6E) {
+                    if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                        isTeki = 0;
+                    } else {
+                        isTeki = 1;
+                    }
+                    motion = 4;
+                    if (D_005E0CE0[node->unit] == 1) {
+                        motion = 1;
+                    }
+                    func_0053C930(node->unit, D_0059C7F8[motion][isTeki], 1, 0xFF);
+                } else if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                    if (D_005E0CE0[node->unit] == 1) {
+                        func_0053D708(node->unit, 9);
+                    } else {
+                        func_0053D708(node->unit, 0xC);
+                    }
+                } else {
+                    func_0053D708(node->unit, 2);
+                }
+            }
+            if (node->kind == 9) {
+                D_005E0CE0[node->unit] = 1;
+            } else if (node->kind == 0x5B) {
+                D_005E0CE0[node->unit] = 2;
+            }
+        }
+        if (cmd->msg != 0xFFFF
+            || ((node->kind == 0x20 || node->kind == 0x32 || node->kind == 0x21 || node->kind == 0x34 || node->kind == 0x30 || node->kind == 0x3C
+                 || node->kind == 0x2E || node->kind == 0x3A || node->kind == 0x23 || node->kind == 0x38 || node->kind == 0x26 || node->kind == 0x40)
+                && D_005E1C88 == 1)
+            || (node->kind >= 0x27 && node->kind <= 0x29) || node->kind == 0x66 || node->kind == 0x68 || node->kind == 0x6A) {
+            INFOW_Close();
+        }
+        if (((node->kind >= 0x4D && node->kind <= 0x4E) || node->kind == 0x52) && D_005DFD28[node->entryNo + 1].kind == 0x2D
+            && func_00553460(node->target, 0) == 1) {
+            for (slot = 0; slot < 6; slot++) {
+                ent = &D_005DF058[slot];
+                unitEff = &D_005DE7D8[slot];
+                B3D_GetModel(SES_GetModelID(slot));
+                if (ent->modelID == 0xFFFFFFFF) {
+                    continue;
+                }
+                model = B3D_GetModel(ent->modelID);
+                shadow = B3D_GetModel(D_005DEFB8[slot]);
+                model->unkE |= 1;
+                shadow->unkE |= 1;
+                i = 0;
+                do {
+                    if (SES_MIKATA_MS(slot).unk22[i].type == 0) {
+                        SEF_WeaponDispChange(slot, GLB_DATA->unk22FC[SES_MIKATA_MS(slot).unk22[i].part].unk20, 1, 0, 1);
+                        break;
+                    }
+                    i++;
+                } while (i < 6);
+                if (D_005E1C78[slot] & 1) {
+                    func_0053EB28(slot, 0);
+                } else {
+                    func_0053EB28(slot, 1);
+                }
+                if (unitEff->flags & 1) {
+                    unitEff->flags |= 0x80;
+                }
+                if (unitEff->flags & 2) {
+                    unitEff->flags |= 0x80;
+                }
+                if ((unitEff->flags & 4) && !(unitEff->flags & 2)) {
+                    unitEff->flags |= 0x80;
+                }
+                pos = &model->matrix->pos;
+                pos->x = D_005950C0[slot].x;
+                pos->y = D_005950C0[slot].y;
+                pos->z = D_005950C0[slot].z;
+                B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                unitEff->unk28 = D_005950C0[slot].x;
+                unitEff->unk2C = D_005950C0[slot].y;
+                unitEff->unk30 = D_005950C0[slot].z;
+                if (unitEff->unkA != 0xFF) {
+                    SES_ClearModelCallback(slot, unitEff->unkA);
+                }
+                unitEff->unk9 = slot;
+                unitEff->unkA = SES_SetModelCallback(slot, (SesModelCallback)func_0053EE98);
+                model = B3D_GetModel(D_005DEFB8[slot]);
+                mat = model->matrix;
+                pos = &mat->pos;
+                SES_GetModelPosition(slot, &tmp);
+                pos->x = tmp.x;
+                pos->y = tmp.y;
+                pos->z = tmp.z;
+                B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+            }
+            for (slot = 6; slot < 11; slot++) {
+                if (!(D_005E1C78[slot] & 1) || (D_005E1C78[slot] & 2)) {
+                    ent = &D_005DF058[slot];
+                    unitEff = &D_005DE7D8[slot]; /* set again below, as in the first loop's layout */
+                    model = B3D_GetModel(ent->modelID);
+                    model->unkE |= 1;
+                    shadow = B3D_GetModel(D_005DEFB8[slot]);
+                    shadow->unkE |= 1;
+                    if (func_0053D8D8(slot) != 2) {
+                        i = 0;
+                        do {
+                            if (SES_TEKI_MS(slot).unk22[i].type == 0) {
+                                SEF_WeaponDispChange(slot, GLB_DATA->unk22FC[SES_TEKI_MS(slot).unk22[i].part].unk20, 1, 0, 1);
+                                break;
+                            }
+                            i++;
+                        } while (i < 6);
+                    }
+                    if (!(D_005E1C78[slot] & 1) || func_0053D8D8(slot) != 0) {
+                        func_0053EB28(slot, 1);
+                    } else if ((D_005E1C78[slot] & 2) && func_0053D8D8(slot) == 0) {
+                        func_0053EB28(slot, 0);
+                    }
+                    unitEff = &D_005DE7D8[slot];
+                    if (unitEff->flags & 1) {
+                        unitEff->flags |= 0x80;
+                    }
+                    if (unitEff->flags & 2) {
+                        unitEff->flags |= 0x80;
+                    }
+                    if ((unitEff->flags & 4) && !(unitEff->flags & 2)) {
+                        unitEff->flags |= 0x80;
+                    }
+                    pos = &model->matrix->pos;
+                    pos->x = D_005950C0[slot].x;
+                    pos->y = D_005950C0[slot].y;
+                    pos->z = D_005950C0[slot].z;
+                    B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                    unitEff->unk28 = D_005950C0[slot].x;
+                    unitEff->unk2C = D_005950C0[slot].y;
+                    unitEff->unk30 = D_005950C0[slot].z;
+                    if (unitEff->unkA != 0xFF) {
+                        SES_ClearModelCallback(slot, unitEff->unkA);
+                    }
+                    unitEff->unk9 = slot;
+                    unitEff->unkA = SES_SetModelCallback(slot, (SesModelCallback)func_0053EE98);
+                    model = B3D_GetModel(D_005DEFB8[slot]);
+                    mat = model->matrix;
+                    pos = &mat->pos;
+                    SES_GetModelPosition(slot, &tmp);
+                    pos->x = tmp.x;
+                    pos->y = tmp.y;
+                    pos->z = tmp.z;
+                    B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                }
+            }
+        }
+        D_005E1120[no] = D_005E111A;
+        D_005E111A = no;
+        if (D_005E1119 == no) {
+            if (node->next != 0xFF) {
+                D_005E1119 = node->next;
+            } else {
+                D_005E1119 = 0xFF;
+            }
+        } else {
+            p = &D_005E1188[D_005E1119];
+            for (;;) {
+                if (p->next == no) {
+                    p->next = node->next;
+                    break;
+                }
+                p = &D_005E1188[p->next];
+            }
+        }
+        D_005E1118--;
+        break;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00545D80);
+/* from ovl/sento/work/q0052/func_00544A00.c */
+/* Action node: weapon/technique use. Step 0 waits for the start frame, then starts the camera, message, motion and effects; step 1 waits for the motion, ends it and frees the node. */
+void func_00544A00(u8 no)
+{
+    B3dV3d from;
+    B3dV3d to;
+    B3dV3d dir;
+    s32 msgArg;
+    s32 keepWeapon;
+    SesActionNode *node;
+    SesModelAnim *model;
+    SesEnshutsuEntry *entry;
+    SesUnitEffect *effect;
+    SesModelAnim *anim;
+    GlbRecBFA8 *item;
+    GlbRec1BAE8 *teki;
+    SesActionNode *prev;
+    f32 angle;
+    u16 motion;
+    s32 result;
+    s32 i;
+    s8 kakuto;
+    s8 camFlags;
+    u8 dispFlags;
+    s32 flag;
+    s32 noType;
+
+    node = &D_005E1188[no];
+    model = (SesModelAnim *)B3D_GetModel(D_005DF058[node->unit].modelID);
+    entry = &D_005DFD28[node->entryNo];
+    effect = &D_005DE7D8[node->unit];
+
+    switch (node->unk1) {
+    case 0:
+        if (node->startFrame > 0.0f) {
+            node->startFrame -= sesPlaySpeed;
+            return;
+        }
+        D_005E1C83 = 0;
+        switch (node->kind) {
+        case 0x05:
+        case 0x5A:
+        case 0x6F:
+        case 0x70:
+            node->unk0 |= 1;
+            kakuto = D_00595338[GLB_DATA->unk22FC[node->unk6 & 0x7FFF].unk20] - 1;
+            if (kakuto == 8) {
+                func_00536820(0x116, 5);
+            } else if (kakuto == 9 || kakuto == 10) {
+            } else if (kakuto == 11) {
+                func_00536820(0x115, 5);
+                model = (SesModelAnim *)B3D_GetModel(node->unit + 0x22);
+                model->unk2C = 0;
+                model->anim = 0x22;
+                model->flags |= 2;
+                model->duration = B3D_GetAnimationDuration(0x22);
+                model->speed = 1.0f;
+                model->time = 0.0f;
+                effect->unk0 |= 0x40;
+            } else if (kakuto >= 0) {
+                func_00536820(0x115, 5);
+            } else {
+                func_00536820(0x125, 5);
+            }
+            motion = 0x1E;
+            if (node->unit >= 6 && func_0053D8D8(node->unit) == 2) {
+                motion = 0xB;
+            } else if (node->kind == 0x5A) {
+                motion = 0x21;
+            }
+            func_0053C930(node->unit, motion, 1, 0xFF);
+            if (kakuto < 9 && SES_KakutoFileLoadCheck(node->unk6 & 0x7FFF) == 1) {
+                SEF_WeaponLocasDispStart(node->unit);
+            }
+            flag = 0;
+            if (node->unit < 6 && node->target < 6 && node->unit != node->target) {
+                flag = 1;
+            } else if (node->unit >= 6 && node->target >= 6) {
+                flag = node->unit != node->target;
+            }
+            if (flag == 1) {
+                from.x = D_005950C0[node->unit].x;
+                from.y = D_005950C0[node->unit].y;
+                from.z = 0.0f;
+                dir.x = from.x - effect->unk28;
+                dir.y = from.y - effect->unk2C;
+                dir.z = from.z - effect->unk30;
+                RwV3dNormalize(&from, &dir);
+                to.x = D_005950C0[node->target].x;
+                to.y = 0.3f;
+                to.z = D_005950C0[node->target].z;
+                dir.x = to.x - effect->unk28;
+                dir.y = to.y - effect->unk2C;
+                dir.z = to.z - effect->unk30;
+                RwV3dNormalize(&to, &dir);
+                dir.x = from.x * to.x;
+                dir.z = from.z * to.z;
+                angle = acosf(dir.x + dir.z) / 6.2831855f;
+                if ((node->unit < 6 && to.x > 0.0f) || (node->unit >= 6 && to.x < 0.0f)) {
+                    angle = 0.0f - angle;
+                }
+                effect->unk50 = 20.0f;
+                effect->unk0 |= 4;
+                effect->unk4C = angle / effect->unk50;
+            }
+            if (node->kind != 0x5A) {
+                if (entry->unk3 & 2) {
+                    D_005E1C83 = SEC_StartEnshutsuCamera(0x2A, node->unit, node->target, node->unk6 & 0x7FFF, 0);
+                    INFOW_Open(0x67, NULL);
+                } else if (entry->unk3 & 0x10) {
+                    INFOW_Open(0x70, NULL);
+                } else {
+                    INFOW_Open(0x61, NULL);
+                }
+            }
+            break;
+        case 0x06:
+        case 0x07:
+        case 0x08:
+        case 0x53:
+        case 0x54:
+        case 0x55:
+        case 0x56:
+        case 0x57:
+        case 0x58:
+        case 0x6B:
+        case 0x6C:
+        case 0x6D:
+        case 0x71:
+        case 0x72:
+        case 0x73:
+            keepWeapon = 0;
+            node->unk0 = 0;
+            node->startFrame = 0.0f;
+            if (node->kind == 0x6B || node->kind == 0x6C || node->kind == 0x6D) {
+                msgArg = (u16)node->unk8;
+                node->unk8 = 0;
+            }
+            if (!(node->kind == 0x56 || node->kind == 0x57 || node->kind == 0x58 ||
+                  node->kind == 0x6B || node->kind == 0x6C || node->kind == 0x6D)) {
+                if (node->kind == 0x53 || node->kind == 0x54 || node->kind == 0x55) {
+                    SEC_StartEnshutsuCamera(0x15, node->unit, node->unit, node->unk6 & 0x7FFF, 0);
+                } else {
+                    camFlags = entry->unk0 & 1;
+                    if (entry->unk0 & 2) {
+                        camFlags |= 2;
+                    }
+                    if ((node->unit < 6 && node->target < 6) || (node->unit >= 6 && node->target >= 6)) {
+                        D_005E1C83 = SEC_StartEnshutsuCamera(0x2A, node->unit, node->unit, node->unk6 & 0x7FFF, camFlags);
+                    } else {
+                        D_005E1C83 = SEC_StartEnshutsuCamera(0, node->unit, node->unit, node->unk6 & 0x7FFF, camFlags);
+                    }
+                    flag = 0;
+                    if (node->unit == node->target) {
+                        flag = 1;
+                    }
+                    if (D_005E1C83 == 1 && flag == 0) {
+                        from.x = D_005950C0[node->unit].x;
+                        from.y = D_005950C0[node->unit].y;
+                        from.z = 0.0f;
+                        dir.x = from.x - effect->unk28;
+                        dir.y = from.y - effect->unk2C;
+                        dir.z = from.z - effect->unk30;
+                        RwV3dNormalize(&from, &dir);
+                        to.x = D_005950C0[node->target].x;
+                        to.y = 0.3f;
+                        to.z = D_005950C0[node->target].z;
+                        dir.x = to.x - effect->unk28;
+                        dir.y = to.y - effect->unk2C;
+                        dir.z = to.z - effect->unk30;
+                        RwV3dNormalize(&to, &dir);
+                        dir.x = from.x * to.x;
+                        dir.z = from.z * to.z;
+                        angle = acosf(dir.x + dir.z) / 6.2831855f;
+                        if ((node->unit < 6 && to.x > 0.0f) || (node->unit >= 6 && to.x < 0.0f)) {
+                            angle = 0.0f - angle;
+                        }
+                        effect->unk50 = 16.0f;
+                        effect->unk0 |= 4;
+                        effect->unk4C = angle / effect->unk50;
+                    }
+                }
+                if (node->kind == 6 || node->kind == 7 || node->kind == 8 ||
+                    node->kind == 0x71 || node->kind == 0x72 || node->kind == 0x73) {
+                    if (entry->unk3 & 2) {
+                        INFOW_Open(0x67, NULL);
+                    } else {
+                        msgArg = node->unk6 & 0x7FFF;
+                        INFOW_Open(0x59, &msgArg);
+                    }
+                }
+            } else {
+                node->unk0 |= 1;
+                if (node->kind == 0x6B || node->kind == 0x6C || node->kind == 0x6D) {
+                    if (msgArg == 29) {
+                        INFOW_Open(0x6F, NULL);
+                    } else if (msgArg == 31) {
+                        INFOW_Open(0x6E, NULL);
+                    } else if (msgArg == 33) {
+                        INFOW_Open(0x6D, NULL);
+                    }
+                    SEC_StartEnshutsuCamera(0x29, node->unit, node->unit, node->unk6 & 0x7FFF, 0);
+                    func_0053DC70(0xE, node->unit, node->unk6, 0, 0, 0);
+                } else {
+                    SEC_StartEnshutsuCamera(0x27, node->unit, node->unit, node->unk6 & 0x7FFF, 0);
+                    func_0053DC70(6, node->unit, node->unk6, 0, 0, 0);
+                    if ((u16)node->unk8 != 0) {
+                        func_0053DC70(6, node->unit, node->unk8 | 0x8000, 0, 0, 0);
+                    }
+                }
+            }
+            if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                if (node->kind == 0x6B || node->kind == 0x6C || node->kind == 0x6D) {
+                    motion = 0x45;
+                } else {
+                    motion = func_0053D9F8(node->unit, node->unk6, node->unk8);
+                }
+                func_0053C930(node->unit, motion, 1, 0xFF);
+                if (node->kind == 0x6B || node->kind == 0x6C || node->kind == 0x6D) {
+                    D_005E1C83 = 0;
+                    func_0053D448(node->unit, 1, 0, 1, 0xA);
+                } else if (node->kind == 0x56 || node->kind == 0x57 || node->kind == 0x58) {
+                    item = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[node->unk6 & 0x7FFF].unk20];
+                    if ((item->unk14 & 0x1F) == 15 || (item->unk14 & 0x1F) == 17) {
+                        func_0053D448(node->unit, 1, 0, item->unk1A, 0x2E);
+                    } else {
+                        func_0053D448(node->unit, 1, 0, item->unk1A, 0xA);
+                    }
+                    D_005E1C83 = 0;
+                }
+                if (node->kind == 6 || node->kind == 7 || node->kind == 8) {
+                    keepWeapon = D_005E1C83 == 1;
+                }
+                if (func_0053D988(node->unk6) == 1) {
+                    if (node->kind == 0x56 || node->kind == 0x57 || node->kind == 0x58) {
+                        if (D_005DFD28[node->entryNo - 1].unit == node->unit &&
+                            (u16)D_005DFD28[node->entryNo - 1].unk6 == (u16)node->unk6) {
+                            SEF_WeaponEraseCustomMS(node->unit, 1);
+                        }
+                    }
+                    if (keepWeapon == 0) {
+                        SEF_WeaponDispChange(node->unit, GLB_DATA->unk22FC[node->unk6 & 0x7FFF].unk20, 1, 1, 1);
+                    } else {
+                        SEF_WeaponDispChange(node->unit, GLB_DATA->unk22FC[node->unk6 & 0x7FFF].unk20, 1, 1, 0);
+                    }
+                } else if (keepWeapon == 0) {
+                    if (node->kind == 0x56 || node->kind == 0x57 || node->kind == 0x58) {
+                        SEF_WeaponEraseCustomMS(node->unit, 1);
+                    } else {
+                        SEF_WeaponEraseCustomMS(node->unit, 0);
+                    }
+                } else {
+                    SEF_WeaponDispChange(node->unit, 0xFFFF, 1, 1, 0);
+                }
+            } else {
+                teki = &GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[node->unit - 6].unk0].unk2];
+                noType = teki->unk22[0].type == 0;
+                for (i = 0; i < 6; i++) {
+                    if (teki->unk22[i].part == (node->unk6 & 0x7FFF)) {
+                        break;
+                    }
+                }
+                func_0053C930(node->unit, i + 0xE - noType, 1, 0xFF);
+            }
+            if (!(model->flags & 1)) {
+                model->flags |= 1;
+                anim = (SesModelAnim *)B3D_GetModel(D_005DEFB8[node->unit]);
+                anim->flags |= 1;
+                func_0053EB28(node->unit, 1);
+                if ((effect->flags & 1) && effect->effect[0] == 0xFF) {
+                    effect->effect[0] = SEF_FuncRgst(0x1E, node->unit, node->unit, 0, 0, 0, -1);
+                }
+                if (effect->effect[1] == 0xFF && (effect->flags & 2)) {
+                    effect->effect[1] = SEF_FuncRgst(0x1F, node->unit, node->unit, 0, 0, 0, -1);
+                }
+                if (effect->effect[2] == 0xFF && !(effect->flags & 2) && (effect->flags & 4)) {
+                    effect->effect[2] = SEF_FuncRgst(0x20, node->unit, node->unit, 0, 0, 0, -1);
+                }
+            }
+            break;
+        }
+        if (node->unit < 6 && D_005DFD28[node->entryNo].unk12 != 0) {
+            SNTZENEIW_ChangeCharge(node->unit, D_005DFD28[node->entryNo].charge);
+        }
+        node->unk1 = 1;
+    case 1:
+        result = func_0053D788(node->unit, 0, 1, 0xFF);
+        if (!(node->unk0 & 1)) {
+            if (result != 1) {
+                return;
+            }
+            if (node->kind == 6 || node->kind == 7 || node->kind == 8 ||
+                node->kind == 0x53 || node->kind == 0x54 || node->kind == 0x55 ||
+                node->kind == 0x71 || node->kind == 0x72 || node->kind == 0x73) {
+                dispFlags = 2;
+                if (node->kind == 0x53 || node->kind == 0x54 || node->kind == 0x55) {
+                    dispFlags = 6;
+                }
+                func_0053DC70(dispFlags, node->unit, node->unk6, 0, 0, 0);
+                if ((u16)node->unk8 != 0) {
+                    func_0053DC70(dispFlags, node->unit, node->unk8 | 0x8000, 0, 0, 0);
+                }
+                item = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[node->unk6 & 0x7FFF].unk20];
+                if ((item->unk14 & 0x1F) == 15 || (item->unk14 & 0x1F) == 17) {
+                    func_0053D448(node->unit, 1, 0, item->unk1A, 0x2E);
+                } else {
+                    func_0053D448(node->unit, 1, 0, item->unk1A, 0xFF);
+                }
+                if (D_005E1C83 == 1 && node->kind != 0x71 && node->kind != 0x72 && node->kind != 0x73) {
+                    node->next = 0xFE;
+                    if ((item->unk14 & 0x1F) == 15 || (item->unk14 & 0x1F) == 17) {
+                        D_005E1C85 = 0x2E;
+                    }
+                }
+            }
+            node->unk0 |= 1;
+            return;
+        }
+        if (result != 0) {
+            if (result == 1) {
+                if (node->kind == 6 || node->kind == 7 || node->kind == 8 ||
+                    node->kind == 0x56 || node->kind == 0x57 || node->kind == 0x58) {
+                    keepWeapon = 0;
+                    if (node->kind == 6 || node->kind == 7 || node->kind == 8) {
+                        keepWeapon = D_005E1C83 == 1;
+                    }
+                    if (keepWeapon == 0) {
+                        result = 2;
+                        func_0053D890(node->unit, 1);
+                    }
+                } else if (node->kind == 0x53 || node->kind == 0x54 || node->kind == 0x55) {
+                    result = 2;
+                    func_0053D890(node->unit, 1);
+                }
+            }
+        }
+        if (result != 2) {
+            return;
+        }
+        if (node->kind == 6 || node->kind == 7 || node->kind == 8 ||
+            node->kind == 0x71 || node->kind == 0x72 || node->kind == 0x73) {
+            if ((D_005E1C83 ^ 1) == 0) {
+                if (node->unit < 6) {
+                    for (i = 0; i < 6; i++) {
+                        if (GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[node->unit]].unk0].unk22[i].type == 0) {
+                            SEF_WeaponDispChange(node->unit, GLB_DATA->unk22FC[GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[node->unit]].unk0].unk22[i].part].unk20, 1, 0, 0);
+                            break;
+                        }
+                    }
+                    if (i == 6) {
+                        SEF_WeaponDispChange(node->unit, 0xFFFF, 1, 0, 0);
+                    }
+                } else if (func_0053D8D8(node->unit) != 2) {
+                    for (i = 0; i < 6; i++) {
+                        if (GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[node->unit - 6].unk0].unk2].unk22[i].type == 0) {
+                            SEF_WeaponDispChange(node->unit, GLB_DATA->unk22FC[GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[node->unit - 6].unk0].unk2].unk22[i].part].unk20, 1, 0, 0);
+                            break;
+                        }
+                    }
+                    if (i == 6) {
+                        SEF_WeaponDispChange(node->unit, 0xFFFF, 1, 0, 0);
+                    }
+                }
+            }
+        } else if (node->kind == 5 || node->kind == 0x5A || node->kind == 0x6F || node->kind == 0x70) {
+            if (SES_KakutoFileLoadCheck(node->unk6 & 0x7FFF) == 1) {
+                SEF_WeaponLocasDispEnd(node->unit);
+            }
+            if ((node->unk6 & 0x7FFF) == 0x260) {
+                effect->unk0 &= ~0x40;
+                model = (SesModelAnim *)B3D_GetModel(node->unit + 0x22);
+                model->flags &= ~2;
+            }
+        }
+        if (node->kind >= 0x53 && node->kind <= 0x58) {
+        } else if (node->kind == 0x5A) {
+        } else if (node->kind == 5 && D_005E0CE0[node->unit] == 1) {
+            func_0053C930(node->unit, 9, 1, 0xFF);
+        } else if (!(node->kind == 6 || node->kind == 7 || node->kind == 8)) {
+            func_0053C930(node->unit, 0, 1, 0xFF);
+        }
+        if (node->kind == 0x5A) {
+            func_0053C930(node->unit, 0, 1, 0xFF);
+        }
+        D_005E1120[no] = D_005E111A;
+        D_005E111A = no;
+        if (D_005E1119 == no) {
+            if (node->next != 0xFF) {
+                D_005E1119 = node->next;
+            } else {
+                D_005E1119 = 0xFF;
+            }
+        } else {
+            prev = &D_005E1188[D_005E1119];
+            for (;;) {
+                if (prev->next == no) {
+                    prev->next = node->next;
+                    break;
+                }
+                prev = &D_005E1188[prev->next];
+            }
+        }
+        D_005E1118--;
+        break;
+    }
+}
+
+/* from ovl/sento/work/q0053/func_00545D80.c */
+/* Action node: moves the acting unit to its attack position for the performance kind (melee, shot, special,
+ * swap, ...), waits for the motion to finish, snaps it back to its stand position and unlinks the node. */
+void func_00545D80(u8 no)
+{
+    B3dV3d move;
+    B3dV3d pos;
+    B3dV3d dir;
+    B3dV3d dir2;
+    B3dV3d tmp;
+    B3dV3d scale;
+    u8 color[4];
+    s32 msgArg;
+    s32 skip;
+    u16 camera;
+    SesActionNode *node;
+    SesActionNode *prev;
+    SesUnitEffect *effect;
+    SesEnshutsuEntry *entry;
+    SesModelEntry *mentry;
+    SesModelEntry *src;
+    SesModelState *state;
+    GlbRec1DA8 *ms;
+    B3dModel *model;
+    B3dModel *targetModel;
+    B3dModel *shadow;
+    B3dV3d *mpos;
+    B3dV3d *spos;
+    f32 frames;
+    f32 angle;
+    s32 isAlly; /* attacker is on the player side */
+    f32 baseZ;
+    f32 size;
+    s32 done;
+    s8 flags;
+    s32 i;
+    s32 txd;
+    s32 partNo;
+    s32 a;
+    s32 b;
+    s32 c;
+    s8 kakuto;
+    u16 motion;
+    u16 tech;
+    u16 kind;
+    u16 range;
+    u8 slot;
+    u8 unit; /* read in both arms of the slot choice (the original loads it twice) */
+    u8 effFlags;
+
+    node = &D_005E1188[no];
+    effect = &D_005DE7D8[node->unit];
+    model = B3D_GetModel(D_005DF058[node->unit].modelID);
+    targetModel = B3D_GetModel(D_005DF058[node->target].modelID);
+    shadow = B3D_GetModel(D_005DEFB8[node->unit]);
+    entry = &D_005DFD28[node->entryNo];
+    switch (node->unk1) {
+    case 0:
+        if (node->startFrame > 0.0f) {
+            node->startFrame -= sesPlaySpeed;
+            break;
+        }
+        skip = 0;
+        switch (node->kind) {
+        case 2:
+            if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                func_0053C930(node->unit, 1, 1, 0xFF);
+            } else {
+                func_0053C930(node->unit, 1, 1, 0xFF);
+            }
+            pos.x = D_00595148[node->unit][node->target].x;
+            pos.y = 0.3f;
+            pos.z = D_00595148[node->unit][node->target].z;
+            frames = 10.0f;
+            move.x = pos.x - effect->unk28;
+            move.y = pos.y - effect->unk2C;
+            move.z = pos.z - effect->unk30;
+            B3D_SetMatrixLookAt((B3dMatrix *)model->matrix, &pos, &D_00595098);
+            B3D_SetMatrixLookAt((B3dMatrix *)targetModel->matrix, &pos, &D_00595098);
+            move.x /= frames;
+            move.y /= frames;
+            move.z /= frames;
+            break;
+        case 3:
+            if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                func_0053C930(node->unit, 2, 1, 0xFF);
+            } else {
+                func_0053C930(node->unit, 1, 1, 0xFF);
+            }
+            frames = 10.0f;
+            move.x = D_005950C0[node->unit].x - effect->unk28;
+            move.y = D_005950C0[node->unit].y - effect->unk2C;
+            move.z = D_005950C0[node->unit].z - effect->unk30;
+            move.x /= frames;
+            move.y /= frames;
+            move.z /= frames;
+            SEC_StartEnshutsuCamera(6, node->unit, node->unit, node->unk6, 0);
+            func_00536820(0x125, 0xB);
+            func_00536820(0x126, 0x15);
+            break;
+        case 0xD:
+        case 0x47:
+        case 0x48:
+            if (node->kind != 0x47) {
+                SEC_StartEnshutsuCamera(10, node->unit, node->unit, node->unk6, 0);
+                INFOW_Open(0x60, NULL);
+            }
+            if (D_005DFD28[node->entryNo].unk14 > 0) {
+                if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                    func_0053C930(node->unit, 2, 1, 0xFF);
+                } else {
+                    func_0053C930(node->unit, 1, 1, 0xFF);
+                }
+                move.x = D_0059C860[node->unit].x - effect->unk28;
+                move.y = D_0059C860[node->unit].y - effect->unk2C;
+                move.z = D_0059C860[node->unit].z - effect->unk30;
+                if (node->unit < 6) {
+                    SNTZENEIW_ChangeCharge(node->unit, D_005DFD28[node->entryNo].charge);
+                }
+                frames = 10.0f;
+                move.x /= frames;
+                move.y /= frames;
+                move.z /= frames;
+                func_00536820(0x125, 0xB);
+                func_00536820(0x126, 0x15);
+            } else {
+                skip = 1;
+                effect->unk0 |= 8;
+                effect->unk8 = 0x18;
+                effect->unk7 = 0x18;
+                B3D_ModelSetNodeAlpha(SES_GetModelID(node->unit), -1, 1);
+                B3D_ModelSetMaterialAlpha(0xFF, SES_GetModelID(node->unit), -1);
+                SEF_WeaponEraseCustomMS(node->unit, 0);
+                model = B3D_GetModel(D_005DEFB8[node->unit]);
+                model->unkE &= ~1;
+                func_0053EB28(node->unit, 2);
+            }
+            if (node->kind != 0x48) {
+                node->next = 0xFE;
+                D_005E1C85 += 5;
+            }
+            break;
+        case 0xE:
+            if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                func_0053C930(node->unit, 2, 1, 0xFF);
+            } else {
+                func_0053C930(node->unit, 1, 1, 0xFF);
+            }
+            move.x = D_005950C0[node->unit].x - effect->unk28;
+            move.y = D_005950C0[node->unit].y - effect->unk2C;
+            move.z = D_005950C0[node->unit].z - effect->unk30;
+            INFOW_Open(0x60, NULL);
+            if (node->unit < 6) {
+                SNTZENEIW_ChangeCharge(node->unit, D_005DFD28[node->entryNo].charge);
+            }
+            frames = 10.0f;
+            SEC_StartEnshutsuCamera(10, node->unit, node->unit, node->unk6, 0);
+            move.x /= frames;
+            move.y /= frames;
+            move.z /= frames;
+            func_00536820(0x125, 0xB);
+            func_00536820(0x126, 0x15);
+            SEF_DamageNumDisp(node->unit, 4, 0, 5, 0);
+            break;
+        case 4:
+        case 0x59:
+            func_00536820(0x125, 0xC);
+            motion = 0;
+            func_00536820(0x126, 0x14);
+            tech = node->unk6;
+            kakuto = D_00595338[GLB_DATA->unk22FC[tech & 0x7FFF].unk20] - 1;
+            if (kakuto == 8) {
+                func_00536820(0x116, 0x15);
+            } else if (kakuto == 9 || kakuto == 10) {
+                motion = (tech & 0x8000) ? 0x26 : 0;
+            } else if (kakuto == 11) {
+                func_00536820(0x115, 0x15);
+                model = B3D_GetModel(node->unit + 0x22);
+                ((SesModelAnim *)model)->unk2C = 0;
+                ((SesModelAnim *)model)->anim = 0x21;
+                ((SesModelAnim *)model)->flags |= 2;
+                ((SesModelAnim *)model)->duration = B3D_GetAnimationDuration(0x21);
+                ((SesModelAnim *)model)->speed = 1.0f;
+                ((SesModelAnim *)model)->time = 0;
+                effect->unk0 |= 0x40;
+            } else if (kakuto >= 0) {
+                func_00536820(0x115, 0x15);
+            }
+            if (motion == 0) {
+                motion = 0x23;
+            }
+            if (node->unit < 6) {
+                slot = node->target - 6;
+            } else {
+                slot = node->target;
+                if (func_0053D8D8(node->unit) == 2) {
+                    motion = 0xC;
+                }
+            }
+            func_0053C930(node->unit, motion, 1, 0xFF);
+            camera = 1;
+            if (node->kind != 0x59) {
+                range = node->unk6 - 0x34F;
+                if (range >= 4) {
+                    pos.y = 0.3f;
+                    pos.x = D_00595148[node->unit][slot].x;
+                    pos.z = D_00595148[node->unit][slot].z;
+                    move.x = pos.x - effect->unk28;
+                    move.y = pos.y - effect->unk2C;
+                    move.z = pos.z - effect->unk30;
+                } else {
+                    if (range < 2) {
+                        camera = 0x25;
+                    }
+                    move.x = move.y = move.z = 0.0f;
+                    FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(0x4167)));
+                    FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(0x4167)));
+                }
+                /* both arms are identical in the original too (it keeps the dead target-side test) */
+                if (node->target < 6) {
+                    dir.z = 0.0f;
+                    baseZ = dir.z;
+                    dir.x = D_005950C0[node->unit].x;
+                    dir.y = D_005950C0[node->unit].y;
+                    tmp.x = dir.x - effect->unk28;
+                    tmp.y = dir.y - effect->unk2C;
+                    tmp.z = baseZ - effect->unk30;
+                    RwV3dNormalize(&dir, &tmp);
+                    dir2.y = 0.3f;
+                    dir2.x = D_005950C0[node->target].x;
+                    dir2.z = D_005950C0[node->target].z;
+                    tmp.x = dir2.x - effect->unk28;
+                    tmp.y = dir2.y - effect->unk2C;
+                    tmp.z = dir2.z - effect->unk30;
+                    RwV3dNormalize(&dir2, &tmp);
+                    tmp.x = dir.x * dir2.x;
+                    tmp.z = dir.z * dir2.z;
+                    angle = acosf(tmp.x + tmp.z) / 6.2831855f;
+                    isAlly = node->unit < 6;
+                } else {
+                    dir.z = 0.0f;
+                    baseZ = dir.z;
+                    dir.x = D_005950C0[node->unit].x;
+                    dir.y = D_005950C0[node->unit].y;
+                    tmp.x = dir.x - effect->unk28;
+                    tmp.y = dir.y - effect->unk2C;
+                    tmp.z = baseZ - effect->unk30;
+                    RwV3dNormalize(&dir, &tmp);
+                    dir2.y = 0.3f;
+                    dir2.x = D_005950C0[node->target].x;
+                    dir2.z = D_005950C0[node->target].z;
+                    tmp.x = dir2.x - effect->unk28;
+                    tmp.y = dir2.y - effect->unk2C;
+                    tmp.z = dir2.z - effect->unk30;
+                    RwV3dNormalize(&dir2, &tmp);
+                    tmp.x = dir.x * dir2.x;
+                    tmp.z = dir.z * dir2.z;
+                    angle = acosf(tmp.x + tmp.z) / 6.2831855f;
+                    isAlly = node->unit < 6;
+                }
+                if (isAlly ? baseZ < dir2.x : dir2.x < baseZ) {
+                    angle = 0.0f - angle;
+                }
+                effect->unk50 = 10.0f;
+                effect->unk0 |= 4;
+                effect->unk4C = angle / 10.0f;
+            } else {
+                if (node->unit < 6) {
+                    a = 1;
+                    b = 1;
+                    c = 8;
+                    slot = 2;
+                } else {
+                    a = 8;
+                    b = 2;
+                    c = 1;
+                    slot = 1;
+                }
+                if (!((u16)node->unk6 >= 0x34F && (u16)node->unk6 <= 0x352)) {
+                    pos.y = 0.3f;
+                    pos.x = D_00595148[a][slot].x;
+                    pos.z = D_00595148[a][slot].z;
+                    move.x = pos.x - effect->unk28;
+                    move.y = pos.y - effect->unk2C;
+                    move.z = pos.z - effect->unk30;
+                } else {
+                    move.x = move.y = move.z = 0.0f;
+                    FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(0x4167)));
+                    FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(0x4167)));
+                }
+                B3D_SetMatrixLookAt((B3dMatrix *)model->matrix, &pos, &D_00595098);
+                pos.y = 0.3f;
+                pos.x = D_00595148[c][b].x;
+                pos.z = D_00595148[c][b].z;
+                B3D_SetMatrixLookAt((B3dMatrix *)targetModel->matrix, &pos, &D_00595098);
+            }
+            frames = 8.0f;
+            move.x *= 0.125f;
+            move.y *= 0.125f;
+            move.z *= 0.125f;
+            if (node->unit < 6 && entry->unk12 != 0) {
+                SNTZENEIW_ChangeCharge(node->unit, entry->charge);
+            }
+            D_005E1C83 = 0;
+            if (node->kind != 0x59) {
+                flags = entry->unk0 & 1;
+                if (entry->unk0 & 2) {
+                    flags |= 2;
+                }
+                D_005E1C83 = SEC_StartEnshutsuCamera(camera, node->unit, node->target, node->unk6 & 0x7FFF, flags);
+                msgArg = node->unk6 & 0x7FFF;
+                INFOW_Open(0x59, &msgArg);
+            } else if ((u16)node->unk8 == 0x2B) {
+                if (node->unit < 6) {
+                    SEC_StartEnshutsuCamera(0x24, 1, 2, node->unk6 & 0x7FFF, 0);
+                } else {
+                    SEC_StartEnshutsuCamera(0x24, 8, 1, node->unk6 & 0x7FFF, 0);
+                }
+            }
+            if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                SEF_WeaponDispCustomMS(node->unit, GLB_DATA->unk22FC[node->unk6 & 0x7FFF].unk20, 1, 0, 1);
+            }
+            if (kakuto < 9 && SES_KakutoFileLoadCheck(node->unk6 & 0x7FFF) == 1) {
+                SEF_WeaponLocasDispStart(node->unit);
+            }
+            effect->unk5C = 0.0f;
+            break;
+        case 0xF:
+            if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                func_0053C930(node->unit, 2, 1, 0xFF);
+            } else {
+                func_0053C930(node->unit, 1, 1, 0xFF);
+            }
+            move.x = D_0059C860[node->unit].x - effect->unk28;
+            move.y = D_0059C860[node->unit].y - effect->unk2C;
+            move.z = D_0059C860[node->unit].z - effect->unk30;
+            if (node->unit < 6) {
+                SNTKOEIW_ChangeCharge(D_005E0CC8, D_005DFD28[node->entryNo].charge);
+            }
+            frames = 10.0f;
+            move.x /= frames;
+            move.y /= frames;
+            move.z /= frames;
+            func_00536820(0x125, 0xB);
+            func_00536820(0x126, 0x15);
+            break;
+        case 0x10:
+            if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                func_0053C930(node->unit, 1, 1, 0xFF);
+            } else {
+                func_0053C930(node->unit, 1, 1, 0xFF);
+            }
+            frames = 10.0f;
+            move.x = D_005950C0[node->unit].x - effect->unk28;
+            move.y = D_005950C0[node->unit].y - effect->unk2C;
+            move.z = D_005950C0[node->unit].z - effect->unk30;
+            move.x /= frames;
+            move.y /= frames;
+            move.z /= frames;
+            func_00536820(0x125, 0xB);
+            func_00536820(0x126, 0x15);
+            break;
+        case 0x2B:
+            if (node->unit < 6 || func_0053D8D8(node->unit) != 2) {
+                func_0053C930(node->unit, 2, 1, 0xFF);
+            } else {
+                func_0053C930(node->unit, 1, 1, 0xFF);
+            }
+            frames = 10.0f;
+            move.x = D_005950C0[node->unit].x - effect->unk28;
+            move.y = D_005950C0[node->unit].y - effect->unk2C;
+            move.z = D_005950C0[node->unit].z - effect->unk30;
+            move.x /= frames;
+            move.y /= frames;
+            move.z /= frames;
+            func_00536820(0x125, 0xB);
+            func_00536820(0x126, 0x15);
+            effect->unk5C = 25.0f;
+            break;
+        }
+        effect->unk58 = frames;
+        effect->unk34 = move.x;
+        effect->unk38 = move.y;
+        effect->unk3C = move.z;
+        node->unk1 = 1;
+        if (skip) {
+            break;
+        }
+    case 1:
+        if (node->kind == 0x2B) {
+            effect->unk5C -= 1.0f;
+        }
+        if ((node->kind != 0x2B && func_0053D788(node->unit, 0, 1, 0xFF) != 2) ||
+            (node->kind == 0x2B && effect->unk5C > 0.0f)) {
+            done = 0;
+            if (node->kind == 4 || node->kind == 0x59) {
+                if (effect->unk14 >= 12.0f && effect->unk14 < 20.0f) {
+                    done = 1;
+                    if (effect->unk14 == 12.0f && !((u16)node->unk6 >= 0x34F && (u16)node->unk6 <= 0x352)) {
+                        if (node->unit >= 6) {
+                            size = GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[node->unit - 6].unk0].unk2].unk20 / 10.0f;
+                            scale.z = size;
+                            scale.y = size;
+                            scale.x = size;
+                        } else {
+                            size = 1.0f;
+                            scale.z = size;
+                            scale.y = size;
+                            scale.x = size;
+                        }
+                        color[3] = 0xFF;
+                        color[2] = 0xFF;
+                        color[1] = 0xFF;
+                        color[0] = 0xFF;
+                        SEF_FuncRgst2(0, node->unit, node->target, 0, &scale.x, color, 0, 0xB, 1);
+                    }
+                } else if (node->kind != 0x59 && effect->unk14 == 1.0f && D_005E1C83 == 0) {
+                    pos.y = 0.3f;
+                    pos.x = D_005950C0[node->unit].x;
+                    pos.z = D_005950C0[node->unit].z;
+                    B3D_SetMatrixLookAt((B3dMatrix *)targetModel->matrix, &pos, &D_00595098);
+                }
+            } else {
+                if (effect->unk14 >= 11.0f && effect->unk14 < 21.0f) {
+                    done = 1;
+                    if (node->kind != 0xF && node->kind != 0xD && node->kind != 0x47 && node->kind != 0x48 && effect->unk14 == 11.0f) {
+                        if (node->unit >= 6) {
+                            size = GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[node->unit - 6].unk0].unk2].unk20 / 10.0f;
+                            scale.z = size;
+                            scale.y = size;
+                            scale.x = size;
+                        } else {
+                            size = 1.0f;
+                            scale.z = size;
+                            scale.y = size;
+                            scale.x = size;
+                        }
+                        color[3] = 0xFF;
+                        color[2] = 0xFF;
+                        color[1] = 0xFF;
+                        color[0] = 0xFF;
+                        SEF_FuncRgst2(0, node->unit, node->target, 0, &scale.x, color, 0, 0xB, 1);
+                    }
+                }
+            }
+            if (done == 1) {
+                move.x = effect->unk34 * sesPlaySpeed;
+                move.y = effect->unk38 * sesPlaySpeed;
+                move.z = effect->unk3C * sesPlaySpeed;
+                B3D_TranslateObject(model->matrix, &move, 1);
+                B3D_TranslateObject(shadow->matrix, &move, 1);
+                effect->unk58 -= sesPlaySpeed;
+                if (effect->unk58 <= 0.0f) {
+                    mpos = &model->matrix->pos;
+                    spos = &shadow->matrix->pos;
+                    kind = node->kind;
+                    if (kind == 2 || kind == 4) {
+                        if (!((u16)node->unk6 >= 0x34F && (u16)node->unk6 <= 0x352)) {
+                            if (node->unit < 6) {
+                                slot = node->target - 6;
+                                unit = node->unit;
+                            } else {
+                                slot = node->target;
+                                unit = node->unit;
+                            }
+                            mpos->x = spos->x = effect->unk28 = D_00595148[unit][slot].x;
+                            mpos->y = spos->y = effect->unk2C = 0.3f;
+                            mpos->z = spos->z = effect->unk30 = D_00595148[node->unit][slot].z;
+                        }
+                    } else if (kind == 3 || kind == 0xE || kind == 0x10 || kind == 0x2B) {
+                        mpos->x = spos->x = effect->unk28 = D_005950C0[node->unit].x;
+                        mpos->y = spos->y = effect->unk2C = D_005950C0[node->unit].y;
+                        mpos->z = spos->z = effect->unk30 = D_005950C0[node->unit].z;
+                    } else if (kind == 0xD || kind == 0x47 || kind == 0x48 || kind == 0xF) {
+                        mpos->x = spos->x = effect->unk28 = D_0059C860[node->unit].x;
+                        mpos->y = spos->y = effect->unk2C = D_0059C860[node->unit].y;
+                        mpos->z = spos->z = effect->unk30 = D_0059C860[node->unit].z;
+                    } else if (kind == 0x59) {
+                        if (!((u16)node->unk6 >= 0x34F && (u16)node->unk6 <= 0x352)) {
+                            if (node->unit < 6) {
+                                a = 1;
+                                c = 2;
+                            } else {
+                                a = 8;
+                                c = 1;
+                            }
+                            mpos->x = spos->x = effect->unk28 = D_00595148[a][c].x;
+                            mpos->y = spos->y = effect->unk2C = 0.3f;
+                            mpos->z = spos->z = effect->unk30 = D_00595148[a][c].z;
+                        }
+                    }
+                    B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                    B3D_MatrixUpdate((B3dMatrix *)shadow->matrix);
+                }
+            } else if (effect->unk10 * 21.0f < ((SesModelAnim *)model)->time) {
+                mpos = &model->matrix->pos;
+                spos = &shadow->matrix->pos;
+                kind = node->kind;
+                if (kind == 2 || kind == 4) {
+                    if (!((u16)node->unk6 >= 0x34F && (u16)node->unk6 <= 0x352)) {
+                        if (node->unit < 6) {
+                            slot = node->target - 6;
+                        } else {
+                            slot = node->target;
+                        }
+                        mpos->x = spos->x = effect->unk28 = D_00595148[node->unit][slot].x;
+                        mpos->y = spos->y = effect->unk2C = 0.3f;
+                        mpos->z = spos->z = effect->unk30 = D_00595148[node->unit][slot].z;
+                    }
+                } else if (kind == 3 || kind == 0xE || kind == 0x10 || kind == 0x2B) {
+                    mpos->x = spos->x = effect->unk28 = D_005950C0[node->unit].x;
+                    mpos->y = spos->y = effect->unk2C = D_005950C0[node->unit].y;
+                    mpos->z = spos->z = effect->unk30 = D_005950C0[node->unit].z;
+                } else if (kind == 0xD || kind == 0x47 || kind == 0x48 || kind == 0xF) {
+                    mpos->x = spos->x = effect->unk28 = D_0059C860[node->unit].x;
+                    mpos->y = spos->y = effect->unk2C = D_0059C860[node->unit].y;
+                    mpos->z = spos->z = effect->unk30 = D_0059C860[node->unit].z;
+                } else if (kind == 0x59) {
+                    if (!((u16)node->unk6 >= 0x34F && (u16)node->unk6 <= 0x352)) {
+                        if (node->unit < 6) {
+                            a = 1;
+                            c = 2;
+                        } else {
+                            a = 8;
+                            c = 1;
+                        }
+                        mpos->x = spos->x = effect->unk28 = D_00595148[a][c].x;
+                        mpos->y = spos->y = effect->unk2C = 0.3f;
+                        mpos->z = spos->z = effect->unk30 = D_00595148[a][c].z;
+                    }
+                }
+                B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                B3D_MatrixUpdate((B3dMatrix *)shadow->matrix);
+            }
+            break;
+        }
+        if (node->kind == 0xF) {
+            mentry = &D_005DF058[node->unit];
+            state = &D_005DF028[node->unit];
+            effect = &D_005DE7D8[node->unit];
+            if (node->unit < 6) {
+                ms = &GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[D_005E0CC8]].unk0];
+                for (i = 0; i < 6; i++) {
+                    if (ms->unk22[i].type == 0) {
+                        if (SES_KakutoFileLoadCheck(ms->unk22[i].part) == 1) {
+                            SEF_WeaponEraseCustomMS(node->unit, (u8)ms->unk22[i].type);
+                            B3D_DelModel(mentry->modelHandle[i + 6]);
+                        }
+                        break;
+                    }
+                }
+                txd = node->unit * 0x16 + 0x10;
+                if (node->unit < 3) {
+                    partNo = node->unit * 6 + 4;
+                } else {
+                    partNo = (node->unit - 3) * 6 + 0x2D;
+                }
+                for (i = 0; i < 3; i++) {
+                    if (D_00593AD0[ms->unk52[0]][i] != 0) {
+                        if (state->active == 1) {
+                            B3D_RemoveChildModel(partNo);
+                        } else if (state->active == 0) {
+                            B3D_RemoveChildModel(partNo + state->partCount);
+                        }
+                        B3D_DelModel(partNo);
+                        B3D_DelModel(partNo + state->partCount);
+                        partNo++;
+                        B3D_DelTextureDictionary(txd);
+                        B3D_DelTextureDictionary(txd + state->partCount);
+                        txd++;
+                    }
+                }
+                state->active = 3;
+            }
+            if (mentry->modelFile[0] != -1) {
+                if (mentry->modelFile[2] != -1 && mentry->modelFile[3] != -1 && mentry->modelFile[1] != -1) {
+                    B3D_RemoveGeometry(mentry->modelID, -1);
+                    B3D_DelModel(mentry->modelID);
+                } else {
+                    B3D_DelModel(mentry->modelID);
+                }
+                for (i = 0; i < 16; i++) {
+                    if (mentry->txdFile[i] != -1) {
+                        B3D_DelTextureDictionary(mentry->txdHandle[i]);
+                    }
+                }
+            }
+            model = B3D_GetModel(D_005DEFB8[D_005E0CC8]);
+            model->unkE &= ~1;
+            if (effect->flags & 1) {
+                if (effect->effect[0] != 0xFF) {
+                    SEF_FuncDelete(effect->effect[0]);
+                    effect->effect[0] = 0xFF;
+                }
+            }
+            if (effect->flags & 2) {
+                if (effect->effect[1] != 0xFF) {
+                    SEF_FuncDelete(effect->effect[1]);
+                    effect->effect[1] = 0xFF;
+                }
+            }
+            if (effect->flags & 4) {
+                if (effect->effect[2] != 0xFF) {
+                    SEF_FuncDelete(effect->effect[2]);
+                    effect->effect[2] = 0xFF;
+                }
+            }
+            state = &D_005DF028[D_005E0CC8];
+            src = &D_005DF058[D_005E0CC8];
+            src->modelID = -1;
+            for (i = 0; i < 16; i++) {
+                mentry->txdFile[i] = src->txdFile[i];
+                mentry->modelFile[i] = src->modelFile[i];
+                mentry->txdHandle[i] = src->txdHandle[i];
+                mentry->modelHandle[i] = src->modelHandle[i];
+            }
+            mentry->unk108 = 0;
+            effFlags = effect->flags;
+            effect->flags = D_005DE7D8[D_005E0CC8].flags;
+            D_005DE7D8[D_005E0CC8].flags = effFlags;
+            func_0053B400(node->unit);
+            model = B3D_GetModel(mentry->modelID);
+            model->unkE = 3;
+            model->unk54 = (s32)func_00536A88;
+            model->unk8 = 0;
+            for (i = 0; i < 20; i++) {
+                D_005DE418[node->unit][i] = NULL;
+            }
+            SEF_SetWeaponLocasDispCB(node->unit);
+            B3D_RotateObject(model->matrix, &D_005950A8, &D_00595098, 0.5f, 0);
+            mpos = &model->matrix->pos;
+            mpos->x = effect->unk28 = D_0059C860[node->unit].x;
+            mpos->y = effect->unk2C = D_0059C860[node->unit].y;
+            mpos->z = effect->unk30 = D_0059C860[node->unit].z;
+            B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+            model = B3D_GetModel(D_005DEFB8[node->unit]);
+            mpos = &model->matrix->pos;
+            mpos->x = D_0059C860[node->unit].x;
+            mpos->y = D_0059C860[node->unit].y;
+            mpos->z = D_0059C860[node->unit].z;
+            B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+            if (node->unit >= 6) {
+                size = GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[node->unit - 6].unk0].unk2].unk20 / 10.0f;
+                scale.z = size;
+                scale.y = size;
+                scale.x = size;
+                B3D_ScaleObject((B3dMatrix *)model->matrix, &scale, 0);
+            }
+            model->unk8 = 0;
+            model->unkE |= 1;
+            ms = &GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[node->unit]].unk0];
+            for (i = 0; i < 6; i++) {
+                if (ms->unk22[i].type == 0) {
+                    SEF_WeaponDispCustomMS(node->unit, ms->unk22[i].part - 0x19C, 1, ms->unk22[i].type, 1);
+                    break;
+                }
+            }
+            state->partCount = 0;
+            if (node->unit < 3) {
+                partNo = node->unit * 6 + 4;
+            } else {
+                partNo = (node->unit - 3) * 6 + 0x2D;
+            }
+            for (i = 0; i < 3; i++) {
+                if (D_00593AD0[ms->unk52[0]][i] != 0) {
+                    model = B3D_GetModel(partNo);
+                    partNo++;
+                    model->unk8 = 0;
+                    model->unkE |= 1;
+                    state->partCount++;
+                }
+            }
+            state->unk1 = 0;
+            state->active = 1;
+            if (effect->flags & 1) {
+                effect->effect[0] = SEF_FuncRgst(0x1E, node->unit, node->unit, 0, 0, 0, -1);
+            }
+            if (effect->flags & 2) {
+                effect->effect[1] = SEF_FuncRgst(0x1F, node->unit, node->unit, 0, 0, 0, -1);
+            }
+            if ((effect->flags & 4) && !(effect->flags & 2)) {
+                effect->effect[2] = SEF_FuncRgst(0x20, node->unit, node->unit, 0, 0, 0, -1);
+            }
+        }
+        if (node->kind == 4 || node->kind == 0x59) {
+            if (SES_KakutoFileLoadCheck(node->unk6 & 0x7FFF) == 1) {
+                SEF_WeaponLocasDispEnd(node->unit);
+            }
+            if ((node->unk6 & 0x7FFF) == 0x260) {
+                effect->unk0 &= ~0x40;
+                model = B3D_GetModel(node->unit + 0x22);
+                model->unkE &= ~2;
+            }
+        }
+        if (node->kind != 0xD && node->kind != 0x47 && node->kind != 0x48) {
+            func_0053C930(node->unit, 0, 1, 0xFF);
+        } else if (D_005DFD28[node->entryNo].unk14 > 0) {
+            func_0053C930(node->unit, 0, 1, 0xFF);
+        }
+        if (node->kind == 0x48 || node->kind == 0xE) {
+            INFOW_Close();
+        }
+        if (node->kind == 0x10) {
+            D_005E0CCA = 0;
+        }
+        D_005E1120[no] = D_005E111A;
+        D_005E111A = no;
+        if (D_005E1119 == no) {
+            if (node->next != 0xFF) {
+                D_005E1119 = node->next;
+            } else {
+                D_005E1119 = 0xFF;
+            }
+        } else {
+            prev = &D_005E1188[D_005E1119];
+            for (;;) {
+                if (prev->next == no) {
+                    prev->next = node->next;
+                    break;
+                }
+                prev = &D_005E1188[prev->next];
+            }
+        }
+        D_005E1118--;
+        break;
+    }
+}
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005480F8);
 
@@ -19487,7 +22378,14 @@ void EVMF_DelMsg(s32 animate)
     D_005E1CA0[D_005E1C94] = 0;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", EVMF_SetInsVal);
+/* from ovl/sento/work/q0056/EVMF_SetInsVal.c */
+/* Stores a value into one of the 8 message insert-value slots; returns 0 for a bad index. */
+s32 EVMF_SetInsVal(s32 value, u32 index)
+{
+    if (index >= 8) return 0;
+    D_005EC0B0[index] = value;
+    return 1;
+}
 
 /* from ovl/sento/work/n058/EVMF_GetInsVal.c */
 /* Returns message insert slot idx (0-7), or -1 if idx is out of range. */
@@ -19500,10 +22398,10 @@ s32 EVMF_GetInsVal(u32 idx)
 }
 
 /* from ovl/sento/work/n058/EVMF_SetPriority.c */
-/* Sets the draw priority of the event message window. */
-void EVMF_SetPriority(s32 priority)
+/* Sets the draw priority of the event message window; returns the previous one. */
+s32 EVMF_SetPriority(s32 priority)
 {
-    MSF_MsgSetPriority(D_005E1C94, priority);
+    return MSF_MsgSetPriority(D_005E1C94, priority);
 }
 
 /* from ovl/sento/work/n058/EVMF_SetPageCursor.c */
@@ -19548,10 +22446,10 @@ void EVMF_SetWndPos(s32 pos)
 }
 
 /* from ovl/sento/work/port/EVMF_SetInsWord.c */
-/* Removes the fade task and its resources. */
-void EVMF_SetInsWord(void)
+/* Stores a value into a message insert-value slot (same as EVMF_SetInsVal). */
+s32 EVMF_SetInsWord(s32 value, u32 index)
 {
-    EVMF_SetInsVal();
+    return EVMF_SetInsVal(value, index);
 }
 
 /* from ovl/sento/work/port/func_00554920.c */
@@ -19982,7 +22880,7 @@ u8 SK_SentoKeisanMain(SentoComd *cmd)
     u16 listKind[8];
     u16 weapons[16];
     SentoComd counter;
-    SentoActResultInit *act;
+    SentoActResult *act;
     SentoComd *c;
     SentoComd *tc;
     u8 *targets;
@@ -20029,7 +22927,7 @@ u8 SK_SentoKeisanMain(SentoComd *cmd)
         i = 0;
         do {
             id = order[i];
-            act = (SentoActResultInit *)&actionResult[turn];
+            act = &actionResult[turn];
             if (id == 0xFF) {
                 break;
             }
@@ -20061,7 +22959,7 @@ u8 SK_SentoKeisanMain(SentoComd *cmd)
             if (D_005EC4D0[id] == 0) {
                 func_005645E0(c);
             }
-            func_00557128(c, (SentoActResult *)act, 0, D_005EC4D0[id]);
+            func_00557128(c, act, 0, D_005EC4D0[id]);
             SK_WeaponTypeSet(c->unk0, weapons);
             if (((c->unkD == 1 && func_00562130(c->unkE) == 0 && (u32)(c->unkE - 0x34F) >= 4 &&
                   act->hit[c->unk0][0] == 0xFF) ||
@@ -20151,7 +23049,7 @@ u8 SK_SentoKeisanMain(SentoComd *cmd)
                 }
                 counterUser[turn] = count;
             }
-            if (func_00562018((SentoActResult *)act) == 0 && Naibu_MsJyotaiChk(id, 0) == 1) {
+            if (func_00562018(act) == 0 && Naibu_MsJyotaiChk(id, 0) == 1) {
                 /* HP drain of the unit */
                 act->unk174[id][1] = -(Naibu_GetMaxHp(id) / 10);
                 if (Naibu_GetNowHp(id) + act->unk174[id][1] <= 0) {
@@ -20171,9 +23069,9 @@ u8 SK_SentoKeisanMain(SentoComd *cmd)
         } while (i < 8);
         for (k = 0; k < 11 && done[k] != 0; k++) {
         }
-        if (k == 11 || func_00562018((SentoActResult *)act) == 1) {
+        if (k == 11 || func_00562018(act) == 1) {
             if (turn < 7) {
-                act = (SentoActResultInit *)&actionResult[turn + 1];
+                act = &actionResult[turn + 1];
                 noUnit = 0xFF;
                 act->chara[0] = noUnit;
             }
@@ -20507,11 +23405,11 @@ void func_00556B60(void)
     s32 j;
     s32 k;
     s32 n;
-    SentoActResultInit *act;
-    SentoActResultInit *cr;
+    SentoActResult *act;
+    SentoActResult *cr;
 
     D_005EC5B8 = D_005EC5B9 = 0;
-    act = (SentoActResultInit *)actionResult;
+    act = actionResult;
     for (i = 0; i < 8; i++, act++) {
         act->chara[0] = 0xFF;
         for (j = 0; j < 12; j++) {
@@ -20545,7 +23443,7 @@ void func_00556B60(void)
             }
         }
         for (k = 0; k < 8; k++) {
-            cr = (SentoActResultInit *)&counterResult[i][k];
+            cr = &counterResult[i][k];
             cr->chara[0] = 0xFF;
             for (j = 0; j < 12; j++) {
                 cr->chara[j + 1] = 0xFF;
@@ -20610,10 +23508,10 @@ s32 func_00562018(SentoActResult *act)
     u8 teki;
 
     for (i = 0; i < 11; i++) {
-        if (act->hit[i].result == 8) {
+        if (act->hit[i][0] == 8) {
             return 1;
         }
-        if (act->hit[i].result == 9) {
+        if (act->hit[i][0] == 9) {
             return 0;
         }
     }
@@ -22257,9 +25155,31 @@ s32 MSF_MsgSetAnimCallBack_Wnd(s32 msg, void *func)
     return 0;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgSetAnimCallBack_Pgcur);
+/* from ovl/sento/work/q0060/MSF_MsgSetAnimCallBack_Pgcur.c */
+/* Sets the callback of a message's page cursor animation; returns 0 if the message has none. */
+s32 MSF_MsgSetAnimCallBack_Pgcur(s32 id, void *func)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(id);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgSetAnimCallBack_Edcur);
+    if (ctx != NULL && ctx->pgcur.type != -1) {
+        ctx->pgcur.unkC = (s32)func;
+        return 1;
+    }
+    return 0;
+}
+
+/* from ovl/sento/work/q0060/MSF_MsgSetAnimCallBack_Edcur.c */
+/* Sets the callback of a message's end cursor animation; returns 0 if the message has none. */
+s32 MSF_MsgSetAnimCallBack_Edcur(s32 id, void *func)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(id);
+
+    if (ctx != NULL && ctx->edcur.type != -1) {
+        ctx->edcur.unkC = (s32)func;
+        return 1;
+    }
+    return 0;
+}
 
 /* from ovl/sento/work/q0060/MSF_MsgSetAnimCallBack_Slcur.c */
 /* Sets the callback of a message's select cursor animation; returns 0 if the message has none. */
@@ -22452,11 +25372,70 @@ s32 MSF_MsgSetOffset(s32 msg, s16 x, s16 y, s16 w, s16 h)
     return 1;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgSetColor);
+/* from ovl/sento/work/q0061/MSF_MsgSetColor.c */
+/* Sets the text color of a message window and returns the previous one (a default color if the window is not in use). */
+MsfColor MSF_MsgSetColor(s32 msg, MsfColor color)
+{
+    MsfMsgContext *ctx;
+    MsfColor old;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgSetSpeed);
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return D_005CCD28;
+    }
+    old = ctx->color;
+    ctx->color = color;
+    return old;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgSetPriority);
+/* from ovl/sento/work/q0061/MSF_MsgSetSpeed.c */
+/* Sets the text speed of a message window and returns the previous current speed. */
+f32 MSF_MsgSetSpeed(s32 msg, f32 speed)
+{
+    MsfMsgContext *ctx;
+    f32 old;
+
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return 0.0f;
+    }
+    old = ctx->unk6C;
+    ctx->unk6C = speed;
+    ctx->speed = speed;
+    return old;
+}
+
+/* from ovl/sento/work/q0061/MSF_MsgSetPriority.c */
+/* Sets the draw priority of a message window, puts its cursor forms just above the frame, and returns the previous priority. */
+u16 MSF_MsgSetPriority(s32 msg, u16 priority)
+{
+    MsfMsgContext *ctx;
+    u16 old;
+
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return 0;
+    }
+    old = ctx->unk1D0;
+    ctx->unk1D0 = priority;
+    if (ctx->anim.type != -1) {
+        ctx->anim.form->alpha = priority - 1;
+        MSF_UpdateForm(ctx->anim.form, 0x08000000);
+    }
+    if (ctx->pgcur.obj->parts != 0) {
+        ((MsfForm *)ctx->pgcur.obj)->alpha = ctx->anim.form->alpha + 1;
+        MSF_UpdateForm((MsfForm *)ctx->pgcur.obj, 0x08000000);
+    }
+    if (ctx->edcur.obj->parts != 0) {
+        ((MsfForm *)ctx->edcur.obj)->alpha = ctx->anim.form->alpha + 1;
+        MSF_UpdateForm((MsfForm *)ctx->edcur.obj, 0x08000000);
+    }
+    if (ctx->slcur.obj->parts != 0) {
+        ((MsfForm *)ctx->slcur.obj)->alpha = ctx->anim.form->alpha + 1;
+        MSF_UpdateForm((MsfForm *)ctx->slcur.obj, 0x08000000);
+    }
+    return old;
+}
 
 /* from ovl/sento/work/q0062/MSF_MsgSetSpkColor.c */
 /* Sets the speaker color name inside the color tag of a message window (closed with '>'). */
@@ -22530,17 +25509,126 @@ s32 MSF_MsgGetCamera(s32 msg)
     return ctx->unk4;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgSetFlag);
+/* from ovl/sento/work/q0062/MSF_MsgSetFlag.c */
+/* Sets or clears option flags of message window `msg` (and the matching draw bits); returns the old flags. */
+s32 MSF_MsgSetFlag(s32 msg, u32 flags, s32 on)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
+    s32 old;
+    s32 drawBits;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgTriggerAssign);
+    if (ctx == 0) {
+        return 0;
+    }
+    drawBits = (flags & 0x10000000) ? 0x1000 : 0;
+    if (flags & 0x40000) {
+        drawBits |= 0x6000;
+    }
+    old = ctx->attr;
+    if (on) {
+        ctx->attr = old | flags;
+        ctx->unk1D4 |= drawBits;
+    } else {
+        ctx->attr = old & ~flags;
+        ctx->unk1D4 &= ~drawBits;
+    }
+    return old;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgGetTrigger);
+/* from ovl/sento/work/q0062/MSF_MsgTriggerAssign.c */
+/* Assigns the 9 trigger buttons of message window `msg`; null list or -1 entries take the defaults. */
+s32 MSF_MsgTriggerAssign(s32 msg, u32 *triggers)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgTriggerOn);
+    if (ctx == 0) {
+        return 0;
+    }
+    for (i = 0; i < 9; i++) {
+        if (triggers == 0 || triggers[i] == 0xFFFFFFFF) {
+            ctx->trigger[i] = D_0059E198[i];
+        } else {
+            ctx->trigger[i] = triggers[i];
+        }
+    }
+    return 1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgTriggerAutoOn);
+/* from ovl/sento/work/q0062/MSF_MsgGetTrigger.c */
+/* Returns trigger button `index` of message window `msg`, or 0. */
+s32 MSF_MsgGetTrigger(s32 msg, u32 index)
+{
+    MsfMsgContext *ctx;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgSetFade);
+    if (index < 9) {
+        ctx = MSF_MsgGetContext(msg);
+        if (ctx != 0) {
+            return ctx->trigger[index];
+        }
+    }
+    return 0;
+}
+
+/* from ovl/sento/work/q0062/MSF_MsgTriggerOn.c */
+/* Stores the trigger-on value of message window `msg`; returns 0 if the window is not in use. */
+s32 MSF_MsgTriggerOn(s32 msg, s32 triggers)
+{
+    MsfMsgContext *ctx;
+
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return 0;
+    }
+    ctx->unk114 = triggers;
+    return 1;
+}
+
+/* from ovl/sento/work/q0062/MSF_MsgTriggerAutoOn.c */
+/* Sets the auto-trigger time of the triggers selected by `mask` in message window `msg`. */
+s32 MSF_MsgTriggerAutoOn(s32 msg, s32 mask, s16 frames)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
+    s32 i;
+
+    if (ctx == 0) {
+        return 0;
+    }
+    for (i = 0; i < 2; i++) {
+        if ((u32)mask & (1 << i)) {
+            ctx->autoTrigger[i][0] = frames;
+            ctx->autoTrigger[i][1] = frames;
+        }
+    }
+    return 1;
+}
+
+/* from ovl/sento/work/q0063/MSF_MsgSetFade.c */
+/* Sets the fade-in or fade-out time of message window `msg` (0 turns that fade off). */
+s32 MSF_MsgSetFade(s32 msg, s32 fadeIn, f32 time)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
+
+    if (ctx == 0) {
+        return 0;
+    }
+    if (fadeIn) {
+        ctx->fadeIn = time;
+        if (time != 0.0f) {
+            ctx->attr |= 0x8000;
+        } else {
+            ctx->attr &= 0xFFFF7FFF;
+        }
+    } else {
+        ctx->fadeOut = time;
+        if (time != 0.0f) {
+            ctx->attr |= 0x4000;
+        } else {
+            ctx->attr &= 0xFFFFBFFF;
+        }
+    }
+    return 1;
+}
 
 /* from ovl/sento/work/q0063/MSF_MsgGetSizeMax.c */
 /* Measures the full text of message window `msg`: total width and height in pixels. */
@@ -22559,22 +25647,220 @@ s32 MSF_MsgGetSizeMax(s32 msg, s32 unused, s16 *width, s16 *height)
     if (text == 0) {
         return 0;
     }
-    *width = lineWidth + func_00569090(ctx, (u8 *)text, 0xFF, &lines, &D_005ECB30, &lineWidth, 0);
+    *width = lineWidth + func_00569090(ctx, (u8 *)text, 0xFF, &lines, D_005ECB30, &lineWidth, 0);
     height0 = lines * ctx->fontH;
     *height = height0;
     *height = (lines - 1) * ctx->lineGap + height0;
     return 1;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgSetRegion);
+/* from ovl/sento/work/q0063/MSF_MsgSetRegion.c */
+/* Sets the display region of message window `msg`. */
+s32 MSF_MsgSetRegion(s32 msg, s16 x, s16 y, s16 w, s16 h)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgSetRegionFlag);
+    if (ctx == 0) {
+        return 0;
+    }
+    ctx->regionX = x;
+    ctx->regionY = y;
+    ctx->regionW = w;
+    ctx->regionH = h;
+    return 1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MSF_MsgGetLetterNum);
+/* from ovl/sento/work/q0063/MSF_MsgSetRegionFlag.c */
+/* Sets how message window `msg` aligns inside its region; 0 puts it back at its base position. */
+s32 MSF_MsgSetRegionFlag(s32 msg, u16 flag)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00567370);
+    if (ctx == 0 || ctx->regionW == 0 || ctx->regionH == 0) {
+        return 0;
+    }
+    ctx->regionFlag = flag;
+    if (flag == 0) {
+        MSF_MsgSetPosition(msg, ctx->x, ctx->y);
+    }
+    return 1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00567440);
+/* from ovl/sento/work/q0063/MSF_MsgGetLetterNum.c */
+/* Counts the visible letters of the current text of message window `msg` (inserted strings included); -1 if unused. */
+s32 MSF_MsgGetLetterNum(s32 msg)
+{
+    MsfMsgContext *ctx;
+    u8 work[16];
+    s32 len;
+    u8 *str;
+    u8 *buf;
+    u8 *p;
+    s32 count;
+    s32 hidden = 0;
+    s32 insertNo = 0;
+    u32 c;
+    s32 n;
+    s32 ret;
+
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return -1;
+    }
+    p = ctx->textPtr;
+    count = 0;
+    while (1) {
+        c = *p;
+        if (c >= 0xE9) {
+            if (c == 0xFF || c == 0xFD) {
+                break;
+            }
+            p++;
+            switch (c) {
+            case 0xFC:
+                p += 12;
+                break;
+            case 0xFB:
+                p += 5;
+                break;
+            case 0xEE:
+            case 0xF0:
+            case 0xFA:
+                p += 4;
+                break;
+            case 0xF6:
+                if (ctx->insertCallBack != NULL) {
+                    buf = (u8 *)D_005ECB30;
+                    ret = ((MsfInsertCallBack)ctx->insertCallBack)(ctx->msg, ctx->text, p[0] | (p[1] << 8), insertNo++, &str);
+                    if (ret == 1) {
+                        sprintf((char *)buf, "%d", *(s32 *)str);
+                        str = buf;
+                    }
+                    else if (ret != 0) {
+                        goto skip;
+                    }
+                    while (*str != 0) {
+                        n = func_00568F80(ctx, str, NULL, 1, &len, NULL);
+                        if (!hidden) {
+                            count += n;
+                        }
+                        str += len;
+                    }
+                }
+            skip:
+                p += 2;
+                break;
+            case 0xF2:
+                hidden = 1;
+                break;
+            case 0xF1:
+                hidden = 0;
+                break;
+            case 0xEC:
+            case 0xF8:
+                p += 2;
+                break;
+            case 0xEA:
+            case 0xF3:
+            case 0xF4:
+                p += 1;
+                break;
+            }
+        } else {
+            n = func_00568F80(ctx, p, work, 1, &len, NULL);
+            if (!hidden) {
+                count += n;
+            }
+            p += len;
+        }
+    }
+    return count - ctx->unk88;
+}
+
+/* from ovl/sento/work/q0063/func_00567370.c */
+/* Message system task: starts pending texts and runs the window animation and text output of each window. */
+void func_00567370(Task *task)
+{
+    MsfMsgContext *ctx = D_0059E098.ctx;
+    s32 i;
+
+    for (i = 0; i < 2; i++) {
+        if (ctx->msg >= 0) {
+            if (ctx->flags & 0x80000000) {
+                ctx->flags &= 0x7FFFFFFF;
+                func_00567440(ctx);
+            }
+            if ((ctx->flags & 0x40000000) && func_005678A0(ctx) == 1) {
+                func_00567980(ctx);
+                func_0056A5A0(ctx);
+                func_00569848(ctx);
+            }
+            ctx->unk114 = 0;
+        }
+        ctx++;
+    }
+}
+
+/* from ovl/sento/work/q0063/func_00567440.c */
+/* Starts the text of a message window: finds it, resets the output state and aligns the window in its region. */
+void func_00567440(MsfMsgContext *ctx)
+{
+    s16 size[2];
+    s16 height;
+    s16 x;
+    s16 y;
+
+    ctx->textTop = ctx->textPtr = (u8 *)func_005676A8(ctx);
+    if (ctx->textTop == NULL) {
+        ctx->flags &= 0x7FFFFFFF;
+        ctx->unk18A = 3;
+        ctx->unk188 = 0;
+        return;
+    }
+    ctx->unkA4 = 0;
+    ctx->unk108 = 0;
+    ctx->unk110 = 0;
+    ctx->unk10C = 0;
+    ctx->unk112 = 0;
+    func_005677D8(ctx, 1);
+    ctx->flags |= 0x40000000;
+    if (ctx->anim.type != -1 && (s32)ctx->attr >= 0 && MSM_AttrForm(ctx->anim.form, 1) != 0) {
+        MSF_UpdateForm(ctx->anim.form, 0x10000000);
+    }
+    ctx->anim.phase = 0;
+    ctx->pgcur.phase = 0;
+    ctx->edcur.phase = 0;
+    ctx->slcur.phase = 0;
+    if (!(ctx->flags & 0x02000000) && ctx->regionFlag != 0) {
+        size[0] = ctx->unk1A8 + ctx->w * 2;
+        height = ctx->unk1AA + ctx->h * 2;
+        size[1] = height;
+        x = ctx->regionX;
+        y = ctx->regionY;
+        if (ctx->anim.type == -1 || (s32)ctx->attr < 0) {
+            MSF_MsgGetSizeMax(ctx->msg, ctx->text, &size[0], &size[1]);
+            size[0] += ctx->w * 2;
+            size[1] += ctx->h * 2;
+        }
+        if (ctx->regionFlag & 0x4000) {
+            x = x + ctx->regionW - size[0];
+        } else if (ctx->regionFlag & 0x2000) {
+            x += (ctx->regionW - size[0]) / 2;
+        }
+        if (ctx->regionFlag & 0x400) {
+            y = y + ctx->regionH - size[1];
+        } else if (ctx->regionFlag & 0x200) {
+            y += (ctx->regionH - size[1]) / 2;
+        }
+        ctx->posX = x + ctx->w;
+        ctx->posY = y + ctx->h;
+        if (ctx->anim.type != -1) {
+            ctx->anim.form->width = x;
+            ctx->anim.form->height = y;
+            MSF_UpdateForm(ctx->anim.form, 0x80000000);
+        }
+    }
+}
 
 /* from ovl/sento/work/q0063/func_005676A8.c */
 /* Looks up the text of a message context in its "MD2" text tables; returns the text address or 0. */
@@ -22608,11 +25894,496 @@ s32 func_005676A8(MsfMsgContext *ctx)
     return text;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005677D8);
+/* from ovl/sento/work/q0064/func_005677D8.c */
+/* Resets the text output state of a message context; `reset` also restarts speed, fade and timers. */
+void func_005677D8(MsfMsgContext *ctx, s32 reset)
+{
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005678A0);
+    ctx->unk1AC = 0;
+    ctx->flags &= 0xC2000080;
+    ctx->unk50 = 0;
+    ctx->unk52 = 0;
+    if (reset) {
+        ctx->speed = ctx->unk6C;
+        ctx->flags &= ~0x80;
+        ctx->fade = ctx->fadeIn;
+        ctx->unk53 = 0;
+        ctx->unk78 = 0;
+        for (i = 3; i >= 0; i--) {
+            ctx->speedStack[i] = 0;
+        }
+        ctx->unk68 = 0;
+    }
+    ctx->unk48 = 0;
+    if (ctx->speed < 1.0f) {
+        ctx->unk48 = 1.0f;
+    }
+    ctx->unk84 = -1;
+    ctx->unk88 = 0;
+    ctx->unk100 = 0;
+    ctx->unk9C = 0;
+    ctx->unk9E = 0;
+    ctx->unkA0 = 0;
+    ctx->unkA2 = 0;
+    ctx->markCount = 0;
+    ctx->unk8C = 0;
+    ctx->unkA8 = 0;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00567980);
+/* from ovl/sento/work/q0064/func_005678A0.c */
+/* Steps the open/close animation of a message window; returns 1 while its text may be output. */
+s32 func_005678A0(MsfMsgContext *ctx)
+{
+    MsfMsgAnim *anim = &ctx->anim;
+    s32 result = 1;
+
+    if ((ctx->flags & 0x200) && anim->phase == 1) {
+        anim->phase = 2;
+    }
+    if (anim->type != -1 && (s32)ctx->attr >= 0 && anim->unk1 == 0) {
+        result = func_0056AC28(ctx);
+    }
+    if (anim->unk4 != NULL) {
+        result = anim->unk4(ctx->msg, anim->phase, result);
+    }
+    if (anim->phase == 0) {
+        anim->phase = 1;
+    }
+    if (result == 1 && (ctx->flags & 0x200)) {
+        MSF_MsgOff(ctx->msg);
+        result = 0;
+    }
+    return result;
+}
+
+/* from ovl/sento/work/q0065/func_00567980.c */
+/* Parses the message script from ctx->textPtr up to the current reveal position and builds the display string. */
+void func_00567980(MsfMsgContext *ctx)
+{
+    char *out = D_005ECB30;
+    s32 shown = 0;
+    s32 newline;
+    s32 stop;
+    s32 depth;
+    s32 speedSp;
+    f32 speed;
+    s32 x;
+    s32 ruby;
+    s32 base;
+    s32 width;
+    s32 len;
+    s32 limit;
+    u8 *cur;
+    u8 c;
+    s32 count;
+    s32 prevW;
+    s32 pos;
+    s32 total;
+    char *start;
+    u8 *found;
+
+    newline = 0;
+    stop = 0;
+    depth = 0;
+    speedSp = 0;
+    speed = ctx->speed;
+    x = 0;
+    ruby = 0;
+    base = 0;
+    width = 0;
+    if (ctx->flags & 0x04000000) {
+        ctx->flags &= ~0x04000000;
+        func_005677D8(ctx, 0);
+    }
+    if (ctx->attr & 0x02000000) {
+        u16 pad = sys_pad[0];
+
+        ctx->flags &= ~0x400000;
+        if (pad & ctx->trigger[3]) {
+            ctx->flags |= 0x400000;
+        }
+    }
+    if (ctx->flags & 0x400000) {
+        speed = ctx->speed * 8.0f;
+    }
+    if (!(ctx->flags & 0x10000000) && ctx->unk50 == 0) {
+        ctx->unk48 += speed;
+    }
+    limit = ctx->unk48;
+    if (speed == 0.0f) {
+        limit = 0xFFFF;
+    }
+    if (ctx->flags & 0x800000) {
+        limit = 0xFFFF;
+    }
+    cur = ctx->textPtr;
+    if (ctx->unk53 != 0 && (ctx->flags & 0x80)) {
+        strcpy(out, ctx->savedText);
+        out += strlen(ctx->savedText);
+        *out = '\n';
+        ctx->unk1AC = 10;
+        shown = ctx->unk8A;
+        out++;
+        newline = 1;
+        limit += shown;
+    } else {
+        ctx->unk8A = 0;
+    }
+
+    while (shown < limit) {
+        c = *cur;
+        if (c >= 0xE9) {
+            cur++;
+            switch (c) {
+            case 0xFF:
+                ctx->flags |= 0x10000000;
+                ctx->unk188 = 2;
+                ctx->unk18A = 3;
+                if (ctx->attr & 0x200000) {
+                    ctx->flags |= 0x200000;
+                }
+                stop = 1;
+                break;
+            case 0xFE:
+            put_newline:
+                *out++ = '\n';
+            next_line:
+                x = 0;
+                width = 0;
+                if (func_00568740(ctx, cur, &newline) == 1) {
+                    break;
+                }
+            case 0xFD:
+                if (shown >= ctx->unk88) {
+                    ctx->flags |= 0x10000000;
+                    if (func_00569090(ctx, cur, 0xFF, NULL, NULL, NULL, NULL) == 0) {
+                        break;
+                    }
+                    if (func_00569090(ctx, cur, 0xFD, NULL, NULL, NULL, &found) == 0) {
+                        cur = found + 1;
+                    }
+                    ctx->unkA4 = cur;
+                    ctx->unk18A = 1;
+                }
+                stop = 1;
+                break;
+            case 0xFC:
+                {
+                    s32 i;
+                    len = 12;
+                    for (i = 0; i < len; i++) {
+                        out[i] = cur[i];
+                    }
+                    depth++;
+                }
+                cur += len;
+                out += len;
+                break;
+            case 0xFB:
+                {
+                    s32 i;
+                    len = 5;
+                    depth--;
+                    for (i = 0; i < len; i++) {
+                        out[i] = cur[i];
+                    }
+                }
+                cur += len;
+                out += len;
+                break;
+            case 0xFA:
+                if (speedSp < 4) {
+                    if (ctx->speedStack[speedSp] == 0.0f) {
+                        ctx->speedStack[speedSp] = ctx->speed;
+                    }
+                    speedSp++;
+                    *(u32 *)&ctx->speed = (cur[3] << 24) | (cur[2] << 16) | (cur[1] << 8) | cur[0];
+                }
+                cur += 4;
+                break;
+            case 0xF9:
+                if (speedSp > 0) {
+                    speedSp--;
+                    if (ctx->speedStack[speedSp] != 0.0f) {
+                        ctx->speed = ctx->speedStack[speedSp];
+                    }
+                }
+                break;
+            case 0xF8:
+                if (shown >= ctx->unk88) {
+                    if (ctx->unk50 == 0) {
+                        ctx->unk50 = cur[0] | (cur[1] << 8);
+                    }
+                    if (ctx->speed == 0.0f && (ctx->flags & 0xC000)) {
+                        stop = 1;
+                    } else if (--ctx->unk50 != 0) {
+                        stop = 1;
+                    } else if (ctx->markCount < 20) {
+                        ctx->marks[ctx->markCount].pos = shown;
+                        ctx->marks[ctx->markCount].wait = ctx->unkA2;
+                        ctx->unkA2 = 0;
+                        ctx->markCount++;
+                    }
+                }
+                cur += 2;
+                break;
+            case 0xF6:
+                pos = shown;
+                out = (char *)func_00568D00(ctx, cur, (u8 *)out, limit, ruby++, &pos, &base, &x, &width, &newline, &stop);
+                cur += 2;
+                shown = pos;
+                break;
+            case 0xF4:
+                len = 12;
+                strcpy(out, ctx->colorTag2);
+                depth++;
+                ctx->unk8D[*cur++] = shown - base;
+                out += len;
+                while (*cur != 0xF3) {
+                    c = *cur;
+                    if (c >= 0xE9) {
+                        cur++;
+                        if (c == 0xF6) {
+                            s32 pos2 = shown;
+                            out = (char *)func_00568D00(ctx, cur, (u8 *)out, limit, ruby++, &pos2, &base, &x, &width, &newline, &stop);
+                            cur += 2;
+                            shown = pos2;
+                        } else if (c == 0xF5) {
+                        } else if (c == 0xFC) {
+                            s32 i;
+                            len = 12;
+                            for (i = 0; i < len; i++) {
+                                out[i] = cur[i];
+                            }
+                            depth++;
+                            cur += len;
+                            out += len;
+                        } else if (c == 0xFB) {
+                            s32 i;
+                            len = 5;
+                            depth--;
+                            for (i = 0; i < len; i++) {
+                                out[i] = cur[i];
+                            }
+                            cur += len;
+                            out += len;
+                        }
+                    } else {
+                        if (stop) {
+                            break;
+                        }
+                        count = func_00568F80(ctx, cur, (u8 *)out, x, &len, &base);
+                        shown += count;
+                        prevW = func_005687D0(ctx, cur, count, len, &x, &width);
+                        cur += len;
+                        out += len;
+                        if ((ctx->attr & 0x10020000) == 0x10020000 && func_00568980(ctx, cur - len, (u8 *)out, x, width) != 0) {
+                            goto put_newline;
+                        }
+                        if (ctx->attr & 0x10000000) {
+                            s32 maxW = width;
+
+
+                            if (ctx->unk8A != 0) {
+                                maxW = width + 10;
+                            }
+                            if (ctx->unk1A8 < maxW) {
+                                width = prevW;
+                                cur -= len;
+                                out -= len;
+                                goto next_line;
+                            }
+                        }
+                        if (shown >= limit) {
+                            stop = 1;
+                            break;
+                        }
+                    }
+                }
+                break;
+            case 0xF3:
+                len = 5;
+                depth--;
+                strcpy(out, "</CL>");
+                out += len;
+                if (shown >= ctx->unk88) {
+                    if (ctx->flags & 0x20000000) {
+                        ctx->flags &= ~0x20000000;
+                        if (ctx->fade != 0.0f) {
+                            ctx->unk9C = ctx->unk9E;
+                        }
+                        ctx->flags &= ~0x11000000;
+                    } else if (ctx->unk52 == 0) {
+                        s32 wait = *cur;
+
+                        ctx->unk104 = cur + 1;
+                        ctx->unk52 = wait;
+                        if ((wait & 0x7F) >= 9) {
+                            ctx->unk52 = (wait & 0x80) | 8;
+                        }
+                    }
+                    if (ctx->unk52 != 0) {
+                        ctx->unk18A = 2;
+                        if (ctx->fade != 0.0f && ctx->unk9E == 0) {
+                            ctx->unk9E = ctx->unk9C;
+                        }
+                        ctx->flags |= 0x10000000;
+                        stop = 1;
+                    }
+                }
+                cur++;
+                break;
+            case 0xF2:
+                start = out;
+                if (depth == 0) {
+                    len = 12;
+                    strcpy(out, ctx->colorTag);
+                    out += len;
+                }
+                total = 0;
+                while (*cur != 0xF1) {
+                    if (*cur == 0xF6) {
+                        cur++;
+                        out = (char *)func_00568D00(ctx, cur, (u8 *)out, limit, ruby++, &total, &base, &x, &width, &newline, NULL);
+                        cur += 2;
+                        if (*cur == 0xF1) {
+                            break;
+                        }
+                    }
+                    total += func_00568F80(ctx, cur, (u8 *)out, x, &len, &base);
+                    cur += len;
+                    out += len;
+                }
+                if (depth == 0) {
+                    len = 5;
+                    strcpy(out, "</CL>");
+                    out += len;
+                }
+                if (ctx->attr & 0x1000) {
+                    *out = 0;
+                    strcpy(ctx->savedText, start);
+                    ctx->flags |= 0x80;
+                }
+                shown += total;
+                limit += total;
+                ctx->unk1AC = 10;
+                ctx->unk8A = total;
+                break;
+            case 0xF0:
+                if (shown >= ctx->unk88) {
+                    *(u32 *)&ctx->fade = (cur[3] << 24) | (cur[2] << 16) | (cur[1] << 8) | cur[0];
+                    ctx->flags |= 0x8000;
+                }
+                cur += 4;
+                break;
+            case 0xEF:
+                if (shown >= ctx->unk88 && !(ctx->flags & 0xA000)) {
+                    ctx->fade = ctx->fadeIn;
+                }
+                break;
+            case 0xEE:
+                if (shown >= ctx->unk88 && ctx->unk78 == 0.0f) {
+                    *(u32 *)&ctx->unk78 = (cur[3] << 24) | (cur[2] << 16) | (cur[1] << 8) | cur[0];
+                }
+                cur += 4;
+                break;
+            case 0xED:
+                if (shown >= ctx->unk88 && (ctx->flags & 0x1000)) {
+                    ctx->unk78 = 0.0f;
+                }
+                break;
+            case 0xEC:
+                if (shown >= ctx->unk88) {
+                    u16 code = cur[0] | (cur[1] << 8);
+
+                    if (ctx->soundCallBack != NULL) {
+                        f32 oldSpeed = ctx->speed;
+
+                        if (!(ctx->flags & 0x100)) {
+                            ctx->soundCallBack(ctx->msg, ctx->text, code, 1);
+                            ctx->flags |= 0x100;
+                        }
+                        if (oldSpeed != ctx->speed) {
+                            ctx->unk48 -= oldSpeed;
+                            if (ctx->unk48 == 0.0f && ctx->speed < 1.0f) {
+                                ctx->unk48 = 1.0f;
+                            }
+                            stop = 1;
+                        }
+                        ctx->unk68 = code;
+                    }
+                } else {
+                    ctx->flags &= ~0x100;
+                }
+                cur += 2;
+                break;
+            case 0xEB:
+                if (shown >= ctx->unk88 && ctx->soundCallBack != NULL) {
+                    f32 oldSpeed = ctx->speed;
+
+                    ctx->soundCallBack(ctx->msg, ctx->text, ctx->unk68, 0);
+                    if (oldSpeed != ctx->speed) {
+                        stop = 1;
+                    }
+                }
+                break;
+            case 0xEA:
+                if (shown >= ctx->unk88) {
+                    u8 arg = *cur;
+
+                    if (ctx->pakCallBack != NULL) {
+                        ctx->pakCallBack(ctx->msg, ctx->text, arg);
+                    }
+                }
+                cur++;
+                break;
+            case 0xE9:
+                break;
+            }
+            if (shown >= limit) {
+                stop = 1;
+            }
+        } else {
+            count = func_00568F80(ctx, cur, (u8 *)out, x, &len, &base);
+            shown += count;
+            prevW = func_005687D0(ctx, cur, count, len, &x, &width);
+            cur += len;
+            out += len;
+            if ((ctx->attr & 0x10020000) == 0x10020000 && func_00568980(ctx, cur - len, (u8 *)out, x, width) != 0) {
+                goto put_newline;
+            }
+            if (ctx->attr & 0x10000000) {
+                s32 maxW = width;
+
+
+                if (ctx->unk8A != 0) {
+                    maxW = width + 10;
+                }
+                if (ctx->unk1A8 < maxW) {
+                    width = prevW;
+                    cur -= len;
+                    out -= len;
+                    goto next_line;
+                }
+            }
+        }
+        if (stop == 1) {
+            break;
+        }
+    }
+    ctx->unk88 = shown;
+    *out = 0;
+    while (depth > 0) {
+        depth--;
+        strcat(out, "</CL>");
+    }
+    return;
+    /* Unreachable empty block after the return (e.g. a disabled debug macro in the original); its loop
+       notes make the compiler fill the close-tag loop's skip branch from the epilogue, as the original does. */
+    do {
+    } while (0);
+}
 
 /* from ovl/sento/work/n077/func_00568740.c */
 /* Advances to the next text line; returns 1 while the window still has room, 0 when its line count is reached. */
@@ -23017,7 +26788,7 @@ s32 func_00569090(MsfMsgContext *ctx, u8 *text, s32 endCode, s32 *linesOut, void
             case 0xF6:
                 if (linesOut != NULL && ctx->insertCallBack != NULL) {
                     r = ((MsfInsertFunc)ctx->insertCallBack)(ctx->msg, ctx->text, text[0] | (text[1] << 8), insertIdx++, &str);
-                    out = (u8 *)&D_005ECB30;
+                    out = (u8 *)D_005ECB30;
                     if (r == 1) {
                         sprintf((char *)out, D_005CCD30, *(s32 *)str);
                         str = out;
@@ -23231,17 +27002,684 @@ s32 func_00569710(MsfMsgContext *ctx, s32 code)
     return width;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00569848);
+/* from ovl/sento/work/q0066/func_00569848.c */
+/* Draws a message window's text for this frame: prints it, fades the characters in, and places the page/end/select cursors. */
+void func_00569848(MsfMsgContext *ctx)
+{
+    s32 base;
+    s32 lines;
+    s32 startNum;
+    s32 primCount;
+    s32 oldCamera;
+    s32 primNo;
+    s32 type;
+    u32 flags;
+    u32 attr;
+    u16 mask;
+    s16 w;
+    s16 h;
+    B3d2DDrawPrim *prim;
+    char *buf = D_005ECB30;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0056A5A0);
+    flags = ctx->flags;
+    if (flags == 0) {
+        return;
+    }
+    if (flags & 0x1000) {
+        ctx->flags = flags & ~0x1000;
+        return;
+    }
+    if (ctx->attr & 0x10000) {
+        return;
+    }
+    startNum = FSF_Get2DPrimNum(&base, NULL);
+    FSF_LoadCurrent((FsfDrawState *)ctx->drawState);
+    oldCamera = FSF_ChangeCamera(ctx->unk4);
+    if (ctx->attr & 0x2000) {
+        FSF_FlagOn(0x400);
+    }
+    if (ctx->attr & 0x80000) {
+        ((u8 (*)(s16, u16, u8))FSF_SetRegion)(0, ctx->unk1A8, 2);
+        FSF_PrintRegion(buf);
+    } else {
+        FSF_PrintPos(0, 0, buf);
+    }
+    primCount = FSF_Get2DPrimNum(&base, NULL) - startNum;
+    if (primCount != 0) {
+        /* fade the printed characters in (or out) one step */
+        if (ctx->fade != 0.0f) {
+            s32 textPos;
+            u8 *text;
+            s32 shown;
+            s32 spaces;
+            s32 alphaFrom;
+            s32 alphaTo;
+            s32 lastSpace;
+            s32 count;
+            s32 prevCount;
+            s32 i;
+            s32 j;
+            s32 code;
+            s32 delay;
+            u32 fadeFlags;
+            u32 endFlags;
+            f32 speed;
+            f32 acc;
+            f32 rate;
+            s32 line;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0056AB90);
+            fadeFlags = ctx->flags;
+            text = ctx->textPtr;
+            shown = 0;
+            prevCount = 0;
+            speed = ctx->speed;
+            spaces = 0;
+            alphaFrom = 0;
+            alphaTo = 0xFF;
+            lastSpace = 0;
+            if (fadeFlags & 0x4000000) {
+                text = ctx->unkA8;
+            }
+            if (fadeFlags & 0x400000) {
+                speed *= 8.0f;
+            }
+            if (fadeFlags & 0x2000) {
+                alphaTo = 0;
+                alphaFrom = 0xFF;
+            } else {
+                ctx->flags = fadeFlags | 0x4000;
+            }
+            acc = 0.0f;
+            if (speed < 1.0f) {
+                acc = 1.0f;
+            }
+            line = 0;
+            textPos = 0;
+            while (textPos < ctx->unk88) {
+                acc += speed;
+                count = (s32)acc - shown;
+                if (line == 0) {
+                    count += ctx->unk8A;
+                }
+                if (speed == 0.0f) {
+                    count = ctx->unk88;
+                }
+                if (ctx->flags & 0x2000) {
+                    count = ctx->unk88;
+                }
+                if (prevCount != 0 && (ctx->flags & 0x800000)) {
+                    if (shown >= ctx->unk100 - ctx->unk8A) {
+                        line = ctx->unkA0;
+                        if (line == 0) {
+                            line = 1;
+                        }
+                        count = ctx->unk88 - shown - ctx->unk8A;
+                    }
+                }
+                for (i = 0; i < count; i++) {
+                    if (line == 0 && i < ctx->unk8A) {
+                        continue;
+                    }
+                    code = func_00569090(ctx, text, (textPos + i) | 0x80000000, &lines, buf, NULL, NULL);
+                    if (code == 0x20 || code == 0x8140) {
+                        spaces++;
+                        lastSpace = 1;
+                        continue;
+                    }
+                    primNo = base + startNum + textPos + i - spaces;
+                    lastSpace = 0;
+                    if (ctx->unk84 < primNo) {
+                        prim = B3D_Get2DDrawPrim(primNo);
+                        delay = ctx->unk9C + ctx->unkA2;
+                        for (j = 0; j < ctx->markCount; j++) {
+                            if (textPos + i < ctx->marks[j].pos) {
+                                delay += ctx->marks[j].wait;
+                            }
+                        }
+                        rate = 1.0 - (delay - line) / (1.0 / ctx->fade);
+                        if (rate < 0.0f) {
+                            rate = 0.0f;
+                        }
+                        if (rate > 1.0f) {
+                            rate = 1.0f;
+                        }
+                        prim->color.a = alphaFrom * rate + alphaTo * (1.0f - rate);
+                        if (prim->color.a == alphaTo) {
+                            ctx->unk84 = primNo;
+                        }
+                    }
+                }
+                textPos += count;
+                if (line == 0) {
+                    count -= ctx->unk8A;
+                }
+                shown += count;
+                prevCount = count;
+                line++;
+            }
+            if (B3D_Get2DDrawPrim(base + startNum + primCount - 1)->color.a != alphaTo ||
+                (lastSpace = ((endFlags = ctx->flags) & 0x10000000) ? 0 : lastSpace) != 0) {
+                if (ctx->unk50 == 0) {
+                    ctx->unk9C++;
+                } else {
+                    ctx->unkA2++;
+                }
+            } else {
+                ctx->flags = endFlags & ~0xC000;
+                if (endFlags & 0x2000) {
+                    ctx->flags = (ctx->flags & ~0x2000) | 0x1000;
+                }
+            }
+        }
+        FSF_SetColor(0xFF, 0xFF, 0xFF, 0xFF);
+        FSF_FlagOff(0x9400);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0056AC28);
+        /* page cursor */
+        if (ctx->pgcur.type == 1 && MSM_AttrForm((MsfForm *)ctx->pgcur.obj, 1) == 0) {
+            MSF_UpdateForm((MsfForm *)ctx->pgcur.obj, 0x10000000);
+        }
+        if (!(ctx->attr & 0x40000000) && ctx->pgcur.type != -1 && (ctx->unkA4 != 0 || (ctx->flags & 0x200000))) {
+            MsfPgcurAnim *cur; s16 x; s16 y;
+            cur = &ctx->pgcur;
+            primNo = base + startNum + primCount - 1;
+            prim = B3D_Get2DDrawPrim(primNo);
+            if (cur->type == 0) {
+                if (ctx->anim.type != -1) {
+                    h = ctx->fontH;
+                    if (((s8 *)&cur->unk0)[1] == 0) {
+                        w = ctx->fontWAS;
+                    } else {
+                        w = ctx->fontW;
+                    }
+                    x = ctx->anim.form->width + (ctx->anim.unk1C - w - ctx->w) - ctx->posX;
+                    y = ctx->anim.form->height + (ctx->anim.unk1E - h - ctx->h) - ctx->posY;
+                } else {
+                    x = prim->x - ctx->posX + ctx->fontW;
+                    y = prim->y - ctx->posY;
+                }
+                if (!(ctx->flags & 0x3000)) {
+                    FSF_SetFontColor(cur->color.r, cur->color.g, cur->color.b, cur->color.a);
+                    FSF_SetPriority(((FsfDrawState *)ctx->drawState)->priority);
+                    FSF_PrintPos(x, y, (const char *)cur);
+                    prim = B3D_Get2DDrawPrim(primNo + 1);
+                    if (cur->unk5 == 0) {
+                        func_0056AFF8(ctx, prim);
+                    }
+                    if (cur->phase == 0) {
+                        cur->phase = 1;
+                    }
+                }
+            } else if (cur->type == 1) {
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x10000000);
+                if (ctx->anim.type != -1) {
+                    s16 fontW;
+                    s16 fontH;
+                    fontW = ctx->fontW;
+                    fontH = ctx->fontH;
+                    x = ctx->anim.form->width + (ctx->anim.unk1C - fontW - ctx->w);
+                    y = ctx->anim.form->height + (ctx->anim.unk1E - fontH - ctx->h);
+                } else {
+                    x = prim->x + ctx->fontW;
+                    y = prim->y;
+                }
+                ((MsfForm *)cur->obj)->width = x;
+                ((MsfForm *)cur->obj)->height = y;
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x80000000);
+                if (cur->unkC != 0) {
+                    ((MsfCurCallBack)cur->unkC)(ctx->msg, cur->phase, 1);
+                    if (cur->phase == 0) {
+                        cur->phase = 1;
+                    }
+                }
+            }
+        }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0056AFF8);
+        /* end cursor */
+        if (ctx->edcur.type == 1 && MSM_AttrForm((MsfForm *)ctx->edcur.obj, 1) == 0) {
+            MSF_UpdateForm((MsfForm *)ctx->edcur.obj, 0x10000000);
+        }
+        if (!(ctx->attr & 0x200800) && !(ctx->flags & 0x200) && ctx->edcur.type != -1 && ctx->unk188 == 2 &&
+            !(ctx->flags & 0x40)) {
+            MsfPgcurAnim *cur; s16 x; s16 y;
+            cur = &ctx->edcur;
+            primNo = base + startNum + primCount - 1;
+            prim = B3D_Get2DDrawPrim(primNo);
+            if (cur->type == 0) {
+                if (ctx->anim.type != -1) {
+                    h = ctx->fontH;
+                    if (((s8 *)&cur->unk0)[1] == 0) {
+                        w = ctx->fontWAS;
+                    } else {
+                        w = ctx->fontW;
+                    }
+                    x = ctx->anim.form->width + ((s16)(ctx->anim.unk1C - w + 4) - ctx->w) - ctx->posX;
+                    y = ctx->anim.form->height + ((s16)(ctx->anim.unk1E - h + 4) - ctx->h) - ctx->posY;
+                } else {
+                    x = prim->x - ctx->posX + ctx->fontW;
+                    y = prim->y - ctx->posY;
+                }
+                if (!(ctx->flags & 0x3000)) {
+                    FSF_SetFontColor(cur->color.r, cur->color.g, cur->color.b, cur->color.a);
+                    FSF_SetPriority(((FsfDrawState *)ctx->drawState)->priority);
+                    FSF_PrintPos(x, y, (const char *)cur);
+                    prim = B3D_Get2DDrawPrim(primNo + 1);
+                    if (cur->unk5 == 0) {
+                        func_0056B0A8(ctx, prim);
+                    }
+                    if (cur->phase == 0) {
+                        cur->phase = 1;
+                    }
+                }
+            } else if (cur->type == 1) {
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x10000000);
+                if (ctx->anim.type != -1) {
+                    s16 fontW;
+                    s16 fontH;
+                    fontW = ctx->fontW;
+                    fontH = ctx->fontH;
+                    x = ctx->anim.form->width + (ctx->anim.unk1C - fontW - ctx->w);
+                    y = ctx->anim.form->height + (ctx->anim.unk1E - fontH - ctx->h);
+                } else {
+                    x = prim->x + ctx->fontW;
+                    y = prim->y;
+                }
+                ((MsfForm *)cur->obj)->width = x;
+                ((MsfForm *)cur->obj)->height = y;
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x80000000);
+                if (cur->unkC != 0) {
+                    ((MsfCurCallBack)cur->unkC)(ctx->msg, cur->phase, 1);
+                    if (cur->phase == 0) {
+                        cur->phase = 1;
+                    }
+                }
+            }
+        }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0056B0A8);
+        /* select cursor */
+        if (ctx->unk52 != 0 && ctx->slcur.type != -1 && !(ctx->flags & 0x3000)) {
+            MsfPgcurAnim *cur; s16 x; s16 y;
+            cur = &ctx->slcur;
+            prim = B3D_Get2DDrawPrim(base + startNum + ctx->unk8D[ctx->unk8C]);
+            type = cur->type;
+            x = prim->x - ctx->posX;
+            y = prim->y - ctx->posY;
+            if (type == 0) {
+                FSF_SetFontColor(cur->color.r, cur->color.g, cur->color.b, cur->color.a);
+                FSF_PrintPos(x - ctx->fontW, y, (const char *)cur);
+            } else if (type == 1) {
+                if (MSM_AttrForm((MsfForm *)cur->obj, 1) != 0) {
+                    MSF_UpdateForm((MsfForm *)cur->obj, 0x10000000);
+                }
+                ((MsfForm *)cur->obj)->width = prim->x;
+                ((MsfForm *)cur->obj)->height = prim->y;
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x80000000);
+                ((MsfForm *)cur->obj)->elems->unkC = ctx->anim.form->elems->unkC - (f32)(ctx->w * 2) - x + 2.0f;
+                ((MsfForm *)cur->obj)->elems->unk10 = ctx->fontH;
+                MSF_Update2D(((MsfForm *)cur->obj)->elems, 0x80000000);
+                if (cur->unk5 == 0) {
+                    func_0056B160(ctx, prim);
+                }
+                if (cur->phase == 0) {
+                    cur->phase = type;
+                }
+            }
+        }
+
+        attr = ctx->attr;
+        mask = (attr & 0x10000000) ? 0x1000 : 0;
+        if (attr & 0x40000) {
+            mask |= 0x6000;
+        }
+        if (attr & 0x2000) {
+            mask |= 0x400;
+        }
+        FSF_FlagOn(mask);
+    }
+    FSF_ChangeCamera(oldCamera);
+}
+
+/* from ovl/sento/work/q0067/func_0056A5A0.c */
+/* Per-frame input handling of a message window: skip/close, page advance and choice selection. */
+void func_0056A5A0(MsfMsgContext *ctx)
+{
+    s32 locked = 0;
+    s32 trig = sys_padTrig[0];
+    s32 repeat = sys_padRepeat[0];
+    f32 speed;
+    s32 i;
+    s32 mask;
+    s32 count;
+    s32 prevKey;
+    s32 nextKey;
+
+    speed = ctx->speed;
+    if (ctx->flags & 0x400000) {
+        speed *= 8.0f;
+    }
+    if ((ctx->flags & 0x10000000) && speed == 0.0f && !(ctx->flags & 0x01000000)) {
+        ctx->flags |= 0x01000000;
+        return;
+    }
+    if (!(ctx->attr & 0x20000000)) {
+        repeat = 0;
+        trig = 0;
+    }
+    for (i = 0; i < 9; i++) {
+        mask = 1 << i;
+        if (ctx->unk114 & mask) {
+            trig |= ctx->trigger[i];
+            repeat |= ctx->trigger[i];
+        }
+    }
+    if (ctx->unk188 == 1 && (trig & ctx->trigger[2]) && (s32)speed < ctx->unk88 - ctx->unk8A
+        && ctx->unkA4 == 0 && ctx->unk52 == 0 && !(ctx->flags & 0x800000)) {
+        ctx->flags |= 0x800000;
+        ctx->unk100 = ctx->unk88;
+        ctx->unkA0 = ctx->unk9C;
+    }
+    if ((ctx->attr & 0x100000) && (ctx->flags & 0x6000)) {
+        locked = 1;
+        repeat = 0;
+        trig = 0;
+    }
+    if ((ctx->flags & 0x2800) == 0x800) {
+        ctx->flags &= ~0x800;
+        if (ctx->attr & 0x400000) {
+            goto stop;
+        }
+        if (ctx->anim.type != -1) {
+            ctx->flags |= 0x200;
+            return;
+        }
+        goto off;
+    }
+    if (ctx->unk188 == 2) {
+        if (ctx->flags & 0x100000) {
+            ctx->flags &= ~0x100000;
+        } else {
+            if (!locked && ctx->autoTrigger[1][1] != 0) {
+                if (--ctx->autoTrigger[1][1] == 0) {
+                    ctx->autoTrigger[1][1] = ctx->autoTrigger[1][0];
+                    trig |= ctx->trigger[1];
+                }
+            }
+            if (!(trig & ctx->trigger[1])) {
+                goto page;
+            }
+            if (!(ctx->attr & 0x400)) {
+                SNDDRV_StartSound(0x13C);
+            }
+        }
+        if (ctx->attr & 0x400000) {
+            goto stop;
+        }
+        if (func_0056AB90(ctx, 0x800) != 0) {
+            return;
+        }
+        if (ctx->anim.type != -1) {
+            ctx->flags |= 0x200;
+            return;
+        }
+    off:
+        MSF_MsgOff(ctx->msg);
+        return;
+    stop:
+        ctx->unk188 = 0;
+        ctx->unk18A = 3;
+        return;
+    }
+page:
+    if ((ctx->flags & 0x2400) == 0x400) {
+        ctx->flags &= ~0x400;
+        goto nextText;
+    }
+    if (ctx->unkA4 != 0) {
+        if (ctx->flags & 0x08000000) {
+            goto prevText;
+        }
+        if (ctx->flags & 0x100000) {
+            ctx->flags &= ~0x100000;
+        } else {
+            if (!locked && ctx->autoTrigger[0][1] != 0) {
+                if (--ctx->autoTrigger[0][1] == 0) {
+                    ctx->autoTrigger[0][1] = ctx->autoTrigger[0][0];
+                    trig |= ctx->trigger[0];
+                }
+            }
+            if (!(trig & ctx->trigger[0])) {
+                goto select;
+            }
+            if (!(ctx->attr & 0x400)) {
+                SNDDRV_StartSound(0x13C);
+            }
+        }
+        if (ctx->unk112 != 0) {
+        prevText:
+            ctx->flags = (ctx->flags & 0xEEFFFFFF) | 0x08000000;
+            ctx->textPtr = ctx->unk108;
+            ctx->unk88 -= ctx->unk110;
+            ctx->unk48 -= ctx->unk10C;
+            ctx->unk112--;
+            ctx->unk108 = 0;
+        } else {
+            if (func_0056AB90(ctx, 0x400) == 1) {
+                return;
+            }
+        nextText:
+            ctx->unkA8 = ctx->textPtr;
+            ctx->textPtr = ctx->unkA4;
+            ctx->unk53++;
+            ctx->flags |= 0x04000000;
+        }
+        ctx->unkA4 = 0;
+        ctx->unk18A = 0;
+        ctx->pgcur.phase = 0;
+    }
+select:
+    if (ctx->unk52 != 0) {
+        count = ctx->unk52 & 0x7F;
+        if (ctx->unk52 < 0) {
+            prevKey = ctx->trigger[4];
+            nextKey = ctx->trigger[5];
+        } else {
+            prevKey = ctx->trigger[6];
+            nextKey = ctx->trigger[7];
+        }
+        if (repeat & (prevKey | nextKey)) {
+            if (!(ctx->attr & 0x400)) {
+                SNDDRV_StartSound(0xFC);
+            }
+            if (repeat & prevKey) {
+                ctx->unk8C += count - 1;
+            } else {
+                ctx->unk8C++;
+            }
+            ctx->unk8C %= count;
+        }
+        if (trig & ctx->trigger[8]) {
+            if (!(ctx->attr & 0x400)) {
+                SNDDRV_StartSound(0xFD);
+            }
+            if (ctx->selectCallBack != 0) {
+                ctx->selectCallBack(ctx->msg, ctx->text, ctx->unk8C);
+            }
+            ctx->unk52 = 0;
+            ctx->flags |= 0x20000040;
+            ctx->unk18A = 0;
+            if (count >= ctx->lines) {
+                ctx->flags |= 0x100000;
+            } else if (func_00569090(ctx, ctx->unk104, 0xFD, 0, 0, 0, 0) == 0
+                       || func_00569090(ctx, ctx->unk104, 0xFF, 0, 0, 0, 0) == 0) {
+                ctx->flags |= 0x100000;
+            }
+            ctx->slcur.phase = 0;
+            if (ctx->slcur.type == 1 && MSM_AttrForm((MsfForm *)ctx->slcur.obj, 1) == 0) {
+                MSF_UpdateForm((MsfForm *)ctx->slcur.obj, 0x10000000);
+            }
+        }
+    }
+}
+
+/* from ovl/sento/work/q0067/func_0056AB90.c */
+/* Starts closing a message window (fade-out) unless it is already closing; returns 1 when started. */
+s32 func_0056AB90(MsfMsgContext *ctx, s32 flag)
+{
+    if ((ctx->attr & 0x4000) || ctx->unk78 != 0.0f) {
+        if (!(ctx->flags & 0x6000)) {
+            ctx->flags |= 0x2000 | flag;
+            if (ctx->unk78 == 0.0f) {
+                ctx->fade = ctx->fadeOut;
+            } else {
+                ctx->fade = ctx->unk78;
+            }
+            ctx->unk9C = 0;
+            ctx->unk9E = 0;
+            ctx->unkA0 = 0;
+            ctx->unkA2 = 0;
+            ctx->markCount = 0;
+            ctx->unk84 = -1;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* from ovl/sento/work/q0067/func_0056AC28.c */
+/* Open animation of a message window: places the window form (aligned in its region) and fades/slides it in; returns 1 when done. */
+s32 func_0056AC28(MsfMsgContext *ctx)
+{
+    MsfMsgAnim *anim = &ctx->anim;
+    MsfFormElem *elem;
+    s32 done = 1;
+    s32 dx;
+    s32 dy;
+    s16 restW;
+    s16 restH;
+    s32 alpha;
+    f32 fade;
+    f32 inv;
+    f32 x;
+    f32 y;
+    s32 i;
+
+    switch (anim->phase) {
+    case 0:
+        if (ctx->flags & 0x02000000) {
+            anim->fade = 0.0f;
+            break;
+        }
+        if (ctx->attr & 0x800000) {
+            MSF_MsgGetSizeMax(ctx->msg, ctx->text, &anim->unk1C, &anim->unk1E);
+            anim->unk1C += ctx->w * 2;
+            anim->unk1E += ctx->h * 2;
+            if (ctx->regionFlag != 0) {
+                dx = 0;
+                dy = 0;
+                restW = ctx->unk1A8 + ctx->w * 2 - anim->unk1C;
+                restH = ctx->unk1AA + ctx->h * 2 - anim->unk1E;
+                if (ctx->regionFlag & 0x4000) {
+                    dx = restW;
+                } else if (ctx->regionFlag & 0x2000) {
+                    dx = restW / 2;
+                }
+                if (ctx->regionFlag & 0x400) {
+                    dy = ctx->unk1AA + ctx->h * 2 - ctx->regionH / 3;
+                    dy += 0xC;
+                    if (ctx->regionY + ctx->regionH < anim->form->height + (u16)anim->unk1E + dy) {
+                        dy = restH;
+                    }
+                } else if (ctx->regionFlag & 0x200) {
+                    dy = restH / 2;
+                }
+                anim->form->width += dx;
+                anim->form->height += dy;
+                MSF_UpdateForm(anim->form, 0x80000000);
+                ctx->posX += dx;
+                ctx->posY += dy;
+            }
+        } else {
+            anim->unk1C = ctx->unk1A8 + ctx->w * 2;
+            anim->unk1E = ctx->unk1AA + ctx->h * 2;
+        }
+        anim->fade = 1.0f;
+        for (i = 0; i < 4; i++) {
+            anim->form->elems->colors[i].a = anim->form->parts->alpha;
+        }
+        anim->form->elems->unkC = 0;
+        anim->form->elems->unk10 = 0;
+    case 1:
+        if (anim->fade != 0.0f) {
+            elem = anim->form->elems;
+            anim->fade -= 0.1f;
+            if (anim->fade < 0.00001f) {
+                anim->fade = 0.0f;
+                ctx->flags |= 0x02000000;
+            }
+            fade = anim->fade;
+            inv = 1.0f - fade;
+            x = elem->unkC * fade + (u16)anim->unk1C * inv;
+            y = elem->unk10 * fade + (u16)anim->unk1E * inv;
+            elem->unk10 = y;
+            elem->unkC = x;
+            MSF_Update2D(elem, 0x80000000);
+            if (anim->fade > 0.2f) {
+                done = 0;
+            }
+        }
+        break;
+    case 2:
+        alpha = anim->form->elems->colors[0].a;
+        alpha -= 0x30;
+        done = 0;
+        if (alpha < 0) {
+            alpha = 0;
+            done = 1;
+        }
+        for (i = 0; i < 4; i++) {
+            anim->form->elems->colors[i].a = alpha;
+        }
+        break;
+    }
+    return done;
+}
+
+/* from ovl/sento/work/q0067/func_0056AFF8.c */
+/* Page cursor animation: bobs the cursor prim up and down along a sine wave. */
+void func_0056AFF8(MsfMsgContext *ctx, B3d2DDrawPrim *prim)
+{
+    MsfPgcurAnim *cur = &ctx->pgcur;
+
+    switch (cur->phase) {
+    case 0:
+        cur->amp = 2;
+        cur->speed = 0.1963495f;
+        cur->frame = 0;
+    case 1:
+        prim->y += cur->amp * sinf(cur->speed * cur->frame++);
+        break;
+    case 2:
+        break;
+    }
+}
+
+/* from ovl/sento/work/q0067/func_0056B0A8.c */
+/* End cursor animation: pulses the cursor prim's alpha along a cosine wave. */
+void func_0056B0A8(MsfMsgContext *ctx, B3d2DDrawPrim *prim)
+{
+    MsfPgcurAnim *cur = &ctx->edcur;
+
+    switch (cur->phase) {
+    case 0:
+        cur->amp = 0x60;
+        cur->speed = 0.1963495f;
+        cur->frame = 0;
+    case 1:
+        prim->color.a = (s32)(cur->amp - cur->amp * cosf(cur->speed * cur->frame++)) + 0x3F;
+        break;
+    case 2:
+        break;
+    }
+}
 
 /* from ovl/sento/work/q0068/func_0056B160.c */
 /* Select cursor animation: pulses the alpha of the cursor form's vertex colors along a cosine wave. */
@@ -24089,7 +28527,76 @@ void func_0056CC08(Task *task)
     }
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0056D218);
+/* from ovl/sento/work/q0071/func_0056D218.c */
+/* Plays a character's face animation: sets every face joint's target pose from the animation data and advances the blend time. */
+void func_0056D218(EvpfPachiChara *chara, EvpfPachiFace *slot)
+{
+    LFaceAnimBuf *face;
+    LFaceAnimJoint *joint;
+    B3dModel *model;
+    EvpfFaceAnimeTrack *track;
+    s16 *key;
+    f32 duration;
+    f32 delay;
+    s32 i;
+    s32 count;
+
+    face = (LFaceAnimBuf *)func_0(slot->faceNo);
+    model = B3D_GetModel(face->handle);
+    if (model->unk54 == 0) {
+        model->unk54 = (s32)func_0;
+    }
+    if (slot->unk10 == 0) {
+        slot->time = 0.0f;
+        slot->duration = 4.0f / 15.0f;
+    }
+    track = ((EvpfFaceAnimeData *)slot->face)->track;
+    for (i = 0, count = 0; i < 20; i++, count++, track++) {
+        if ((slot->flags & 0x1000) && i >= 16 && i < 20) {
+            continue;
+        }
+        key = (s16 *)(slot->face + track->offset + track->index * 2);
+        joint = &face->joint[i];
+        delay = 0.0f;
+        duration = slot->duration;
+        if (track->isPos == 0) {
+            if (slot->unk10 == 0) {
+                joint->rotFrom = joint->rotTo;
+            }
+            do { /* single-pass block (a quaternion-set macro in the original source) */
+                joint->rotTo.real = key[4] * (1.0f / 16384.0f);
+                joint->rotTo.imag.x = key[1] * (1.0f / 16384.0f);
+                joint->rotTo.imag.y = key[2] * (1.0f / 16384.0f);
+                joint->rotTo.imag.z = key[3] * (1.0f / 16384.0f);
+            } while (0);
+        } else {
+            if (slot->unk10 == 0) {
+                joint->posFrom.x = joint->posTo.x;
+                joint->posFrom.y = joint->posTo.y;
+                joint->posFrom.z = joint->posTo.z;
+            }
+            joint->posTo.x = key[1] * (1.0f / 16384.0f);
+            joint->posTo.y = key[2] * (1.0f / 16384.0f);
+            joint->posTo.z = key[3] * (1.0f / 16384.0f);
+            if ((u32)(i - 6) < 8) {
+                func_0056D518(face, joint, i + 6, 0, 1);
+            }
+        }
+        joint->duration = duration - delay;
+        joint->time = slot->time - delay;
+        if (count == 0 && joint->time == joint->duration) {
+            slot->flags &= ~0x2000;
+            EVPF_PachiCharaSleep(chara->charaNo, slot->wait, 0);
+        }
+    }
+    slot->time += (s32)B3D_GetVSyncInterval() / 60.0f;
+    if (slot->time > slot->duration) {
+        slot->time = slot->duration;
+    }
+    if (slot->unk10 == 0) {
+        slot->unk10++;
+    }
+}
 
 /* from ovl/sento/work/port/func_0056D518.c */
 s32 func_0056D518(LFaceAnimBuf *face, LFaceAnimJoint *joint, s32 node, s32 scaleFrom, s32 scaleTo)
@@ -24840,8 +29347,9 @@ void SEC_SetChangeCamera(void)
 }
 
 /* from ovl/sento/work/q0074/esc_alloc/SEC_StartEnshutsuCamera.c */
-/* Starts the staging (enshutsu) camera for a battle action of the given kind; returns 1 when a random idle camera was chosen. */
-s32 SEC_StartEnshutsuCamera(u16 kind, u16 unit, u16 target, s16 tech)
+/* Starts the staging (enshutsu) camera for a battle action of the given kind; returns 1 when a random idle camera was chosen.
+ * Every caller passes a fifth argument (mode) that this function does not read. */
+s32 SEC_StartEnshutsuCamera(u16 kind, u16 unit, u16 target, s16 tech, s32 mode)
 {
     s32 ret;
     s8 rnd;

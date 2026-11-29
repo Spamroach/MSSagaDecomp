@@ -5,9 +5,6 @@
 typedef struct SesLink { u16 unk0; u16 unk2; } SesLink;
 typedef struct SesEnshutsuData { u8 flags; u8 attacker; u8 target; u8 pad3; u16 kind; u16 tech; u16 unk8; u8 padA[0x1E]; } SesEnshutsuData;
 typedef struct SesAnimSlot { u8 unk0; u8 pad1; u16 fileNo; } SesAnimSlot;
-typedef struct SentoActHit { u8 result; u8 pad1[0xB]; } SentoActHit;
-typedef struct SentoActResult { union { u8 chara[0xD]; struct { u8 unit; u8 target[0xC]; }; }; u8 kind; u16 waza; u8 pad10[2]; u8 unk12; u8 pad13[0x15]; u8 unk28; u8 pad29[9]; u8 unk32; u8 pad33[0x35]; u8 unk68; SentoActHit hit[11]; u8 unkED[11][12]; u8 pad171[3]; s32 unk174[11][12]; s16 unk384[11][12]; u8 unk48C[11][12]; s32 hp[11][12]; s16 tp[11][12]; s32 unk828[11][12]; u8 padA38[0x210]; } SentoActResult;
-extern SentoActResult actionResult[];
 extern SesLink D_005E0FF8;
 extern u16 D_005DEC90[200];
 extern u8 D_005E0ED8;
@@ -64,10 +61,10 @@ s32 func_0053BA10(SesEnshutsuData *data, s32 count, u8 no)
             if (actionResult[i].unit == data->attacker) {
                 if (actionResult[i].kind == 5
                     || (actionResult[i].kind == 3 && (actionResult[i].waza == 0xF || actionResult[i].waza == 0x5B)
-                        && actionResult[i].hit[actionResult[i].unit].result != 0x1F)) {
+                        && actionResult[i].hit[actionResult[i].unit][0] != 0x1F)) {
                     result = 2;
                 } else if (actionResult[i].kind == 3 && actionResult[i].waza == 0x2A
-                           && actionResult[i].hit[actionResult[i].unit].result != 0x1F) {
+                           && actionResult[i].hit[actionResult[i].unit][0] != 0x1F) {
                     result = 3;
                 }
             }

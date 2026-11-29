@@ -2,57 +2,10 @@
 #include "game_decls.h"
 #include "sento_decls.h"
 /* decls */
-typedef struct SesBattleInfo { u8 pad0[4]; u16 unk4; u16 unk6; u8 pad8[0xC]; s32 unk14; u8 pad18[0x10]; } SesBattleInfo;
-typedef struct SesUnitEffect { u16 unk0; u8 unk2; u8 effect[3]; u8 flags; u8 unk7; u8 unk8; u8 unk9; u8 unkA; u8 padB; u16 unkC; u8 padE[2]; f32 unk10; f32 unk14; f32 unk18; f32 unk1C; f32 unk20; u16 unk24; u8 pad26[2]; f32 unk28; f32 unk2C; f32 unk30; f32 unk34; f32 unk38; f32 unk3C; u8 pad40[0xC]; f32 unk4C; f32 unk50; u8 pad54[4]; f32 unk58; f32 unk5C; u8 pad60[4]; } SesUnitEffect;
-typedef struct SesModelState { u8 active; u8 unk1; u8 partCount; } SesModelState;
-typedef void (*SesModelCallback)(void);
-typedef void (*SesActionFunc)(u8 no);
-typedef struct SesActionNode { u8 unk0; u8 unk1; u8 unit; u8 target; u16 kind; s16 unk6; s16 unk8; u16 entryNo; s16 actionNo; u8 padE[2]; f32 startFrame; u8 next; u8 pad15[3]; SesActionFunc func; } SesActionNode;
-typedef struct SesModelAnim { u8 pad0[0xE]; u16 flags; u8 pad10[0x18]; s16 anim; s16 nextAnim; s32 unk2C; f32 duration; f32 time; f32 speed; } SesModelAnim;
 typedef struct SesStandPos { f32 x; f32 z; } SesStandPos;
-extern SesUnitEffect D_005DE7D8[];
-extern SesModelEntry D_005DF058[11];
-extern SesModelState D_005DF028[11];
-extern s32 D_005DEFB8[11];
-extern SesModelCallback D_005DE418[][20];
-extern B3dV3d D_005950C0[11];
 extern B3dV3d D_0059C860[11];
 extern SesStandPos D_00595148[][5];
-extern B3dV3d D_00595098;
-extern B3dV3d D_005950A8;
-extern u8 D_00595338[];
-extern u8 D_00593AD0[][3];
-extern u8 D_005E0CC8;
-extern u8 D_005E0CCA;
-extern u8 D_005E1118;
-extern u8 D_005E1119;
-extern u8 D_005E111A;
-extern u8 D_005E1120[100];
-extern SesActionNode D_005E1188[100];
-extern u8 D_005E1C83;
-extern u8 D_005E1C85;
-extern f32 sesPlaySpeed;
-extern f32 acosf(f32 x);
-extern void func_00536820(u16 id, u16 value);
-extern void func_00536A88(s32 modelID);
-extern void func_0053B400(u8 slot);
-extern void func_0053C930(u8 unit, u16 motion, u8 arg2, u8 arg3);
-extern s32 func_0053D788(u8 unit, u8 hold, u8 arg2, u8 arg3);
-extern s32 func_0053D8D8(u8 id);
-extern void func_0053EB28(u8 slot, u8 mode);
-extern s32 SEC_StartEnshutsuCamera(u16 kind, u16 unit, u16 target, s16 tech, s32 flags);
 extern void SEF_DamageNumDisp(u8 unit, s32 kind, s16 value, s32 arg3, s32 arg4);
-extern void SEF_FuncDelete(u8 no);
-extern s32 SEF_FuncRgst(u16 kind, u8 unit, u8 target, u16 arg3, u16 arg4, u16 arg5, s16 arg6);
-extern s32 SEF_FuncRgst2(u16 kind, u8 unit, u8 target, u16 arg3, f32 *scale, u8 *color, u16 pattern, u16 delay, s16 arg8);
-extern void SEF_SetWeaponLocasDispCB(u8 unit);
-extern void SEF_WeaponDispCustomMS(u8 unit, u16 weapon, u8 disp, u8 type, u8 mode);
-extern void SEF_WeaponLocasDispStart(u8 unit);
-extern void SEF_WeaponLocasDispEnd(u8 unit);
-extern s32 SES_GetModelID(u8 slot);
-extern s32 SES_KakutoFileLoadCheck(u16 itemNo);
-extern void SNTKOEIW_ChangeCharge(s32 id, s16 charge);
-extern void SNTZENEIW_ChangeCharge(s32 id, s16 charge);
 /* code */
 /* Action node: moves the acting unit to its attack position for the performance kind (melee, shot, special,
  * swap, ...), waits for the motion to finish, snaps it back to its stand position and unlinks the node. */

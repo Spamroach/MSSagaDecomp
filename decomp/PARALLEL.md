@@ -21,6 +21,7 @@ merges the ones that verify. Do this first when you take over a module, before d
 ## What you may change
 - Only `ovl/MODULE/src/*.c`, `ovl/MODULE/include/MODULE_decls.h` and `ovl/MODULE/work/**` of your claimed
   module, plus your claim line.
+- Findings about your module from another worker are in `HANDOFF.md`; please act on them.
 - Not: `tools/`, `include/` (the main executable's `game_decls.h` is shared by every module),
   `src/game.c`, other modules, `README.md`, `NOTES.md`, `SCHEDULE.md`, `PROGRESS.md`. If a tool or a
   shared declaration needs a change, write it up in `ovl/MODULE/NOTES-<who>.md` instead.

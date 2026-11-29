@@ -2,13 +2,9 @@
 #include "game_decls.h"
 #include "sento_decls.h"
 /* decls */
-typedef struct MsfPgcurAnim { s32 unk0; s8 type; s8 unk5; s8 phase; u8 pad7; MsfColor color; s32 unkC; MsfPgcurObj *obj; MsfForm local; f32 speed; s16 amp; u16 frame; } MsfPgcurAnim;
-typedef struct MsfFadeMark { s16 pos; s16 delay; } MsfFadeMark;
-typedef struct MsfMsgContext { s32 msg; s32 unk4; void *list[4]; s32 listCount; void *insertCallBack; u8 pad20[0xC]; u32 flags; s32 text; u8 pad34[4]; u8 *unk38; s16 x; s16 y; s16 w; s16 h; u8 pad44[2]; s16 lines; f32 unk48; f32 speed; u16 unk50; s8 unk52; u8 pad53; f32 unk54; u8 pad58[0x14]; f32 unk6C; u8 pad70[0x14]; s16 unk84; s16 lineGap; s16 unk88; s16 unk8A; s8 unk8C; s8 unk8D[9]; u16 fontW; u16 fontH; u16 fontWAS; s16 unk9C; u8 pad9E[2]; s16 unkA0; s16 unkA2; u8 *unkA4; u8 *unkA8; s16 unkAC; MsfFadeMark fadeMark[20]; s16 fadeMarkNum; s16 unk100; u8 pad102[6]; u8 *unk108; f32 unk10C; s16 unk110; s16 unk112; u8 pad114[4]; char colorTag[0x13]; u8 pad12B[0x38]; char colorTag2[0x10]; char colorTag3[0x11]; u32 attr; s16 unk188; s16 unk18A; u8 pad18C[0xC]; u8 drawState[0xC]; s16 posX; s16 posY; u16 unk1A8; u16 unk1AA; u8 pad1AC[0x1C]; u8 font; u8 pad1C9[3]; u8 spaceX; u8 spaceY; u8 tabSize; u8 pad1CF; u8 unk1D0; u8 pad1D1[0x37]; MsfMsgAnim anim; MsfPgcurAnim pgcur; MsfPgcurAnim edcur; MsfPgcurAnim slcur; } MsfMsgContext;
 typedef s32 (*MsfCurCallBack)(s32 msg, s32 phase, s32 result);
 extern void func_0056AFF8(MsfMsgContext *ctx, B3d2DDrawPrim *prim);
 extern void func_0056B0A8(MsfMsgContext *ctx, B3d2DDrawPrim *prim);
-extern void func_0056B160(MsfMsgContext *ctx, B3d2DDrawPrim *prim);
 /* code */
 /* Draws a message window's text for this frame: prints it, fades the characters in, and places the page/end/select cursors. */
 void func_00569848(MsfMsgContext *ctx)
@@ -54,7 +50,7 @@ void func_00569848(MsfMsgContext *ctx)
     primCount = FSF_Get2DPrimNum(&base, NULL) - startNum;
     if (primCount != 0) {
         /* fade the printed characters in (or out) one step */
-        if (ctx->unk54 != 0.0f) {
+        if (ctx->fade != 0.0f) {
             s32 textPos;
             u8 *text;
             s32 shown;
@@ -76,7 +72,7 @@ void func_00569848(MsfMsgContext *ctx)
             s32 line;
 
             fadeFlags = ctx->flags;
-            text = ctx->unk38;
+            text = ctx->textPtr;
             shown = 0;
             prevCount = 0;
             speed = ctx->speed;
@@ -138,12 +134,12 @@ void func_00569848(MsfMsgContext *ctx)
                     if (ctx->unk84 < primNo) {
                         prim = B3D_Get2DDrawPrim(primNo);
                         delay = ctx->unk9C + ctx->unkA2;
-                        for (j = 0; j < ctx->fadeMarkNum; j++) {
-                            if (textPos + i < ctx->fadeMark[j].pos) {
-                                delay += ctx->fadeMark[j].delay;
+                        for (j = 0; j < ctx->markCount; j++) {
+                            if (textPos + i < ctx->marks[j].pos) {
+                                delay += ctx->marks[j].wait;
                             }
                         }
-                        rate = 1.0 - (delay - line) / (1.0 / ctx->unk54);
+                        rate = 1.0 - (delay - line) / (1.0 / ctx->fade);
                         if (rate < 0.0f) {
                             rate = 0.0f;
                         }

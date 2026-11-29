@@ -2,89 +2,30 @@
 #include "game_decls.h"
 #include "sento_decls.h"
 /* decls */
-typedef struct SesUnitEffect { u16 unk0; u8 unk2; u8 effect[3]; u8 flags; u8 unk7; u8 unk8; u8 unk9; u8 unkA; u8 padB; u16 unkC; u8 padE[2]; f32 unk10; f32 unk14; f32 unk18; f32 unk1C; f32 unk20; u16 unk24; u8 pad26[2]; f32 unk28; f32 unk2C; f32 unk30; u8 pad34[0x18]; f32 unk4C; f32 unk50; s32 unk54; u8 pad58[4]; f32 unk5C; s32 unk60; } SesUnitEffect;
-typedef void (*SesModelCallback)(void);
-typedef struct SesBattleInfo { u8 unk0; u8 unit; u8 target; u8 unk3; u16 unk4; u16 unk6; s16 unk8; u8 padA[2]; s32 unkC; u8 pad10[0x10]; s32 unk20; u32 unk24; } SesBattleInfo;
-typedef struct SesSeSlot { s32 id; s32 owner; } SesSeSlot;
-typedef struct SesLink { u16 unk0; u16 unk2; } SesLink;
 typedef struct SesActionCmd { u16 flags; u16 type; s16 motion; u16 camera; u16 camTarget; u16 se; u16 seArg; u16 msg; } SesActionCmd;
 typedef struct SesEffectFx { s8 kind; s8 delay; s8 arg; } SesEffectFx;
 typedef struct SesEffectPattern { u8 time; u8 tekiScale; SesEffectFx fx[3]; } SesEffectPattern;
 #define SES_MIKATA_MS(u) (GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[u]].unk0])
 #define SES_TEKI_MS(u) (GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[(u) - 6].unk0].unk2])
 typedef struct SesFloorPos { f32 x; f32 z; } SesFloorPos;
-extern SesUnitEffect D_005DE7D8[];
-extern SesModelEntry D_005DF058[11];
-extern s32 D_005DEFB8[11];
-extern u8 D_005E1C78[];
-extern B3dV3d D_005950C0[11];
 extern SesFloorPos D_00595148[][5];
-extern SesSeSlot D_005E0EB8[4];
-extern u8 D_005E1118;
-extern u8 D_005E1119;
-extern u8 D_005E111A;
-extern u8 D_005E1120[100];
-extern SesActionNode D_005E1188[100];
-extern u16 D_0059B960[];
 extern SesActionCmd D_0059B9E0[];
 extern SesEffectPattern D_0059BF90[];
 extern SesEffectPattern D_0059C380[];
 extern SesEffectPattern D_0059A1EC[];
-extern s16 D_00595E00[];
-extern s16 D_00596050[];
-extern SesFadeFlag D_00595750[][3];
-extern SesFadeFlag D_00595BB0[][3];
-extern SesLink D_005954F0[];
-extern u8 D_005960F0[];
-extern SesLink D_005962F8[][34];
-extern u8 D_00596148[];
 extern s8 D_005960A0[];
 extern s16 D_0059C7F8[][2];
 extern u8 D_0059C848[];
 extern u8 D_0059C850[];
-extern u8 D_005E1C83;
-extern u8 D_005E1C84;
-extern u8 D_005E1C86;
-extern u8 D_005E1C87;
-extern u8 D_005E1C88;
-extern f32 sesPlaySpeed;
-extern f32 acosf(f32 x);
-extern void func_00536820(u16 id, u16 value);
-extern void func_00536938(u32 startType, u32 stopType, u16 time, u16 delay);
-extern void func_0053C930(u8 unit, u16 motion, u8 arg2, u8 arg3);
-extern void func_0053D708(u8 unit, u8 motion);
-extern s32 func_0053D788(u8 unit, u8 hold, u8 arg2, u8 arg3);
-extern s32 func_0053D8D8(u8 id);
-extern u16 func_0053D9F8(u8 unit, u16 tech, u16 sub);
-extern void func_0053E4B0(u8 unit, u8 target, u8 kind, u8 delay, u8 arg4);
-extern void func_0053E708(u8 unit, u8 target, u8 kind, u16 duration);
-extern void func_0053EB28(u8 slot, u8 mode);
-extern void func_0053EE98(s32 modelID);
-extern s32 func_00553460(u8 unit, u8 kind);
-extern void SEC_StartCameraVibration(s32 time);
-extern void SEC_StartEnshutsuCamera(u16 camNo, u16 unit, u16 target, s16 tech, s32 mode);
 extern void SEF_DamageNumDisp(u8 unit, u16 type, s16 value, u8 delay, u8 index);
-extern void SEF_FuncDelete(u8 no);
-extern s32 SEF_FuncRgst(u16 kind, u8 unit, u8 target, u16 arg3, u16 arg4, u16 arg5, s16 arg6);
-extern s32 SEF_FuncRgst2(u16 kind, u8 unit, u8 target, u16 arg3, f32 *scale, u8 *color, u16 pattern, u16 delay, s16 arg8);
-extern void SEF_WeaponDispChange(u8 unit, u16 weapon, s32 arg2, s32 arg3, s32 arg4);
-extern void SES_ClearModelCallback(u8 slot, u8 index);
-extern s32 SES_GetModelID(u8 slot);
-extern void SES_GetModelPosition(u8 slot, B3dV3d *out);
-extern u8 SES_SetModelCallback(u8 slot, SesModelCallback callback);
-extern void SES_SetModelStatusPosition(u8 mode);
 extern void SNTANALYSE_Start(u8 unit);
 extern void SNTANALYSEW_SetCharaStatus(s32 id, s8 *list);
 extern void SNTANALYSEW_SetEnemyEN(u8 id, s8 en);
 extern void SNTANALYSEW_SetEnemyHP(u8 id, s32 hp);
 extern void SNTANALYSEW_SetMSStatus(s32 id, s8 *list);
 extern void SNTSTW_SetMSStatus(s32 id, s8 *list);
-extern void SNTZENEIW_ChangeCharge(s32 id, s16 charge);
-extern void SNTZENEIW_ChangeHP(s32 id, s16 hp);
-extern void SNTZENEIW_ChangeTP(s32 id, s16 tp);
 extern void SNTZENEIW_SetCharaStatus(s32 id, s8 *list);
 extern void SNTZENEIW_SetMSStatus(s32 id, s8 *list);
-extern void INFOW_Close(void);
 /* code */
 /* Battle action node: runs one unit's performance step (camera, sound, effects, motion, damage numbers,
  * status windows), waits for it to finish and then unlinks the node from the action queue. */

@@ -2,11 +2,9 @@
 #include "game_decls.h"
 #include "sento_decls.h"
 /* decls */
-typedef struct MsfMsgMark { s16 pos; s16 wait; } MsfMsgMark;
-typedef struct MsfMsgContext { s32 msg; s32 unk4; void *list[4]; s32 listCount; void *insertCallBack; u8 pad20[4]; void (*codeCallBack)(s32 msg, s32 text, u16 code, s32 on); void (*byteCallBack)(s32 msg, s32 text, u8 code); u32 flags; s32 text; u8 pad34[4]; u8 *cursor; s16 x; s16 y; s16 w; s16 h; u8 pad44[2]; s16 lines; f32 unk48; f32 speed; u16 wait; s8 pause; s8 unk53; f32 fade; f32 speedStack[4]; u16 unk68; u8 pad6A[2]; f32 unk6C; f32 fadeIn; u8 pad74[4]; f32 unk78; u8 pad7C[8]; s16 unk84; s16 lineGap; s16 unk88; s16 unk8A; u8 unk8C; u8 unk8D[9]; u16 fontW; u16 fontH; u16 fontWAS; u16 unk9C; s16 unk9E; u8 padA0[2]; u16 unkA2; u8 *unkA4; u8 padA8[4]; s16 unkAC; MsfMsgMark marks[20]; s16 markCount; u8 pad100[4]; u8 *unk104; u8 *unk108; f32 unk10C; s16 unk110; s16 unk112; u8 pad114[4]; char colorTag[0x10]; char savedText[0x3B]; char colorTag2[0x10]; char colorTag3[0x11]; u32 attr; s16 unk188; s16 unk18A; u8 pad18C[0xC]; u8 drawState[0xC]; s16 posX; s16 posY; u16 unk1A8; u16 unk1AA; s16 unk1AC; u8 pad1AE[0x1A]; u8 font; u8 pad1C9[3]; u8 spaceX; u8 spaceY; u8 tabSize; u8 pad1CF; u8 unk1D0; u8 pad1D1[0x1F]; s32 unk1F0; u8 pad1F4[0x14]; MsfMsgAnim anim; MsfPgcurAnim pgcur; MsfPgcurAnim edcur; MsfPgcurAnim slcur; } MsfMsgContext;
 extern void func_005677D8(MsfMsgContext *ctx, s32 reset);
 /* code */
-/* Parses the message script from ctx->cursor up to the current reveal position and builds the display string. */
+/* Parses the message script from ctx->textPtr up to the current reveal position and builds the display string. */
 void func_00567980(MsfMsgContext *ctx)
 {
     char *out = (char *)&D_005ECB30;
@@ -48,14 +46,14 @@ void func_00567980(MsfMsgContext *ctx)
         u16 pad = sys_pad[0];
 
         ctx->flags &= ~0x400000;
-        if (pad & ctx->unk1F0) {
+        if (pad & ctx->trigger[3]) {
             ctx->flags |= 0x400000;
         }
     }
     if (ctx->flags & 0x400000) {
         speed = ctx->speed * 8.0f;
     }
-    if (!(ctx->flags & 0x10000000) && ctx->wait == 0) {
+    if (!(ctx->flags & 0x10000000) && ctx->unk50 == 0) {
         ctx->unk48 += speed;
     }
     limit = ctx->unk48;
@@ -65,7 +63,7 @@ void func_00567980(MsfMsgContext *ctx)
     if (ctx->flags & 0x800000) {
         limit = 0xFFFF;
     }
-    cur = ctx->cursor;
+    cur = ctx->textPtr;
     if (ctx->unk53 != 0 && (ctx->flags & 0x80)) {
         strcpy(out, ctx->savedText);
         out += strlen(ctx->savedText);
@@ -160,12 +158,12 @@ void func_00567980(MsfMsgContext *ctx)
                 break;
             case 0xF8:
                 if (shown >= ctx->unk88) {
-                    if (ctx->wait == 0) {
-                        ctx->wait = cur[0] | (cur[1] << 8);
+                    if (ctx->unk50 == 0) {
+                        ctx->unk50 = cur[0] | (cur[1] << 8);
                     }
                     if (ctx->speed == 0.0f && (ctx->flags & 0xC000)) {
                         stop = 1;
-                    } else if (--ctx->wait != 0) {
+                    } else if (--ctx->unk50 != 0) {
                         stop = 1;
                     } else if (ctx->markCount < 20) {
                         ctx->marks[ctx->markCount].pos = shown;
@@ -262,16 +260,16 @@ void func_00567980(MsfMsgContext *ctx)
                             ctx->unk9C = ctx->unk9E;
                         }
                         ctx->flags &= ~0x11000000;
-                    } else if (ctx->pause == 0) {
+                    } else if (ctx->unk52 == 0) {
                         s32 wait = *cur;
 
                         ctx->unk104 = cur + 1;
-                        ctx->pause = wait;
+                        ctx->unk52 = wait;
                         if ((wait & 0x7F) >= 9) {
-                            ctx->pause = (wait & 0x80) | 8;
+                            ctx->unk52 = (wait & 0x80) | 8;
                         }
                     }
-                    if (ctx->pause != 0) {
+                    if (ctx->unk52 != 0) {
                         ctx->unk18A = 2;
                         if (ctx->fade != 0.0f && ctx->unk9E == 0) {
                             ctx->unk9E = ctx->unk9C;
@@ -345,11 +343,11 @@ void func_00567980(MsfMsgContext *ctx)
                 if (shown >= ctx->unk88) {
                     u16 code = cur[0] | (cur[1] << 8);
 
-                    if (ctx->codeCallBack != NULL) {
+                    if (ctx->soundCallBack != NULL) {
                         f32 oldSpeed = ctx->speed;
 
                         if (!(ctx->flags & 0x100)) {
-                            ctx->codeCallBack(ctx->msg, ctx->text, code, 1);
+                            ctx->soundCallBack(ctx->msg, ctx->text, code, 1);
                             ctx->flags |= 0x100;
                         }
                         if (oldSpeed != ctx->speed) {
@@ -367,10 +365,10 @@ void func_00567980(MsfMsgContext *ctx)
                 cur += 2;
                 break;
             case 0xEB:
-                if (shown >= ctx->unk88 && ctx->codeCallBack != NULL) {
+                if (shown >= ctx->unk88 && ctx->soundCallBack != NULL) {
                     f32 oldSpeed = ctx->speed;
 
-                    ctx->codeCallBack(ctx->msg, ctx->text, ctx->unk68, 0);
+                    ctx->soundCallBack(ctx->msg, ctx->text, ctx->unk68, 0);
                     if (oldSpeed != ctx->speed) {
                         stop = 1;
                     }
@@ -380,8 +378,8 @@ void func_00567980(MsfMsgContext *ctx)
                 if (shown >= ctx->unk88) {
                     u8 arg = *cur;
 
-                    if (ctx->byteCallBack != NULL) {
-                        ctx->byteCallBack(ctx->msg, ctx->text, arg);
+                    if (ctx->pakCallBack != NULL) {
+                        ctx->pakCallBack(ctx->msg, ctx->text, arg);
                     }
                 }
                 cur++;
