@@ -1,0 +1,1 @@
+func_00527268 0x00527268 2132 fix ovl/sento/work/q0009/func_00527268.c

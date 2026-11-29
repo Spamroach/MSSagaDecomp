@@ -1,0 +1,5 @@
+# Modules owned by another worker. One per line: MODULE WHO. The scheduled Claude runs do not merge,
+# port into or hand out work in a module listed here (see tools/claims.py and PARALLEL.md).
+bmap codex
+fmap codex
+tmap codex

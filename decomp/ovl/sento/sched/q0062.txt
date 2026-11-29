@@ -1,0 +1,8 @@
+MSF_MsgSetSpkColor 0x00566B90 84 fix ovl/sento/work/n073/MSF_MsgSetSpkColor.c
+MSF_MsgSetCamera 0x00566C40 128 fix ovl/sento/work/n073/MSF_MsgSetCamera.c
+MSF_MsgGetCamera 0x00566CC0 40 fix ovl/sento/work/n074/MSF_MsgGetCamera.c
+MSF_MsgSetFlag 0x00566CE8 152 fix ovl/sento/work/n074/MSF_MsgSetFlag.c
+MSF_MsgTriggerAssign 0x00566D80 156 fix ovl/sento/work/n074/MSF_MsgTriggerAssign.c
+MSF_MsgGetTrigger 0x00566E20 72 fix ovl/sento/work/n074/MSF_MsgGetTrigger.c
+MSF_MsgTriggerOn 0x00566E68 52 fix ovl/sento/work/port/MSF_MsgTriggerOn.c
+MSF_MsgTriggerAutoOn 0x00566EA0 116 fix ovl/sento/work/n074/MSF_MsgTriggerAutoOn.c

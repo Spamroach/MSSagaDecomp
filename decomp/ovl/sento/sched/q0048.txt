@@ -1,0 +1,1 @@
+func_0053BA10 0x0053BA10 2260 fix ovl/sento/work/q0027/func_0053BA10.c

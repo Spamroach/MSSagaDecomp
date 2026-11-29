@@ -1,0 +1,5 @@
+func_0056A5A0 0x0056A5A0 1516 fix ovl/sento/work/n080/func_0056A5A0.c
+func_0056AB90 0x0056AB90 148 fix ovl/sento/work/n080/func_0056AB90.c
+func_0056AC28 0x0056AC28 976 fix ovl/sento/work/n080/func_0056AC28.c
+func_0056AFF8 0x0056AFF8 176 fix ovl/sento/work/n080/func_0056AFF8.c
+func_0056B0A8 0x0056B0A8 184 fix ovl/sento/work/n080/func_0056B0A8.c

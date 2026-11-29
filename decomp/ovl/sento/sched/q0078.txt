@@ -1,0 +1,8 @@
+SEM_StartSentoEnshutsu 0x005716D8 84 new
+SEM_EndSentoEnshutsu 0x00571730 36 new
+SEM_KyoseiEndSentoEnshutsu 0x00571758 88 new
+SEM_CheckEndSentoEnshutsu 0x005717B0 20 new
+SEM_PlaySentoEnshutsu 0x005717E8 28 new
+SEM_RestartPlaySentoEnshutsu 0x00571808 24 fix ovl/sento/work/port/SEM_RestartPlaySentoEnshutsu.c
+SEM_StopSentoEnshutsu 0x00571820 24 fix ovl/sento/work/port/SEM_StopSentoEnshutsu.c
+SEM_GetSentoEnshutsuPlayStat 0x00571838 20 new

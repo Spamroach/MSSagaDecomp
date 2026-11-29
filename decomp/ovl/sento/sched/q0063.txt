@@ -1,0 +1,8 @@
+MSF_MsgSetFade 0x00566F18 188 fix ovl/sento/work/n074/MSF_MsgSetFade.c
+MSF_MsgGetSizeMax 0x00566FD8 176 fix ovl/sento/work/n074/MSF_MsgGetSizeMax.c
+MSF_MsgSetRegion 0x00567088 124 fix ovl/sento/work/n074/MSF_MsgSetRegion.c
+MSF_MsgSetRegionFlag 0x00567108 112 fix ovl/sento/work/n075/MSF_MsgSetRegionFlag.c
+MSF_MsgGetLetterNum 0x00567178 504 fix ovl/sento/work/n075/MSF_MsgGetLetterNum.c
+func_00567370 0x00567370 208 fix ovl/sento/work/n075/func_00567370.c
+func_00567440 0x00567440 616 fix ovl/sento/work/n075/func_00567440.c
+func_005676A8 0x005676A8 300 fix ovl/sento/work/n075/func_005676A8.c

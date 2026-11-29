@@ -1,0 +1,6 @@
+func_0056B160 0x0056B160 216 fix ovl/sento/work/n081/func_0056B160.c
+EVPF_PachiReset 0x0056B560 668 fix ovl/sento/work/n081/EVPF_PachiReset.c
+EVPF_PachiCharaSleep 0x0056B918 116 fix ovl/sento/work/port/EVPF_PachiCharaSleep.c
+EVPF_PachiCharaGetStat 0x0056B990 92 fix ovl/sento/work/port/EVPF_PachiCharaGetStat.c
+EVPF_PachiGetHandle 0x0056B9F0 84 fix ovl/sento/work/port/EVPF_PachiGetHandle.c
+func_0056BA48 0x0056BA48 416 fix ovl/sento/work/port/func_0056BA48.c

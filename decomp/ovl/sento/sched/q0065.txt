@@ -1,0 +1,1 @@
+func_00567980 0x00567980 3520 fix ovl/sento/work/n076/func_00567980.c

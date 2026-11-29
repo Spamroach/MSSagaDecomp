@@ -1,0 +1,4 @@
+func_0056D218 0x0056D218 764 new
+SEB_KyoseiEndBg 0x0056D928 60 new
+SEB_GetModelLightColor 0x0056DBA0 124 fix ovl/sento/work/n086/SEB_GetModelLightColor.c
+SEC_InitCamera 0x0056DC20 404 new

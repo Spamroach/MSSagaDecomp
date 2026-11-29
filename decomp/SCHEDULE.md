@@ -12,8 +12,9 @@ Run every command from `decomp/` with `py -3`.
   and the cause is not obvious and local, stop and report; do not "repair" by reverting other people's work.
 - Git: the user asked (2026-11-28) for each run to commit and push its verified progress to
   `origin` (`github.com/Spamroach/MSSagaRecomp`, branch `main`). Do it only in step 6b, only after
-  `tools/cycle.py` exited 0 with every row `OK`, and only this way. Never force-push, rebase, amend or
-  reset; never `git add -f` an ignored file; never put the user's real name or email in a commit.
+  `tools/cycle.py` exited 0 with every row `OK`, and only this way. Never force-push, amend or
+  reset (the one rebase allowed is the pull in step 6b); never `git add -f` an ignored file; never put
+  the user's real name or email in a commit.
 - New code: plain C. No inline asm, no `register ... __asm__("$n")` pinning, no `__asm__("")` barriers.
   (Some functions in `ovl/bmap/src/bmap.c` written by another tool use them; leave those, do not add more.)
 - Never run two merges of the same module at the same time, and never run `tools/merge.py` while workflow
@@ -61,8 +62,11 @@ Run every command from `decomp/` with `py -3`.
    `git -c user.name="Spamroach" -c user.email="Spamroach@users.noreply.github.com" commit -m "<message>"`
    with a message like `Decomp: 4808 -> 4950/6154 functions (sento 469 -> 590)` plus a short body (what the
    run added, tool changes), then `git push origin main`. If there is nothing to commit, skip. If the push
-   is rejected because the remote has new commits, do not force anything: leave the local commit, say so in
-   the report, and let the user decide.
+   is rejected because the remote has new commits (another worker, see `PARALLEL.md`), run
+   `git pull --rebase origin main`, rerun `py -3 tools/cycle.py --no-merge` (it must still be all OK) and push
+   again. If the rebase conflicts, `git rebase --abort`, leave the local commit, and report it. Never force.
+   Modules listed in `config/claims.txt` belong to another worker: do not edit their `src/`, `include/` or
+   `work/` files by hand either (cycle.py and next_batches.py already skip them).
 7. **Unlock.** Delete `build/schedule.lock`. End with a short report: the progress table, what this run
    added, what is blocked.
 

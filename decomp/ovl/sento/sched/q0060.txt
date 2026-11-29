@@ -1,0 +1,8 @@
+MSF_MsgSetAnimCallBack_Wnd 0x00566428 72 fix ovl/sento/work/port/MSF_MsgSetAnimCallBack_Wnd.c
+MSF_MsgSetAnimCallBack_Pgcur 0x00566470 72 fix ovl/sento/work/port/MSF_MsgSetAnimCallBack_Pgcur.c
+MSF_MsgSetAnimCallBack_Edcur 0x005664B8 72 fix ovl/sento/work/port/MSF_MsgSetAnimCallBack_Edcur.c
+MSF_MsgSetAnimCallBack_Slcur 0x00566500 72 fix ovl/sento/work/port/MSF_MsgSetAnimCallBack_Slcur.c
+MSF_MsgOn 0x00566548 88 fix ovl/sento/work/n072/MSF_MsgOn.c
+MSF_MsgOff 0x005665A0 252 fix ovl/sento/work/n072/MSF_MsgOff.c
+MSF_MsgReqOff 0x005666A0 88 fix ovl/sento/work/n072/MSF_MsgReqOff.c
+MSF_MsgGetStatus 0x005666F8 40 fix ovl/sento/work/n072/MSF_MsgGetStatus.c

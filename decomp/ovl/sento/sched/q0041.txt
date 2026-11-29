@@ -1,0 +1,1 @@
+SentoNaibu_SelectTechTaishoChk 0x00522558 624 retry ovl/sento/work/q0006/nonmatching/SentoNaibu_SelectTechTaishoChk.c

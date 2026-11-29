@@ -15,6 +15,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import claims
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODS = ['staff', 'title', 'emov', 'sub', 'sento', 'bmap', 'fmap', 'tmap']
 PY = sys.executable
@@ -47,15 +50,18 @@ def merged_count(out):
 
 def main():
     log = []
+    taken = claims.claimed()          # modules another worker owns: verified, never written
+    for mod, who in taken.items():
+        log.append(f'{mod}: claimed by {who} (config/claims.txt): not merged or ported into')
     if '--no-merge' not in sys.argv:
-        for mod in MODS:
+        for mod in [m for m in MODS if m not in taken]:
             _, out = run(['tools/merge.py', '--all'], mod)
             n = merged_count(out)
             if n:
                 log.append(f'{mod}: merged {n} staged file(s)')
         for rnd in range(6):
             progress = 0
-            for mod in MODS:
+            for mod in [m for m in MODS if m not in taken]:
                 port_dir = os.path.join(ROOT, 'ovl', mod, 'work', 'port')
                 for p in glob.glob(os.path.join(port_dir, '*.c')):
                     os.remove(p)

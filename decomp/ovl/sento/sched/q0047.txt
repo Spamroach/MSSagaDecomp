@@ -1,0 +1,5 @@
+func_0052BD48 0x0052BD48 768 fix ovl/sento/work/q0014/func_0052BD48.c
+func_0052C048 0x0052C048 196 fix ovl/sento/work/q0014/func_0052C048.c
+func_0052C268 0x0052C268 252 fix ovl/sento/work/q0014/func_0052C268.c
+func_0052D308 0x0052D308 456 fix ovl/sento/work/q0016/func_0052D308.c
+SES_KotaiEnshutsuDataCnv 0x0052FF60 588 fix ovl/sento/work/q0019/SES_KotaiEnshutsuDataCnv.c

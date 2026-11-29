@@ -1,0 +1,2 @@
+func_005677D8 0x005677D8 200 fix ovl/sento/work/n075/func_005677D8.c
+func_005678A0 0x005678A0 224 fix ovl/sento/work/n075/func_005678A0.c

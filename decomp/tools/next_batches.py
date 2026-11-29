@@ -22,6 +22,9 @@ import re
 import struct
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import claims
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIORITY = ['sento', 'bmap', 'tmap', 'fmap', 'sub', 'emov', 'title', 'staff']
 MAX_FUNCS, MAX_BYTES = 8, 3000
@@ -77,7 +80,13 @@ def main():
     counter = int(open(counter_path).read()) if os.path.exists(counter_path) else 0
     claimed = set()                    # code signatures a higher-priority module still has to do
     items, summary = [], []
+    taken = claims.claimed()
     for mod in PRIORITY:
+        if mod in taken:
+            # Its code is someone else's: copies of it in other modules come from it by porting later.
+            claimed |= {f[3] for f in load(mod)}
+            summary.append(f'{mod}: claimed by {taken[mod]} (config/claims.txt), skipped')
+            continue
         if not os.path.isdir(os.path.join(ROOT, 'ovl', mod, 'batches')):
             continue
         left = load(mod)

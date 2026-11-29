@@ -1,0 +1,7 @@
+SEC_LoadSentoEndCamera 0x0056FC10 288 fix ovl/sento/work/n090/SEC_LoadSentoEndCamera.c
+SEC_SetCameraNoScene 0x0056FDC8 280 new
+SEC_SetCameraAnimSpeed 0x0056FF10 76 new
+SEC_CameraPauseOnOff 0x0056FF60 104 new
+SEC_StartCameraVibration 0x0056FFD8 536 new
+func_005701F0 0x005701F0 504 new
+func_005703E8 0x005703E8 1168 new

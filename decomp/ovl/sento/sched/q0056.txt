@@ -1,0 +1,2 @@
+EVMF_SetInsVal 0x00554728 48 fix ovl/sento/work/port/EVMF_SetInsVal.c
+SK_SentoKeisanMain 0x00555848 2184 fix ovl/sento/work/q0039/SK_SentoKeisanMain.c

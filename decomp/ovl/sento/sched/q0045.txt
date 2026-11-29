@@ -1,0 +1,6 @@
+BLGF_LogicCharge 0x00529BE8 252 fix ovl/sento/work/q0012/BLGF_LogicCharge.c
+BLGF_LogicGetUsableCharge 0x00529CE8 388 fix ovl/sento/work/q0012/BLGF_LogicGetUsableCharge.c
+func_00529E70 0x00529E70 332 fix ovl/sento/work/q0012/func_00529E70.c
+func_00529FC0 0x00529FC0 472 fix ovl/sento/work/q0012/func_00529FC0.c
+func_0052A198 0x0052A198 528 fix ovl/sento/work/q0012/func_0052A198.c
+func_0052A3A8 0x0052A3A8 632 fix ovl/sento/work/q0012/func_0052A3A8.c

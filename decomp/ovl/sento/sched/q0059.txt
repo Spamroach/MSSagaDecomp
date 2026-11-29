@@ -1,0 +1,8 @@
+MSF_SetupForm 0x00565080 608 fix ovl/sento/work/n070/MSF_SetupForm.c
+MSF_UpdateForm 0x005652E0 252 fix ovl/sento/work/port/MSF_UpdateForm.c
+MSF_RemoveForm 0x005653E0 148 fix ovl/sento/work/port/MSF_RemoveForm.c
+MSM_AttrForm 0x00565478 20 fix ovl/sento/work/port/MSM_AttrForm.c
+MSF_Update2D 0x00565658 464 fix ovl/sento/work/port/MSF_Update2D.c
+MSF_MsgSetSelectCallBack 0x00566380 52 fix ovl/sento/work/port/MSF_MsgSetSelectCallBack.c
+MSF_MsgSetSoundCallBack 0x005663B8 52 fix ovl/sento/work/port/MSF_MsgSetSoundCallBack.c
+MSF_MsgSetPakCallBack 0x005663F0 52 fix ovl/sento/work/port/MSF_MsgSetPakCallBack.c

@@ -1,0 +1,8 @@
+MSF_MsgGeBusy 0x00566720 64 fix ovl/sento/work/n072/MSF_MsgGeBusy.c
+MSF_MsgGetWndStatus 0x00566760 140 fix ovl/sento/work/n072/MSF_MsgGetWndStatus.c
+MSF_MsgGetContext 0x005667F0 56 fix ovl/sento/work/port/MSF_MsgGetContext.c
+MSF_MsgSetPosition 0x00566828 152 fix ovl/sento/work/n073/MSF_MsgSetPosition.c
+MSF_MsgSetOffset 0x005668C0 140 fix ovl/sento/work/n073/MSF_MsgSetOffset.c
+MSF_MsgSetColor 0x00566950 268 fix ovl/sento/work/n073/MSF_MsgSetColor.c
+MSF_MsgSetSpeed 0x00566A60 64 fix ovl/sento/work/n073/MSF_MsgSetSpeed.c
+MSF_MsgSetPriority 0x00566AA0 236 fix ovl/sento/work/n073/MSF_MsgSetPriority.c
