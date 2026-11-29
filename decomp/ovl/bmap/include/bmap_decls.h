@@ -484,7 +484,7 @@ typedef struct FmapEncArea { u32 tag; u8 pad4[0x16]; u16 unk1A; u8 pad1C[4]; f32
 extern u16 FMAP_GetTikeiZokusei(f32 *pos);
 extern FmapMapData *FMAP_maddress(s16 mapNo);
 extern void *func_00533FF8(s32 handle);
-extern s32 func_00534038(s32 handle);
+extern s32 func_00534038(s32 mapNo);
 extern s32 func_00534040(s32 handle);
 extern u16 func_00523580(u8 zokusei);
 extern s32 FMAP_EncountTeam(s16 teamNo, FmapEncountTeam *team);
@@ -2117,6 +2117,8 @@ extern void func_005203F8(void);
 extern void func_00520C78(s32 arg0, s32 arg1);
 extern s32 FMAP_Encount(FmapEncountTeam *team);
 extern void func_00520C38(void);
+typedef struct FmapMapObj { s16 id; u16 flags; f32 pos[3]; u8 pad10[0x10]; } FmapMapObj;
+extern void FMAP_PlayerMode(s16 bgNo);
 /* END */
 
 #endif

@@ -3596,7 +3596,11 @@ void FMAP_ChengGet(FmapChengInfo *info)
     info->rot[2] = FMAP_glb_player.rot[2];
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_PlayerMode);
+/* from ovl/bmap/work/recovered/FMAP_PlayerMode.c */
+void FMAP_PlayerMode(s16 bgNo)
+{
+    FMAP_glb_player.unk0 = bgNo;
+}
 
 /* from ovl/bmap/work/n014/FMAP_TaskModeSet.c */
 /* Sets mode bits in the field map task's state. */
@@ -4388,7 +4392,63 @@ rot[2][2] = proj_matrix[hi[1]][0];
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_GetTikeiZokusei);
+/* from ovl/bmap/work/n021/FMAP_GetTikeiZokusei.c */
+/* Returns the attribute of the highest hit face under pos (at most 2 above it), 0xFFFF when none. */
+u16 FMAP_GetTikeiZokusei(f32 *pos)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    FmapHitBlock *block;
+    FmapHitFace *face;
+    s32 handle;
+    s32 i;
+    s16 ix;
+    s16 iz;
+    f32 height;
+    f32 best;
+    u16 zokusei;
+
+    if (func_00534038(work->unk68)) {
+        return 0;
+    }
+    best = -999999.0f;
+    zokusei = 0xFFFF;
+    handle = FMAP_maddress(work->unk68)->hitList;
+    ix = (s32)pos[0];
+    iz = (s32)pos[2];
+    for (; !func_00534038(handle); handle = func_00534040(handle)) {
+        block = func_00533FF8(handle);
+        if (func_00532248(block->cond) == 0) {
+            continue;
+        }
+        if (block->x > pos[0] || block->x + block->w < pos[0]) {
+            continue;
+        }
+        if (block->z > pos[2] || block->z + block->d < pos[2]) {
+            continue;
+        }
+        if (block->yMax < pos[1] || pos[1] < block->yMin) {
+            continue;
+        }
+        for (i = 0; i < block->faceNum; i++) {
+            face = &block->face[i];
+            if (face->type != 1) {
+                continue;
+            }
+            if (ix < face->xMin || face->xMax < ix || iz < face->zMin || face->zMax < iz) {
+                continue;
+            }
+            if (func_00521B88(pos, face) == 0) {
+                continue;
+            }
+            height = func_00521B50(pos, face);
+            if (height - pos[1] <= 2.0 && best < height) {
+                zokusei = face->zokusei;
+                best = height;
+            }
+        }
+    }
+    return zokusei;
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_005232F0);
 
@@ -4414,7 +4474,31 @@ u16 FMAP_GetPlayerTikei(void)
     return func_00523580(zokusei);
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_GetPlayerIriguchiPosition);
+/* from ovl/bmap/work/n022/FMAP_GetPlayerIriguchiPosition.c */
+/* Looks up the entrance with the given id in the current map and returns its position (1 = found). */
+s32 FMAP_GetPlayerIriguchiPosition(s16 id, f32 *x, f32 *y, f32 *z)
+{
+    FmapMapData *map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    FmapMapObj *obj = (FmapMapObj *)(((u32)&map->grid[map->width * map->height] + 3) & 0xFFFFFFFC);
+    s16 i;
+
+    for (i = 0; i < map->objNum; i++, obj++) {
+        if (obj->id != id || (obj->flags & 2)) {
+            continue;
+        }
+        if (x != NULL) {
+            *x = obj->pos[0];
+        }
+        if (y != NULL) {
+            *y = obj->pos[1];
+        }
+        if (z != NULL) {
+            *z = obj->pos[2];
+        }
+        return 1;
+    }
+    return 0;
+}
 
 /* from ovl/bmap/work/recovered/FMAP_GetSavePointPosition.c */
 /* Finds the save point of the current map and returns its position (1 = found). */
@@ -4667,7 +4751,33 @@ check_warp:
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_005242B8);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_005244B8);
+/* from ovl/bmap/work/n023/func_005244B8.c */
+/* Starts every sound entry of the current map whose id equals the given one. */
+void func_005244B8(s16 id)
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    FmapMapSound *sound;
+    s32 i;
+
+    if (id < 0) {
+        return;
+    }
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (func_00534038(work->unk68) != 0) {
+        return;
+    }
+    map = FMAP_maddress(work->unk68);
+    /* the sound table follows the grid, the object table and the event table, each 4-aligned */
+    sound = (FmapMapSound *)((((((((u32)&map->grid[map->width * map->height] + 3) & 0xFFFFFFFC)
+                                 + map->objNum * 0x20 + 3) & 0xFFFFFFFC)
+                               + map->eventNum * sizeof(FmapMapEvent) + 3) & 0xFFFFFFFC));
+    for (i = 0; i < map->soundNum; i++) {
+        if (sound[i].id == id) {
+            func_00534920(sound[i].soundNo + 0x43CB, 2);
+        }
+    }
+}
 
 /* from ovl/bmap/work/recovered/func_005245C0.c */
 /* Finds the nearest NPC inside the player's 120-degree front cone and in reach, and stores its id as the talk target. */
@@ -11046,7 +11156,30 @@ void FMAP_DisebleKorijyon(void)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_005378D0);
+/* from ovl/bmap/work/n057/func_005378D0.c */
+/* Looks up the map object the world move limit points at and stores its x/z position (unkF5 = 1 when found). */
+void func_005378D0(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    FmapMapData *map = FMAP_maddress(work->unk68);
+    FmapMapObj *obj;
+    s16 i;
+
+    if (work->unkF6 >= 0) {
+        obj = (FmapMapObj *)(((u32)&map->grid[map->width * map->height] + 3) & 0xFFFFFFFC);
+        for (i = 0; i < map->objNum; i++, obj++) {
+            if (obj->id == work->unkF6) {
+                if (!(obj->flags & 2)) {
+                    work->unkF8 = obj->pos[0];
+                    work->unkFC = obj->pos[2];
+                }
+                work->unkF5 = 1;
+                return;
+            }
+        }
+    }
+    work->unkF5 = 0;
+}
 
 /* from ovl/bmap/work/n057/FMAP_worldMoveLimit.c */
 /* Limits the player's movement to `radius` around map object `id`. */
@@ -11220,7 +11353,21 @@ void FMAP_setEyeLightModel(s16 msNo, s16 on)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_getSpeed);
+/* from ovl/bmap/work/n058/FMAP_getSpeed.c */
+/* Returns the field map's current movement speed (0 when no field map task runs). */
+f32 FMAP_getSpeed(void)
+{
+    FmapTaskWork *work;
+
+    if (FMAP_glb_task_info == NULL) {
+        return 0.0f;
+    }
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (work == NULL) {
+        return 0.0f;
+    }
+    return work->moveDistance;
+}
 
 /* from ovl/bmap/work/recovered/FMAP_setNomalCameraTarget.c */
 void FMAP_setNomalCameraTarget(s16 bgNo)
