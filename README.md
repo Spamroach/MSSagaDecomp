@@ -1,6 +1,10 @@
-# MS Saga Recomp
+# MS Saga: A New Dawn decompilation
 
-This project is recovering readable C source for the US PlayStation 2 release of *MS Saga: A New Dawn* (SLUS-212.70). The long-term goal is to build a native Windows PC port directly from that source, with keyboard, mouse, and gamepad controls.
+A matching decompilation of the US PlayStation 2 release of *MS Saga: A New Dawn* (SLUS-212.70): hand-written, readable C source for the game's code that the original compiler (SN Systems ee-gcc 2.95.3) turns back into the original machine code, byte for byte. Every function counted below is checked against the retail binary.
+
+The long-term goal is a native PC port built from this source, with keyboard, mouse and gamepad controls. Porting starts once everything that can be matched has been matched.
+
+No game data is included. You need your own copy of the disc to verify the source against it.
 
 ## Decompilation progress
 
@@ -33,6 +37,11 @@ Claude does the decompilation in scheduled multi-agent runs ([runbook](decomp/SC
 2. Build the recovered game logic with a Windows compiler. Replace dependencies on PS2 memory addresses, hardware, and libraries with PC implementations for rendering, audio and video, input, file access, and saves.
 3. Connect keyboard, mouse, and gamepad input to the game's actions. Test menu navigation, exploration, and battles with each planned control scheme.
 4. Verify a full playthrough of the native build, including area transitions, cutscenes, and saving and resuming after a restart. Compare behavior and timing with the PS2 release.
+
+## Repository layout
+
+- [`decomp/`](decomp/) - the decompilation: C sources for the main executable (`decomp/src/`) and the eight overlay modules (`decomp/ovl/*/src/`), shared headers, and the tools that verify and merge them.
+- [`recomp/`](recomp/), [`tools/`](tools/), [`patches/`](patches/), [`analysis/`](analysis/) - an earlier static-recompilation experiment and its analysis tooling. It is kept for reference and is not the goal of this project.
 
 ## Working with the source
 
