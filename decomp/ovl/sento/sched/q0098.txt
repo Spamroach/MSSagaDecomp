@@ -1,0 +1,8 @@
+SNTKOEIW_Open 0x0057C5B8 364 new
+SNTKOEIW_SuspendON 0x0057C728 24 fix ovl/sento/work/port/SNTKOEIW_SuspendON.c
+SNTKOEIW_SuspendOFF 0x0057C740 20 fix ovl/sento/work/port/SNTKOEIW_SuspendOFF.c
+SNTKOEIW_Close 0x0057C758 72 new
+SNTKOEIW_SetSelectMark 0x0057C7B0 160 new
+SNTKOEIW_ChangeCharge 0x0057C850 52 new
+SNTKOEIW_IsEndChangeParam 0x0057C888 36 new
+SNTKOEIW_UpdateCharaData 0x0057C8B0 108 new

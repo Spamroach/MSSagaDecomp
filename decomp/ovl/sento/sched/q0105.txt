@@ -1,0 +1,8 @@
+SELLIST_TechnicIsEnd 0x0057FAD8 28 fix ovl/sento/work/port/SELLIST_TechnicIsEnd.c
+SELLIST_TechnicGetInfo 0x0057FAF8 32 new
+func_0057FB18 0x0057FB18 136 new
+func_0057FBA0 0x0057FBA0 820 new
+SELLIST_ChargeOpen 0x0057FED8 520 new
+SELLIST_ChargeSuspendON 0x005800E0 28 fix ovl/sento/work/port/SELLIST_ChargeSuspendON.c
+SELLIST_ChargeSuspendOFF 0x00580100 28 fix ovl/sento/work/port/SELLIST_ChargeSuspendOFF.c
+SELLIST_ChargeClose 0x00580120 28 fix ovl/sento/work/port/SELLIST_ChargeClose.c

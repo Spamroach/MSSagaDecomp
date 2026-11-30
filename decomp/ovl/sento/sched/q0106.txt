@@ -1,0 +1,8 @@
+SELLIST_ChargeDispON 0x00580140 28 fix ovl/sento/work/port/SELLIST_ChargeDispON.c
+SELLIST_ChargeDispOFF 0x00580160 28 fix ovl/sento/work/port/SELLIST_ChargeDispOFF.c
+SELLIST_ChargeIsEnd 0x00580180 28 fix ovl/sento/work/port/SELLIST_ChargeIsEnd.c
+SELLIST_ChargeGetInfo 0x005801A0 32 new
+func_005801C0 0x005801C0 136 new
+func_00580248 0x00580248 748 new
+func_00580538 0x00580538 1024 new
+func_00580938 0x00580938 644 new

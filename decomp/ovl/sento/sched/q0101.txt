@@ -1,0 +1,5 @@
+func_0057D910 0x0057D910 2140 new
+func_0057E170 0x0057E170 144 fix ovl/sento/work/port/func_0057E170.c
+SELLIST_Init 0x0057E200 48 new
+SELLIST_BukiOpen 0x0057E230 616 new
+SELLIST_BukiSuspendON 0x0057E498 28 new

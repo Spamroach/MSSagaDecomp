@@ -1,0 +1,8 @@
+func_00584CD8 0x00584CD8 776 new
+func_00584FE0 0x00584FE0 520 new
+func_005851E8 0x005851E8 52 new
+func_00585220 0x00585220 80 new
+SNTSTW_Open 0x00585280 184 new
+SNTSTW_SuspendON 0x00585338 24 fix ovl/sento/work/port/SNTSTW_SuspendON.c
+SNTSTW_Close 0x00585368 24 fix ovl/sento/work/port/SNTSTW_Close.c
+SNTSTW_SetMSStatus 0x00585390 100 new

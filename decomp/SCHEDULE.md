@@ -49,6 +49,8 @@ Run every command from `decomp/` with `py -3`.
    around it, and run `py -3 tools/check.py [--module M]` after every edit - it must stay OK, otherwise
    undo that edit; then merge the blocked staging files with `py -3 tools/merge.py --module M <file>`.
    Plain C only, no asm tricks, no git. When it is done, run `py -3 tools/cycle.py` once more.
+   Also give it the entries in `HANDOFF.md` addressed to the owner of a module that is not claimed by
+   someone else (they are Claude's to fix), and have it delete each entry it has dealt with.
    Reports from earlier runs that nobody acted on yet are in `build/pending_problems.json`: include them in
    the brief and delete the file once the agent has dealt with them. If you cannot run this step (usage
    limit), write this run's `not_done` and `problems` into that file instead (append, keep it valid JSON).

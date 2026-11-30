@@ -1,0 +1,8 @@
+SELLIST_ItemOpen 0x0057EED8 656 new
+SELLIST_ItemSuspendON 0x0057F168 28 fix ovl/sento/work/port/SELLIST_ItemSuspendON.c
+SELLIST_ItemSuspendOFF 0x0057F188 28 fix ovl/sento/work/port/SELLIST_ItemSuspendOFF.c
+SELLIST_ItemClose 0x0057F1A8 28 fix ovl/sento/work/port/SELLIST_ItemClose.c
+SELLIST_ItemDispON 0x0057F1C8 28 fix ovl/sento/work/port/SELLIST_ItemDispON.c
+SELLIST_ItemDispOFF 0x0057F1E8 28 fix ovl/sento/work/port/SELLIST_ItemDispOFF.c
+SELLIST_ItemIsEnd 0x0057F208 28 fix ovl/sento/work/port/SELLIST_ItemIsEnd.c
+SELLIST_ItemGetInfo 0x0057F228 32 new

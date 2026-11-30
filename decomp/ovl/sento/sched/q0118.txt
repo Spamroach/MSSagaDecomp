@@ -1,0 +1,8 @@
+func_00586CC8 0x00586CC8 1636 new
+func_00587330 0x00587330 144 fix ovl/sento/work/port/func_00587330.c
+SNTZENEIW_Open 0x005873D0 496 new
+SNTZENEIW_SuspendON 0x005875C0 24 fix ovl/sento/work/port/SNTZENEIW_SuspendON.c
+SNTZENEIW_SuspendOFF 0x005875D8 20 fix ovl/sento/work/port/SNTZENEIW_SuspendOFF.c
+SNTZENEIW_Close 0x005875F0 72 new
+SNTZENEIW_Kotai 0x00587648 348 new
+SNTZENEIW_IsEndKotai 0x005877A8 28 new

@@ -1,0 +1,8 @@
+func_0057F248 0x0057F248 136 new
+func_0057F2D0 0x0057F2D0 1316 new
+SELLIST_TechnicOpen 0x0057F7F8 572 new
+SELLIST_TechnicSuspendON 0x0057FA38 28 fix ovl/sento/work/port/SELLIST_TechnicSuspendON.c
+SELLIST_TechnicSuspendOFF 0x0057FA58 28 fix ovl/sento/work/port/SELLIST_TechnicSuspendOFF.c
+SELLIST_TechnicClose 0x0057FA78 28 fix ovl/sento/work/port/SELLIST_TechnicClose.c
+SELLIST_TechnicDispON 0x0057FA98 28 fix ovl/sento/work/port/SELLIST_TechnicDispON.c
+SELLIST_TechnicDispOFF 0x0057FAB8 28 fix ovl/sento/work/port/SELLIST_TechnicDispOFF.c

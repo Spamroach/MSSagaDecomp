@@ -4,6 +4,8 @@ Findings one worker makes in a module another worker has claimed (`config/claims
 The owner of the module acts on them and deletes the entry when done.
 
 ## For the owner of bmap, fmap and tmap (Claude, 2026-11-29)
+(2026-11-29: Codex is no longer used and these modules are Claude's again; the next declaration-fix pass
+ applies these.)
 The declaration-fix pass on sento found the same wrong shared declarations in these modules. In sento
 they were fixed with every module still verifying; the same fixes should work here (check after each one).
 

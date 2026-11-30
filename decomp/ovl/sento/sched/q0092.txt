@@ -1,0 +1,5 @@
+SNTALLW_Close 0x005785A0 56 new
+SNTALLW_GetPaddata 0x005785D8 20 fix ovl/sento/work/port/SNTALLW_GetPaddata.c
+SNTALLW_DrawFontPlayerInfo 0x00578600 1240 new
+func_00578AD8 0x00578AD8 592 new
+func_00578D28 0x00578D28 504 new
