@@ -58,6 +58,9 @@ Run every command from `decomp/` with `py -3`.
    totals from `PROGRESS.md`, what the workflow returned (counts), and anything the agents reported under
    `problems` that needs a tool or declaration fix. Fix small tool problems yourself if the fix is safe and
    the checks stay OK; otherwise note them.
+6a. **README.** Update the progress table in the repository's top-level `README.md` (section
+   "Decompilation progress") from `PROGRESS.md`: per-module verified functions, left, code-bytes percent,
+   the totals, and the commit/date line. Keep the rest of the README as it is.
 6b. **Commit and push.** From the repository root (`..`): `git add -A` (the `.gitignore` keeps game data,
    compilers, build output and regenerated files out; check `git status --short` shows only source,
    scripts and documentation, and that nothing new is larger than about 1 MB), then
