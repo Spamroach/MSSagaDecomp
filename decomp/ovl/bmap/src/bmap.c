@@ -33539,7 +33539,37 @@ INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00575980);
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00575A50);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00575CB8);
+/* from ovl/bmap/work/port/func_00575CB8.c */
+/* Looks up the text of a message context in its "MD2" text tables; returns the text address or 0. */
+s32 func_00575CB8(MsfMsgContext *ctx)
+{
+    MsfMsgTable *table;
+    u32 offset = 0;
+    s32 text = 0;
+    s32 index;
+    s32 i;
+
+    for (i = 0; i < ctx->listCount; i++) {
+        table = ctx->list[i];
+        if (table == NULL || table->magic != 0x32444D) {
+            continue;
+        }
+        index = FSF_BSearchSJ_asm(ctx->text, table->data + table->count * table->width, table->count);
+        if (index < 0) {
+            continue;
+        }
+        if (table->width == 1) {
+            offset = *(table->data + index);
+        } else if (table->width == 2) {
+            offset = ((u16 *)table->data)[index];
+        } else if (table->width == 4) {
+            offset = ((u32 *)table->data)[index];
+        }
+        text = (s32)((u8 *)table + offset);
+        break;
+    }
+    return text;
+}
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00575DE8);
 
@@ -34090,7 +34120,43 @@ s32 MSList_Refresh(void)
 
 INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0057A298);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", EVPF_PakStart);
+/* from ovl/bmap/work/port/EVPF_PakStart.c */
+/* Builds the mouth-shape table of a message (one mouth/open nibble pair per character) and starts it for a character. */
+void EVPF_PakStart(s32 charaNo, u8 *text, s32 arg2)
+{
+    EvpfPakData *pak;
+    EvpfPakShape *shape;
+    EvpfPakChar *ch;
+    s32 len;
+    s32 i;
+
+    if (charaNo < 0 || text == NULL) {
+        return;
+    }
+    pak = D_0059AD50;
+    len = (pak->count + 1) >> 1;
+    shape = (EvpfPakShape *)&pak->code[pak->count];
+    /* skip the speaker name up to its terminator */
+    for (i = 0; i < 64 && *text != 0xFF && *text != 0xFE; i++) {
+        text++;
+    }
+    text++;
+    for (i = 0; i < len; i++) {
+        ch = (EvpfPakChar *)text;
+        if (i != 0 && !(((u8 *)shape)[i - 1] & 0xF0)) {
+            shape[i].mouth = 1;
+        } else {
+            shape[i].mouth = ch->mouth;
+        }
+        if (shape[i].mouth == 0) {
+            shape[i].open = 1;
+        } else {
+            shape[i].open = ch->open;
+        }
+        text++;
+    }
+    func_0057B320(charaNo, pak, 1, arg2);
+}
 
 /* from ovl/bmap/work/recovered/EVPF_PakStartSnd.c */
 s32 EVPF_PakStartSnd(s32 charaNo, EvpfPakSndTable *table, s32 code)

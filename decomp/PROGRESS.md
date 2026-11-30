@@ -1,6 +1,6 @@
 # MS Saga decompilation progress
 
-Last cycle: 2026-11-29 15:02 (written by `tools/cycle.py`). Counts include each module's libgcc/SDK objects.
+Last cycle: 2026-11-29 19:23 (written by `tools/cycle.py`). Counts include each module's libgcc/SDK objects.
 
 | Module | Verified | Functions | Code bytes | Done |
 |---|---|---|---|---|
@@ -10,7 +10,7 @@ Last cycle: 2026-11-29 15:02 (written by `tools/cycle.py`). Counts include each 
 | emov | OK | 142 / 142 | 54748 / 54748 | 100.0% |
 | sub | OK | 585 / 585 | 188144 / 188144 | 100.0% |
 | sento | OK | 615 / 896 | 314076 / 494772 | 63.5% |
-| bmap | OK | 1111 / 1216 | 341744 / 455776 | 75.0% |
-| fmap | OK | 663 / 1034 | 216428 / 394756 | 54.8% |
-| tmap | OK | 874 / 1243 | 273224 / 444120 | 61.5% |
-| **total** | OK | 5015 / 6154 | 1687276 / 2333052 | 72.3% |
+| bmap | OK | 1113 / 1216 | 342344 / 455768 | 75.1% |
+| fmap | OK | 733 / 1034 | 243492 / 394628 | 61.7% |
+| tmap | OK | 944 / 1243 | 300288 / 443992 | 67.6% |
+| **total** | OK | 5157 / 6154 | 1742004 / 2332788 | 74.7% |

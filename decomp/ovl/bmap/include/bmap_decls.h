@@ -1571,7 +1571,7 @@ typedef struct EvpfPachiChara { s32 charaNo; s32 model; B3dV3d pos[8]; } EvpfPac
 typedef struct EvpfPachiSlot { s32 handle; s16 state; u16 timer; u16 flags; s16 sleepTime; u8 *anim; s16 frame; s16 unk12; f32 duration; f32 time; } EvpfPachiSlot;
 typedef struct EvpfPachiWork { EvpfPachiChara chara[13]; EvpfPachiSlot slot[12]; } EvpfPachiWork;
 typedef struct EvpfPakWork { void *data; f32 speed; s32 unk8; s32 unkC; u32 flags; u8 pad14[0x34]; s16 charaNo; s16 unk4A; s16 unk4C; u8 pad4E[2]; } EvpfPakWork;
-typedef struct EvpfPakData { u8 pad0[8]; f32 rate; u16 frames; } EvpfPakData;
+typedef struct EvpfPakData { u8 pad0[8]; f32 rate; u16 frames; u16 count; u16 code[1]; } EvpfPakData;
 typedef struct EvpfPakMorph { u8 pad0[0x40]; s32 flags; } EvpfPakMorph;
 typedef struct EvpfPakModel { u8 pad0[0x448]; EvpfPakMorph morph[4]; } EvpfPakModel;
 extern void func_0057B500(Task *task);
@@ -2119,6 +2119,10 @@ extern s32 FMAP_Encount(FmapEncountTeam *team);
 extern void func_00520C38(void);
 typedef struct FmapMapObj { s16 id; u16 flags; f32 pos[3]; u8 pad10[0x10]; } FmapMapObj;
 extern void FMAP_PlayerMode(s16 bgNo);
+typedef struct EvpfPakShape { u8 mouth : 4; u64 open : 4; } __attribute__((packed)) EvpfPakShape;
+extern EvpfPakData *D_0059AD50;
+typedef struct EvpfPakChar { u8 mouth : 2; u8 unk2 : 2; u64 open : 2; u64 unk6 : 2; } __attribute__((packed)) EvpfPakChar;
+typedef struct MsfMsgMark { s16 pos; s16 wait; } MsfMsgMark;
 /* END */
 
 #endif

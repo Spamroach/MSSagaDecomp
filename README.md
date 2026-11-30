@@ -4,7 +4,7 @@ This project is recovering readable C source for the US PlayStation 2 release of
 
 ## Decompilation progress
 
-Counts at [ef554eb](https://github.com/Spamroach/MSSagaRecomp/tree/ef554eb), the last fully verified state (2026-11-29). They cover the game-code segment of the main executable and all eight overlays the retail game loads. Every counted function is merged into its module's C source, and the whole module compiles back to the PS2 original byte for byte ([matching checker](decomp/tools/check.py), [progress table](decomp/PROGRESS.md)). Each function counts once per module, even when several modules share its code.
+Counts at the last fully verified state (2026-11-29, see the commit that last changed this table). They cover the game-code segment of the main executable and all eight overlays the retail game loads. Every counted function is merged into its module's C source, and the whole module compiles back to the PS2 original byte for byte ([matching checker](decomp/tools/check.py), [progress table](decomp/PROGRESS.md)). Each function counts once per module, even when several modules share its code.
 
 | Module | Total functions | Verified C | Left | Code bytes done |
 | --- | ---: | ---: | ---: | ---: |
@@ -14,10 +14,10 @@ Counts at [ef554eb](https://github.com/Spamroach/MSSagaRecomp/tree/ef554eb), the
 | [emov](decomp/ovl/emov/src/) | 142 | 142 | 0 | 100% |
 | [sub](decomp/ovl/sub/src/) | 585 | 585 | 0 | 100% |
 | [sento](decomp/ovl/sento/src/) (battle) | 896 | 615 | 281 | 63.5% |
-| [bmap](decomp/ovl/bmap/src/) | 1,216 | 1,111 | 105 | 75.0% |
-| [fmap](decomp/ovl/fmap/src/) | 1,034 | 663 | 371 | 54.8% |
-| [tmap](decomp/ovl/tmap/src/) | 1,243 | 874 | 369 | 61.5% |
-| **Total** | **6,154** | **5,015** | **1,139** | **72.3%** |
+| [bmap](decomp/ovl/bmap/src/) | 1,216 | 1,113 | 103 | 75.1% |
+| [fmap](decomp/ovl/fmap/src/) | 1,034 | 733 | 301 | 61.7% |
+| [tmap](decomp/ovl/tmap/src/) | 1,243 | 944 | 299 | 67.6% |
+| **Total** | **6,154** | **5,157** | **997** | **74.7%** |
 
 Counts include each overlay's libgcc and SDK objects. The main executable's 13 left are crt startup, six handwritten-assembly routines and one function still being matched. Most of what is left in `fmap` and `tmap` repeats `bmap` code and is filled in automatically as `bmap` completes ([port tool](decomp/tools/port.py)). More functions are already decompiled as staging files under `decomp/ovl/*/work/` and are waiting to be merged and verified.
 

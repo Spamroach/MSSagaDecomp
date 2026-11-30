@@ -2180,7 +2180,63 @@ rot[2][2] = proj_matrix[hi[1]][0];
     return 1;
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_GetTikeiZokusei);
+/* from ovl/fmap/work/port/FMAP_GetTikeiZokusei.c */
+/* Returns the attribute of the highest hit face under pos (at most 2 above it), 0xFFFF when none. */
+u16 FMAP_GetTikeiZokusei(f32 *pos)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    FmapHitBlock *block;
+    FmapHitFace *face;
+    s32 handle;
+    s32 i;
+    s16 ix;
+    s16 iz;
+    f32 height;
+    f32 best;
+    u16 zokusei;
+
+    if (func_0052FD00(work->unk68)) {
+        return 0;
+    }
+    best = -999999.0f;
+    zokusei = 0xFFFF;
+    handle = FMAP_maddress(work->unk68)->hitList;
+    ix = (s32)pos[0];
+    iz = (s32)pos[2];
+    for (; !func_0052FD00(handle); handle = func_0052FD08(handle)) {
+        block = func_0052FCC0(handle);
+        if (func_0052DF10(block->cond) == 0) {
+            continue;
+        }
+        if (block->x > pos[0] || block->x + block->w < pos[0]) {
+            continue;
+        }
+        if (block->z > pos[2] || block->z + block->d < pos[2]) {
+            continue;
+        }
+        if (block->yMax < pos[1] || pos[1] < block->yMin) {
+            continue;
+        }
+        for (i = 0; i < block->faceNum; i++) {
+            face = &block->face[i];
+            if (face->type != 1) {
+                continue;
+            }
+            if (ix < face->xMin || face->xMax < ix || iz < face->zMin || face->zMax < iz) {
+                continue;
+            }
+            if (func_0051D850(pos, face) == 0) {
+                continue;
+            }
+            height = func_0051D818(pos, face);
+            if (height - pos[1] <= 2.0 && best < height) {
+                zokusei = face->zokusei;
+                best = height;
+            }
+        }
+    }
+    return zokusei;
+}
 
 INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0051EFB8);
 
@@ -2206,7 +2262,31 @@ u16 FMAP_GetPlayerTikei(void)
     return func_0051F248(zokusei);
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_GetPlayerIriguchiPosition);
+/* from ovl/fmap/work/port/FMAP_GetPlayerIriguchiPosition.c */
+/* Looks up the entrance with the given id in the current map and returns its position (1 = found). */
+s32 FMAP_GetPlayerIriguchiPosition(s16 id, f32 *x, f32 *y, f32 *z)
+{
+    FmapMapData *map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    FmapMapObj *obj = (FmapMapObj *)(((u32)&map->grid[map->width * map->height] + 3) & 0xFFFFFFFC);
+    s16 i;
+
+    for (i = 0; i < map->objNum; i++, obj++) {
+        if (obj->id != id || (obj->flags & 2)) {
+            continue;
+        }
+        if (x != NULL) {
+            *x = obj->pos[0];
+        }
+        if (y != NULL) {
+            *y = obj->pos[1];
+        }
+        if (z != NULL) {
+            *z = obj->pos[2];
+        }
+        return 1;
+    }
+    return 0;
+}
 
 /* from ovl/fmap/work/port/FMAP_GetSavePointPosition.c */
 /* Finds the save point of the current map and returns its position (1 = found). */
@@ -2274,11 +2354,218 @@ void func_0051F8C0(void)
     }
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0051F930);
+/* from ovl/fmap/work/port/func_0051F930.c */
+/* Per-frame check of the hit faces under the player: map changes, gates, warps and area sounds. */
+void func_0051F930(s16 mode)
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    FmapHitBlock *block;
+    FmapHitFace *face;
+    FmapMapSound *sound;
+    FmapGatePoint *point;
+    s32 handle;
+    s32 busy;
+    s32 talk;
+    s32 i;
+    s16 px;
+    s16 pz;
+    s16 event;
+    s16 gate;
+    s16 warp;
+    s16 snd;
+    f32 height;
+    f32 best;
+    f32 diff;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (func_0052FD00(work->unk68) != 0) {
+        return;
+    }
+    if (work->flags & 0x10) {
+        return;
+    }
+    if (work->unk18 != 0) {
+        return;
+    }
+    if (work->unk104 >= 0 && mode != 1) {
+        if (work->unk104 <= 0) {
+            work->unk18 |= 2;
+            work->unk48[0] = 0x128D;
+            return;
+        }
+        work->unk104--;
+    }
+    busy = func_00520288();
+    talk = func_00520930();
+    if (busy != 0) {
+        return;
+    }
+    if (talk != 0) {
+        return;
+    }
+    snd = -1;
+    warp = -1;
+    gate = -1;
+    map = FMAP_maddress(work->unk68);
+    best = -9999999.0f;
+    /* the sound table follows the grid, the object table and the event table, each 4-aligned */
+    sound = (FmapMapSound *)((((((((u32)&map->grid[map->width * map->height] + 3) & 0xFFFFFFFC)
+                                 + map->objNum * 0x20 + 3) & 0xFFFFFFFC)
+                               + map->eventNum * sizeof(FmapMapEvent) + 3) & 0xFFFFFFFC));
+    event = -1;
+    handle = map->hitList;
+    px = FMAP_glb_player.pos[0];
+    pz = FMAP_glb_player.pos[2];
+    for (; func_0052FD00(handle) == 0; handle = func_0052FD08(handle)) {
+        block = func_0052FCC0(handle);
+        if (func_0052DF10(block->cond) == 0) {
+            continue;
+        }
+        if (block->x > FMAP_glb_player.pos[0] || block->x + block->w < FMAP_glb_player.pos[0]) {
+            continue;
+        }
+        if (block->z > FMAP_glb_player.pos[2] || block->z + block->d < FMAP_glb_player.pos[2]) {
+            continue;
+        }
+        if (block->yMax < FMAP_glb_player.pos[1] || FMAP_glb_player.pos[1] < block->yMin) {
+            continue;
+        }
+        for (i = 0; i < block->faceNum; i++) {
+            face = &block->face[i];
+            if (px < face->xMin || face->xMax < px || pz < face->zMin || face->zMax < pz) {
+                continue;
+            }
+            if (func_0051D850(FMAP_glb_player.pos, face) == 0) {
+                continue;
+            }
+            height = func_0051D818(FMAP_glb_player.pos, face);
+            if (height - FMAP_glb_player.pos[1] > 2.0 || height - FMAP_glb_player.pos[1] < -2.0) {
+                continue;
+            }
+            switch (face->type) {
+            case 4:
+                if (best < height) {
+                    best = height;
+                    event = face->zokusei;
+                }
+                break;
+            case 8:
+                warp = face->zokusei;
+                break;
+            case 0x10:
+                snd = face->zokusei;
+                break;
+            case 0x20:
+                gate = face->zokusei;
+                break;
+            }
+        }
+    }
+
+    if (event != -1) {
+        if (work->unk98 != event) {
+            work->unk98 = event;
+            if (FMAP_ChkID(event) == 0xD) {
+                work->unk18 = 8;
+                work->unk40[2] = event;
+            } else {
+                work->unk18 = 2;
+                work->unk48[0] = event;
+            }
+            return;
+        }
+    } else {
+        work->unk98 = event;
+    }
+
+    if (gate != -1) {
+        if (gate < 0xD7C) {
+            if (gate >= 0xD7A) {
+                /* elevator gate: start it once */
+                if (work->unk90 != gate) {
+                    FMAP_setNpcMoveAUTO(FMAP_getNpcData(-1, -1, 1));
+                    work->unk90 = gate;
+                    work->unk94 = -4.0f;
+                    func_00520180(gate);
+                    func_00526AF0(gate, 1);
+                    work->flags |= 0x10;
+                }
+                goto check_warp;
+            }
+        }
+        if (func_0051FF80(gate, (FmapChengInfo *)&work->unk1C) != 0) {
+            point = func_00526080(map->unk88, gate, -1);
+            if (point != NULL) {
+                diff = func_00523BD8(FMAP_glb_player.rot[1], point->rotY);
+                if (diff >= -3.141592653589793 && diff <= 3.141592653589793) {
+                    goto check_warp;
+                }
+            }
+            if (D_003C98C0 & 0x40) {
+                return;
+            }
+            if (work->unk90 == gate) {
+                return;
+            }
+            work->unk48[0] = gate;
+            work->unk18 |= 2;
+            return;
+        }
+    } else if (work->unk94 == -4.0f) {
+        work->unk90 = gate;
+    }
+
+check_warp:
+    if (warp != -1) {
+        if (work->unk8C != warp && func_0051FF80(warp, (FmapChengInfo *)&work->unk1C) != 0) {
+            work->unk48[0] = warp;
+            work->unk18 |= 1;
+            return;
+        }
+    } else {
+        work->unk8C = warp;
+    }
+
+    if (work->unk8E != snd) {
+        for (i = 0; i < map->soundNum; i++) {
+            if (sound[i].id == snd) {
+                func_005305E8(sound[i].soundNo + 0x43CB, 2);
+            }
+        }
+        work->unk8E = snd;
+    }
+}
 
 INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0051FF80);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00520180);
+/* from ovl/fmap/work/port/func_00520180.c */
+/* Starts every sound entry of the current map whose id equals the given one. */
+void func_00520180(s16 id)
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    FmapMapSound *sound;
+    s32 i;
+
+    if (id < 0) {
+        return;
+    }
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (func_0052FD00(work->unk68) != 0) {
+        return;
+    }
+    map = FMAP_maddress(work->unk68);
+    /* the sound table follows the grid, the object table and the event table, each 4-aligned */
+    sound = (FmapMapSound *)((((((((u32)&map->grid[map->width * map->height] + 3) & 0xFFFFFFFC)
+                                 + map->objNum * 0x20 + 3) & 0xFFFFFFFC)
+                               + map->eventNum * sizeof(FmapMapEvent) + 3) & 0xFFFFFFFC));
+    for (i = 0; i < map->soundNum; i++) {
+        if (sound[i].id == id) {
+            func_005305E8(sound[i].soundNo + 0x43CB, 2);
+        }
+    }
+}
 
 /* from ovl/fmap/work/port/func_00520288.c */
 /* Finds the nearest NPC inside the player's 120-degree front cone and in reach, and stores its id as the talk target. */
@@ -3223,7 +3510,281 @@ void func_00522720(s16 mode)
     }
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00522F98);
+/* from ovl/fmap/work/port/func_00522F98.c */
+/* Per-frame player movement on the field map in MS form: walking with the stick, then picking the idle/walk/run animation of the player's MS object. */
+void func_00522F98(s16 mode)
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    FmapMsObj *obj;
+    s16 msNo;
+    s32 motion;
+    s16 anim;
+    s16 handle;
+    s16 tmp;
+    f32 vec[4];
+    f32 oldX, oldY, oldZ;
+    f32 rate, speedMax, runSpeed, walkAnimSpeed, runAnimSpeed;
+    f32 len;
+    f32 angle;
+    f32 diff;
+    f32 dx, dz;
+    void *motionData;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (work == NULL) {
+        return;
+    }
+    map = FMAP_maddress(work->unk68);
+    if (map == NULL) {
+        return;
+    }
+    switch (map->type) {
+    case 0:
+        if (GLB_DATA->unkB8F & 0x80) {
+            func_00522720(mode);
+            return;
+        }
+        msNo = 0x44C;
+        break;
+    case 1:
+        msNo = 1;
+        break;
+    case 2:
+        msNo = 0x44C;
+        break;
+    }
+    work->moveDistance = 0.0f;
+    obj = (FmapMsObj *)func_00525F38(map->unk88, -1, msNo, -1, -1);
+    if (obj != NULL && (obj->flags & 0x20E)) {
+        FMAP_glb_player.pos[0] = obj->pos[0];
+        FMAP_glb_player.pos[1] = obj->pos[1];
+        FMAP_glb_player.pos[2] = obj->pos[2];
+        FMAP_glb_player.rot[0] = obj->rot[0];
+        FMAP_glb_player.rot[1] = obj->rot[1];
+        FMAP_glb_player.rot[2] = obj->rot[2];
+        obj->flags &= ~0x200;
+        return;
+    }
+    if (D_00578FAF & 2) {
+        return;
+    }
+
+    len = 0.0f;
+    oldY = FMAP_glb_player.pos[1];
+    oldX = FMAP_glb_player.pos[0];
+    oldZ = FMAP_glb_player.pos[2];
+    if (mode != 1) {
+        if (msNo != 1) {
+            if (msNo == 0x44C) {
+                rate = 0.14634146f;
+                speedMax = 1.4811428f;
+                runSpeed = 0.54678184f;
+                walkAnimSpeed = 6.8f;
+                runAnimSpeed = 22.0f;
+            }
+        } else {
+            rate = 0.06967742f;
+            speedMax = 0.18f;
+            runSpeed = 0.12483871f;
+            walkAnimSpeed = 1.9f;
+            runAnimSpeed = 3.0f;
+        }
+        if (work->unk90 != -1 && work->unk94 != -4.0f) {
+            diff = FMAP_glb_player.rot[1] - work->unk94;
+            while (diff > 3.141592653589793) {
+                diff -= 6.283185307179586;
+            }
+            while (diff < -3.141592653589793) {
+                diff += 6.283185307179586;
+            }
+            if (diff < 0.0) {
+                diff = -diff;
+            }
+            if (diff >= 2.792526803190927) {
+                work->unk90 = -1;
+                work->unk94 = -4.0f;
+            }
+        }
+        len = FMAP_getHoukouKeyVector(0, vec, rate, speedMax, runSpeed);
+        if (len > 0.0) {
+            if (FMAP_glb_player.stickLatch != 1) {
+                FMAP_MoveVectorCamera_calc();
+            }
+            FMAP_MoveVectorCamera(vec, vec);
+            func_0051E490(FMAP_glb_player.pos, vec, FMAP_glb_player.pos, (f32 *)obj, 3);
+            angle = func_00523AB0(D_005787F0, vec);
+            FMAP_glb_player.rot[1] = func_00523CD8(FMAP_glb_player.rot[1], angle, len / speedMax * 0.25f * 3.141592653589793);
+        }
+        if (*(s8 *)&work->unkF5 != 0 && FMAP_glb_player.unk4 == 0) {
+            dx = FMAP_glb_player.pos[0] - work->unkF8;
+            dz = FMAP_glb_player.pos[2] - work->unkFC;
+            if (work->unk100 * work->unk100 < dx * dx + dz * dz) {
+                FMAP_glb_player.pos[1] = oldY;
+                FMAP_glb_player.pos[0] = oldX;
+                FMAP_glb_player.pos[2] = oldZ;
+                work->unk48[0] = 0x1287;
+                len = 0.0f;
+                work->unk18 |= 2;
+            }
+        }
+    }
+    /* distance walked this frame (the old position variables are reused for the delta) */
+    oldX = FMAP_glb_player.pos[0] - oldX;
+    oldZ = FMAP_glb_player.pos[2] - oldZ;
+    work->moveDistance = sqrt(oldX * oldX + oldZ * oldZ);
+    if (work->moveDistance < 0.001) {
+        work->moveDistance = 0.0f;
+    }
+    if (obj == NULL) {
+        return;
+    }
+    obj->pos[0] = FMAP_glb_player.pos[0];
+    obj->pos[1] = FMAP_glb_player.pos[1];
+    obj->pos[2] = FMAP_glb_player.pos[2];
+    obj->rot[0] = FMAP_glb_player.rot[0];
+    obj->rot[1] = FMAP_glb_player.rot[1];
+    obj->rot[2] = FMAP_glb_player.rot[2];
+
+    if (runSpeed < len) {
+        motion = 2;
+    } else if (len > 0.0f) {
+        motion = 1;
+    } else {
+        motion = 0;
+    }
+    if (FMAP_glb_player.unk8 != (s16)motion) {
+        anim = -1;
+        switch (FMAP_ChkID(obj->id)) {
+        case 0:
+            switch (motion) {
+            case 0:
+                motionData = NULL;
+                anim = func_00529F08(obj->id, 2);
+                break;
+            case 1:
+                anim = func_00529F08(obj->id, 8);
+                motionData = D_00578800;
+                break;
+            case 2:
+                anim = func_00529F08(obj->id, 9);
+                motionData = D_00578818;
+                break;
+            }
+            break;
+        case 1:
+            switch (motion) {
+            case 0:
+                if (obj->unk3E != -1) {
+                    anim = obj->unk3E;
+                } else {
+                    anim = func_00529F08(obj->id, 1);
+                }
+                func_00521408();
+                motionData = NULL;
+                break;
+            case 1:
+                anim = func_00529F08(obj->id, 9);
+                func_00521408();
+                motionData = D_00578830;
+                break;
+            case 2:
+                switch (GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[0]].unk0].unk52[5]) {
+                case 0x31:
+                case 0x37:
+                case 0x3D:
+                case 0x3E:
+                case 0x3F:
+                    motionData = NULL;
+                    anim = func_00529F08(obj->id, 0xB);
+                    func_005213C0();
+                    break;
+                default:
+                    anim = func_00529F08(obj->id, 0xA);
+                    motionData = D_00578848;
+                    break;
+                }
+                break;
+            }
+            break;
+        }
+        if (anim != -1) {
+            handle = FMAP_AnHandleSerch(anim);
+            if (handle != -1) {
+                if (obj->unk56 != -1 && obj->unk5A != -1 && obj->unk56 == anim) {
+                    /* going back to the previous animation: swap the two blend slots */
+                    obj->unk7C = motionData;
+                    obj->unk56 = obj->unk5A;
+                    obj->unk5A = anim;
+                    tmp = obj->unk58;
+                    obj->unk58 = obj->unk5C;
+                    obj->unk5C = tmp;
+                    tmp = obj->unk64;
+                    obj->unk64 = obj->unk6C;
+                    obj->unk6C = tmp;
+                    tmp = obj->unk68;
+                    obj->unk68 = obj->unk70;
+                    obj->unk70 = tmp;
+                    obj->unk74 = 0.2f;
+                    obj->unk78 = 0.2f - obj->unk78;
+                } else {
+                    obj->unk5C = handle;
+                    obj->unk7C = motionData;
+                    obj->unk5A = anim;
+                    obj->unk70 = 1.0f;
+                    obj->unk6C = 0.0f;
+                    switch (GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[0]].unk0].unk52[5]) {
+                    case 0x31:
+                    case 0x37:
+                    case 0x3D:
+                    case 0x3E:
+                    case 0x3F:
+                        break;
+                    default:
+                        if (obj->unk58 != -1) {
+                            obj->unk6C = B3D_GetAnimationDuration(obj->unk5C & 0x7FFF) * obj->unk64
+                                         / B3D_GetAnimationDuration(obj->unk58 & 0x7FFF);
+                            while (B3D_GetAnimationDuration(obj->unk5C & 0x7FFF) < obj->unk6C) {
+                                obj->unk6C -= B3D_GetAnimationDuration(obj->unk5C & 0x7FFF);
+                            }
+                        }
+                        break;
+                    }
+                    obj->unk78 = 0.0f;
+                    obj->unk74 = 0.2f;
+                }
+            }
+        }
+    }
+    FMAP_glb_player.unk8 = motion;
+    if (len > 0.0f) {
+        if (obj->unk5C != -1) {
+            switch (FMAP_glb_player.unk8) {
+            case 0:
+                obj->unk70 = 1.0f;
+                break;
+            case 1:
+                obj->unk70 = len * 30.0f * B3D_GetAnimationDuration(obj->unk5C & 0x7FFF) / walkAnimSpeed;
+                break;
+            case 2:
+                obj->unk70 = len * 30.0f * B3D_GetAnimationDuration(obj->unk5C & 0x7FFF) / runAnimSpeed;
+                break;
+            }
+        } else if (obj->unk58 != -1) {
+            switch (FMAP_glb_player.unk8) {
+            case 0:
+                obj->unk68 = 1.0f;
+                break;
+            case 1:
+                obj->unk68 = len * 30.0f * B3D_GetAnimationDuration(obj->unk58 & 0x7FFF) / walkAnimSpeed;
+                break;
+            case 2:
+                obj->unk68 = len * 30.0f * B3D_GetAnimationDuration(obj->unk58 & 0x7FFF) / runAnimSpeed;
+                break;
+            }
+        }
+    }
+}
 
 /* from ovl/fmap/work/port/func_00523AB0.c */
 /* Signed angle on the XZ plane from vector a to vector b (radians). */
@@ -4692,13 +5253,107 @@ u16 *func_00526988(u16 *cmd)
     return cmd;
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_005269D8);
+/* from ovl/fmap/work/port/func_005269D8.c */
+/* Clears (sets to -1) the value of every command 0x10 in the map's event lists that matches id and value (-1 = any). */
+void func_005269D8(s16 id, s16 value)
+{
+    FmapTaskWork *work;
+    s32 handle;
+    u16 *cmd;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00526AF0);
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (func_0052FD00(work->unk68) != 0) {
+        return;
+    }
+    for (handle = FMAP_maddress(work->unk68)->unk8C; func_0052FD00(handle) == 0; handle = func_0052FD08(handle)) {
+        cmd = (u16 *)((u8 *)func_0052FCC0(handle) + 0x18);
+        while (1) {
+            while (*cmd != 0x10 && *cmd != 0) {
+                cmd = func_00526988(cmd);
+            }
+            if (*cmd == 0) {
+                break;
+            }
+            if ((id == -1 || (s16)cmd[1] == id) && (value == -1 || (s16)cmd[2] == value)) {
+                ((s16 *)cmd)[2] = -1;
+            }
+            cmd += 6;
+        }
+    }
+}
+
+/* from ovl/fmap/work/port/func_00526AF0.c */
+/* Attaches NPC npcId to the map event script (command 0x10) with the given id, detaching it from the others; returns 1 if found. */
+s32 func_00526AF0(s16 id, s16 npcId)
+{
+    FmapTaskWork *work;
+    FmapEvBlock *block;
+    FmapEvCmd *cmd;
+    s32 handle;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (func_0052FD00(work->unk68) != 0) {
+        return 0;
+    }
+    for (handle = FMAP_maddress(work->unk68)->unk8C; func_0052FD00(handle) == 0; handle = func_0052FD08(handle)) {
+        block = (FmapEvBlock *)func_0052FCC0(handle);
+        cmd = block->cmd;
+        while (1) {
+            while (cmd->type != 0x10 && cmd->type != 0) {
+                cmd = (FmapEvCmd *)func_00526988((u16 *)cmd);
+            }
+            if (cmd->type == 0) {
+                break;
+            }
+            if (cmd->id == id) {
+                func_005269D8(-1, npcId);
+                cmd->wait = 0;
+                cmd->npcId = npcId;
+                cmd->pc = 0;
+                func_00527460(npcId);
+                return 1;
+            }
+            cmd++;
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00526C20);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00527460);
+/* from ovl/fmap/work/port/func_00527460.c */
+/* Preloads the animation objects (op 0x20) of every map event script (command 0x10) run by NPC npcId (-1: all). */
+void func_00527460(s16 npcId)
+{
+    FmapTaskWork *work;
+    FmapEvBlock *block;
+    FmapEvCmd *cmd;
+    s32 handle;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (work->flags & 0x40) {
+        return;
+    }
+    if (func_0052FD00(work->unk68) != 0) {
+        return;
+    }
+    for (handle = FMAP_maddress(work->unk68)->unk8C; func_0052FD00(handle) == 0; handle = func_0052FD08(handle)) {
+        block = (FmapEvBlock *)func_0052FCC0(handle);
+        cmd = block->cmd;
+        while (cmd->type != 0) {
+            if (cmd->type == 0x10 && (npcId == -1 || cmd->npcId == npcId)) {
+                do {
+                    cmd = (FmapEvCmd *)func_00526988((u16 *)cmd);
+                    if (cmd->type == 0x20) {
+                        FMAP_PreloadObj(cmd->id, 2);
+                    }
+                } while (cmd->type != 0 && cmd->type != 0x10 && cmd->type != 0xF0);
+            } else {
+                cmd = (FmapEvCmd *)func_00526988((u16 *)cmd);
+            }
+        }
+    }
+}
 
 /* from ovl/fmap/work/port/FMAP_chkNpcIdoHosei.c */
 /* Corrects an NPC's move towards dest against the map collision (result written back into the NPC). */
@@ -4719,13 +5374,91 @@ s32 FMAP_chkNpcIdoHosei(FmapNpc *npc, f32 *dest, f32 *hit)
     return func_0051E490(hit, move, pos, (f32 *)npc, 3);
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_setNpcLookAtNpc);
+/* from ovl/fmap/work/port/FMAP_setNpcLookAtNpc.c */
+/* Starts turning the NPC towards the NPC targetId at the given rate; returns 0 if that NPC does not exist. */
+s32 FMAP_setNpcLookAtNpc(FmapNpc *npc, s16 targetId, f32 rate)
+{
+    FmapMapData *map;
+    FmapNpc *target;
+    f32 vec[4];
+    f32 angle;
+
+    if (npc == NULL) {
+        return 0;
+    }
+    map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    if (func_00525F38(map->unk88, -1, -1, targetId, -1) == 0) {
+        return 0;
+    }
+    npc->turnSpeed = rate;
+    npc->linkNo = targetId;
+    npc->flags |= 0x802;
+    target = (FmapNpc *)func_00525F38(map->unk88, -1, targetId, -1, -1);
+    if (target != NULL) {
+        vec[0] = target->pos[0] - npc->pos[0];
+        vec[1] = 0.0f;
+        vec[2] = target->pos[2] - npc->pos[2];
+        vec[3] = 1.0f;
+        angle = func_00523BD8(npc->rot[1], func_00523AB0(D_005787F0, vec));
+        if (angle > -0.017453292519943295 && angle < 0.017453292519943295) {
+            npc->flags &= ~2;
+        }
+    }
+    return 1;
+}
 
 INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_setNpcLookAtNpc2);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_setNpcLookAtPos);
+/* from ovl/fmap/work/port/FMAP_setNpcLookAtPos.c */
+/* Starts turning the NPC towards the point (x, y, z) at the given rate. */
+s32 FMAP_setNpcLookAtPos(FmapNpc *npc, f32 x, f32 y, f32 z, f32 rate)
+{
+    f32 vec[4];
+    f32 rotY;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_setNpcLook);
+    if (npc == NULL) {
+        return 0;
+    }
+    FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    npc->target[0] = x;
+    npc->target[1] = y;
+    npc->turnSpeed = rate;
+    npc->target[2] = z;
+    npc->flags |= 0xA02;
+    npc->linkNo = -1;
+    rotY = npc->rot[1];
+    vec[0] = x - npc->pos[0];
+    vec[1] = 0.0f;
+    vec[2] = z - npc->pos[2];
+    vec[3] = 1.0f;
+    if (rotY == func_00523CD8(npc->rot[1], func_00523AB0(D_005787F0, vec), npc->turnSpeed)) {
+        npc->flags &= ~2;
+    }
+    return 1;
+}
+
+/* from ovl/fmap/work/port/FMAP_setNpcLook.c */
+/* Starts turning the NPC to the Y angle rotY at the given rate. */
+s32 FMAP_setNpcLook(FmapNpc *npc, f32 rotY, f32 rate)
+{
+    f32 cur;
+
+    if (npc == NULL) {
+        return 0;
+    }
+    FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    cur = npc->rot[1];
+    npc->target[0] = 0.0f;
+    npc->target[1] = rotY;
+    npc->target[2] = 0.0f;
+    npc->turnSpeed = rate;
+    npc->flags |= 0x802;
+    npc->linkNo = -2;
+    if (cur == func_00523CD8(cur, rotY, rate)) {
+        npc->flags &= ~2;
+    }
+    return 1;
+}
 
 /* from ovl/fmap/work/port/FMAP_chkNpcLookAtIsEnd.c */
 /* Returns 1 when the NPC has finished turning. */
@@ -4737,13 +5470,95 @@ s32 FMAP_chkNpcLookAtIsEnd(FmapNpc *npc)
     return 1;
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_setNpcMoveXZ);
+/* from ovl/fmap/work/port/FMAP_setNpcMoveXZ.c */
+/* Starts walking the NPC to (x, z) at the given speed, keeping its height. */
+s32 FMAP_setNpcMoveXZ(FmapNpc *npc, f32 x, f32 z, f32 speed)
+{
+    if (npc == NULL) {
+        return 0;
+    }
+    npc->moveLink = -1;
+    npc->movePos[1] = npc->pos[1];
+    npc->moveSpeed = speed;
+    npc->flags |= 0x804;
+    npc->movePos[0] = x;
+    npc->movePos[2] = z;
+    if (npc->pos[0] == x && npc->pos[2] == z) {
+        npc->flags &= ~4;
+    }
+    return 1;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_setNpcSlidXZ);
+/* from ovl/fmap/work/port/FMAP_setNpcSlidXZ.c */
+/* Starts sliding the NPC to (x, z) at the given speed; done at once if it is already closer than one step. */
+s32 FMAP_setNpcSlidXZ(FmapNpc *npc, f32 x, f32 z, f32 speed)
+{
+    f32 dx;
+    f32 dz;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_setNpcShiftXYZ);
+    if (npc == NULL) {
+        return 0;
+    }
+    npc->moveLink = -1;
+    npc->movePos[1] = npc->pos[1];
+    npc->flags |= 0x808;
+    npc->movePos[0] = x;
+    npc->movePos[2] = z;
+    npc->moveSpeed = speed;
+    dx = npc->pos[0] - x;
+    dz = npc->pos[2] - z;
+    if (dx * dx + dz * dz < speed * speed) {
+        npc->flags &= ~8;
+    }
+    return 1;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_setNpcMoveNPC);
+/* from ovl/fmap/work/port/FMAP_setNpcShiftXYZ.c */
+/* Starts shifting the NPC to (x, y, z) at the given speed and marks its map model as moving. */
+s32 FMAP_setNpcShiftXYZ(FmapNpc *npc, f32 x, f32 y, f32 z, f32 speed)
+{
+    f32 dx;
+    f32 dy;
+    f32 dz;
+    u8 *mdl;
+
+    if (npc == NULL) {
+        return 0;
+    }
+    npc->moveLink = -1;
+    npc->flags |= 0x810;
+    npc->movePos[0] = x;
+    npc->movePos[1] = y;
+    npc->movePos[2] = z;
+    npc->moveSpeed = speed;
+    dx = npc->pos[0] - x;
+    dy = npc->pos[1] - y;
+    dz = npc->pos[2] - z;
+    if (dx * dx + dy * dy + dz * dz < speed * speed) {
+        npc->flags &= ~0x10;
+    }
+    if (npc->pos[0] == npc->movePos[0] && npc->pos[1] == npc->movePos[1] && npc->pos[2] == npc->movePos[2]) {
+        npc->flags &= ~0x10;
+    }
+    mdl = FMAP_MdlSerch(FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68)->mdlList, -1, npc->model, -1);
+    if (mdl != NULL) {
+        *(u16 *)(mdl + 0x26) |= 0x4000;
+    }
+    return 1;
+}
+
+/* from ovl/fmap/work/port/FMAP_setNpcMoveNPC.c */
+/* Starts walking the NPC towards the NPC targetId at the given speed. */
+s32 FMAP_setNpcMoveNPC(FmapNpc *npc, s16 targetId, f32 speed)
+{
+    if (npc == NULL) {
+        return 0;
+    }
+    npc->moveSpeed = speed;
+    npc->moveLink = targetId;
+    npc->flags |= 0x804;
+    return 1;
+}
 
 /* from ovl/fmap/work/port/FMAP_setNpcStop.c */
 /* Stops the NPC's current move (clears the moving flag). */
@@ -7209,7 +8024,55 @@ s32 FMAP_CreateObjStatAll(void)
     return func_0052B9E8() == 0;
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_005316F0);
+/* from ovl/fmap/work/port/func_005316F0.c */
+/* Counts the blocks of every list of the current map (models, hits, NPCs, events, encounters) that use split-model slot `no`. */
+s16 func_005316F0(s16 no)
+{
+    FmapMapData *map;
+    FmapMdlBlock *block;
+    FmapEncBlock *enc;
+    s32 handle;
+    s16 count;
+
+    count = 0;
+    map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    for (handle = map->mdlList; !func_0052FD00(handle);) {
+        block = func_0052FCC0(handle);
+        handle = func_0052FD08(handle);
+        if (block->mapNo == no) {
+            count++;
+        }
+    }
+    for (handle = map->unk88; !func_0052FD00(handle);) {
+        block = func_0052FCC0(handle);
+        handle = func_0052FD08(handle);
+        if (block->mapNo == no) {
+            count++;
+        }
+    }
+    for (handle = map->hitList; !func_0052FD00(handle);) {
+        block = func_0052FCC0(handle);
+        handle = func_0052FD08(handle);
+        if (block->mapNo == no) {
+            count++;
+        }
+    }
+    for (handle = map->unk8C; !func_0052FD00(handle);) {
+        block = func_0052FCC0(handle);
+        handle = func_0052FD08(handle);
+        if (block->mapNo == no) {
+            count++;
+        }
+    }
+    for (handle = map->unk90; !func_0052FD00(handle);) {
+        enc = func_0052FCC0(handle);
+        handle = func_0052FD08(handle);
+        if (enc->mapNo == no) {
+            count++;
+        }
+    }
+    return count;
+}
 
 /* from ovl/fmap/work/port/FMAP_DeleteObj.c */
 /* Deletes map object `id`: its NPC entry (or the whole NPC block), or the models that belong to it. */
@@ -7862,9 +8725,48 @@ void FMAP_TaskSleepOff(void)
     D_00578FAF &= ~2;
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_DisebleKorijyon);
+/* from ovl/fmap/work/port/FMAP_DisebleKorijyon.c */
+/* Turns off the player's free movement: resets the move targets to the current state and takes over the start ids. */
+void FMAP_DisebleKorijyon(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    s16 i;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00533598);
+    work->unk98 = work->unk90 = work->unk8C = work->unk48[0];
+    work->unk94 = -4.0f;
+    if (FMAP_ChkID(work->unk40[2]) == 0xD) {
+        work->unk98 = work->unk40[2];
+    } else {
+        for (i = 0; i < 1; i++) {
+            work->unk9A[i] = work->unk40[2 + i];
+        }
+    }
+}
+
+/* from ovl/fmap/work/port/func_00533598.c */
+/* Looks up the map object the world move limit points at and stores its x/z position (unkF5 = 1 when found). */
+void func_00533598(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    FmapMapData *map = FMAP_maddress(work->unk68);
+    FmapMapObj *obj;
+    s16 i;
+
+    if (work->unkF6 >= 0) {
+        obj = (FmapMapObj *)(((u32)&map->grid[map->width * map->height] + 3) & 0xFFFFFFFC);
+        for (i = 0; i < map->objNum; i++, obj++) {
+            if (obj->id == work->unkF6) {
+                if (!(obj->flags & 2)) {
+                    work->unkF8 = obj->pos[0];
+                    work->unkFC = obj->pos[2];
+                }
+                work->unkF5 = 1;
+                return;
+            }
+        }
+    }
+    work->unkF5 = 0;
+}
 
 /* from ovl/fmap/work/port/FMAP_worldMoveLimit.c */
 /* Limits the player's movement to `radius` around map object `id`. */
@@ -8038,7 +8940,21 @@ void FMAP_setEyeLightModel(s16 msNo, s16 on)
     }
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_getSpeed);
+/* from ovl/fmap/work/port/FMAP_getSpeed.c */
+/* Returns the field map's current movement speed (0 when no field map task runs). */
+f32 FMAP_getSpeed(void)
+{
+    FmapTaskWork *work;
+
+    if (FMAP_glb_task_info == NULL) {
+        return 0.0f;
+    }
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (work == NULL) {
+        return 0.0f;
+    }
+    return work->moveDistance;
+}
 
 /* from ovl/fmap/work/port/FMAP_setNomalCameraTarget.c */
 /* Selects the battle background whose light colours SEB_DrawBg uses. */
@@ -9590,7 +10506,33 @@ void FMAP_effect_task(void)
     }
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", FMAP_effect_init);
+/* from ovl/fmap/work/port/FMAP_effect_init.c */
+/* Starts the field-map effects of the current map (effect handle reset, per-map effect setup). */
+void FMAP_effect_init(void)
+{
+    ((FmapTaskWork *)FMAP_glb_task_info->state)->unkF2 = -1;
+    switch (FMAP_glb_player.unk4) {
+    case 0:
+        func_00535FF0();
+        func_00535130();
+        break;
+    case 0x10F ... 0x116:
+    case 0x160 ... 0x162:
+        func_00538400();
+        break;
+    case 0xA1 ... 0xA6:
+    case 0xDA:
+    case 0x118 ... 0x11F:
+    case 0x121 ... 0x125:
+    case 0x163 ... 0x165:
+        func_005385E8();
+        break;
+    case 0xE3:
+        D_0057FD74 = 0;
+        break;
+    }
+    func_00535D68();
+}
 
 /* from ovl/fmap/work/port/FMAP_effect_close.c */
 /* Shuts down the field-map effects of the current map. */
@@ -9657,15 +10599,104 @@ void FMAP_effect_DispOn(void)
     }
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00538400);
+/* from ovl/fmap/work/port/func_00538400.c */
+/* Loads effect material 1 and, once it is ready, starts effect 1 as the map's current effect. */
+void func_00538400(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    s32 handle;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_005384A0);
+    switch (work->unkB6[1]) {
+    case 0:
+        MEFFECT_SozaiRegist(1);
+        work->unkB6[1] = 1;
+    case 1:
+        if (MEFFECT_SozaiGetStat(1) != 0) {
+            handle = MEFFECT_EffectStart(1);
+            work->unkB6[1] = 2;
+            work->unkA2[1]++;
+            work->unkF2 = handle;
+            MEFFECT_EffectGetWork((s16)handle)->unk1 = 3;
+        }
+        break;
+    case 2:
+        break;
+    }
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00538560);
+/* from ovl/fmap/work/port/func_005384A0.c */
+/* Ends the map's current effect and queues its handle in the first free slot of the effect lists. */
+void func_005384A0(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    EvtSceneEffect *eff;
+    s32 i;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_005385A8);
+    if (work->unkF2 != -1) {
+        eff = MEFFECT_EffectGetWork(work->unkF2);
+        if ((u8)(eff->unk0 + 2) >= 2) {
+            eff->unk0 = 0xFE;
+        }
+    }
+    for (i = 0; work->unkCA[i] != -2; i++) {
+    }
+    work->unkCA[i] = work->unkF2;
+    work->unkDE[i] = 1;
+    work->unkF2 = -1;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_005385E8);
+/* from ovl/fmap/work/port/func_00538560.c */
+/* Hides the map's current effect. */
+void func_00538560(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+
+    if (work->unkF2 != -1) {
+        *(s8 *)&MEFFECT_EffectGetWork(work->unkF2)->unk1 = -1;
+    }
+}
+
+/* from ovl/fmap/work/port/func_005385A8.c */
+/* Shows the map's current effect again. */
+void func_005385A8(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+
+    if (work->unkF2 != -1) {
+        MEFFECT_EffectGetWork(work->unkF2)->unk1 = 3;
+    }
+}
+
+/* from ovl/fmap/work/port/func_005385E8.c */
+/* Loads effect material 2, starts effect 2 and keeps it placed 3.5 above the camera's target. */
+void func_005385E8(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    EvtSceneEffect *eff;
+    s32 handle;
+
+    switch (work->unkB6[2]) {
+    case 0:
+        MEFFECT_SozaiRegist(2);
+        work->unkB6[2] = 1;
+    case 1:
+        if (MEFFECT_SozaiGetStat(2) == 0) {
+            break;
+        }
+        work->unkB6[2] = 2;
+        work->unkA2[2]++;
+        handle = MEFFECT_EffectStart(2);
+        work->unkF2 = handle;
+        MEFFECT_EffectGetWork((s16)handle)->unk1 = 0;
+    case 2:
+        eff = MEFFECT_EffectGetWork(work->unkF2);
+        eff->quat[0] = FMAP_glb_camera.unk20[0];
+        eff->quat[1] = FMAP_glb_camera.unk20[1] + 3.5f;
+        eff->quat[2] = FMAP_glb_camera.unk20[2];
+        eff->quat[3] = 1.0f;
+        break;
+    }
+}
 
 INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_005386D8);
 
@@ -22074,11 +23105,90 @@ s32 MNMF_GSysCreateStockMS(s32 msNo, s32 noBody)
     return 1;
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_SetupForm);
+/* from ovl/fmap/work/port/MSF_SetupForm.c */
+/* Builds the 2D elements of a form from its part list (terminated by type -1) at position (x, y). */
+s32 MSF_SetupForm(MsfForm *form, MsfFormPart *parts, MsfFormElem *elems, s32 prio, s16 x, s16 y, u8 alpha, u32 attr)
+{
+    MsfPartTex *tex;
+    MsfUV *uv;
+    s32 count;
+    s32 i;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_UpdateForm);
+    memset(form, 0, sizeof(MsfForm));
+    form->parts = parts;
+    form->elems = elems;
+    form->alpha = alpha;
+    form->width = x;
+    form->height = y;
+    count = 0;
+    while (parts->type != -1) {
+        tex = parts->tex;
+        if (tex == NULL) {
+            MSF_Setup2DColWnd(elems, parts->type, prio, parts->w, parts->h, parts->color,
+                              x + parts->x, y + parts->y, alpha + parts->alphaAdd, parts->attr | attr);
+        } else {
+            uv = (tex->uv.w != 0 || tex->uv.h != 0) ? &tex->uv : NULL;
+            MSF_Setup2DSprite(elems, parts->type, prio, tex->texture, tex->image, uv,
+                              x + parts->x, y + parts->y, alpha + parts->alphaAdd, parts->attr | attr);
+            if (elems->unkC == 0.0f && elems->unk10 == 0.0f) {
+                elems->unkC = parts->w;
+                elems->unk10 = parts->h;
+                MSF_Update2D(elems, 0x80000000);
+            }
+            for (i = 0; i < 4; i++) {
+                elems->colors[i] = parts->color;
+            }
+        }
+        count++;
+        parts++;
+        elems++;
+    }
+    form->count = count;
+    return 1;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_RemoveForm);
+/* from ovl/fmap/work/port/MSF_UpdateForm.c */
+/* Applies the form's position and alpha to every element and updates its quad. */
+s32 MSF_UpdateForm(MsfForm *form, u32 flags)
+{
+    MsfFormPart *part;
+    MsfFormElem *elem;
+    s32 i;
+
+    part = form->parts;
+    elem = form->elems;
+    for (i = 0; i < form->count; i++) {
+        if (flags & 0x80000000) {
+            elem->x = form->width + part->x;
+            elem->y = form->height + part->y;
+        }
+        if (flags & 0x08000000) {
+            elem->sprite->unkE = form->alpha + part->alphaAdd;
+        }
+        MSF_Update2D(elem, flags);
+        elem++;
+        part++;
+    }
+    return 1;
+}
+
+/* from ovl/fmap/work/port/MSF_RemoveForm.c */
+/* Removes the 2D elements of a form (freeing a part's texture when it owns an image). */
+s32 MSF_RemoveForm(MsfForm *form)
+{
+    MsfFormPart *part;
+    MsfFormElem *elem;
+    s32 i;
+
+    part = form->parts;
+    elem = form->elems;
+    for (i = 0; i < form->count; i++) {
+        MSF_Remove2D(elem, part->tex != NULL && part->tex->image != NULL);
+        elem++;
+        part++;
+    }
+    return 1;
+}
 
 /* from ovl/fmap/work/port/MSM_AttrForm.c */
 s32 MSM_AttrForm(Task *task, s32 mask)
@@ -22119,7 +23229,60 @@ s32 MSF_Setup2DSprite(MsfFormElem *elem, s32 type, s32 prio, s32 texture, void *
     return func_00569178(elem, type, prio, texture, tex->width, tex->height, D_00589D90, uv, x, y, alpha, attr);
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_Update2D);
+/* from ovl/fmap/work/port/MSF_Update2D.c */
+/* Updates a 2D element's quad: position (0xC0000000), UVs (0x20000000), visibility toggle (0x10000000), flips (0x04000000). */
+s32 MSF_Update2D(MsfFormElem *elem, u32 flags)
+{
+    u32 attr;
+    f32 left;
+    f32 top;
+
+    if (flags & 0xC0000000) {
+        attr = elem->flags;
+        if (attr & 0x6000) {
+            if (attr & 0x4000) {
+                elem->originX = elem->unkC;
+                if (attr & 0x2000) {
+                    elem->originY = elem->unk10 * 0.5f;
+                }
+            } else {
+                elem->originX = elem->unkC * 0.5f;
+                elem->originY = elem->unk10 * 0.5f;
+            }
+        }
+        left = elem->x - elem->originX;
+        top = elem->y - elem->originY;
+        elem->sprite->x[0] = elem->sprite->x[3] = left;
+        elem->sprite->x[1] = elem->sprite->x[2] = left + elem->unkC;
+        elem->sprite->y[0] = elem->sprite->y[1] = top;
+        elem->sprite->y[3] = elem->sprite->y[2] = top + elem->unk10;
+    }
+    if (flags & 0x20000000) {
+        elem->sprite->u[0] = elem->sprite->u[3] = elem->unk1C;
+        elem->sprite->u[1] = elem->sprite->u[2] = elem->unk1C + elem->unk24;
+        elem->sprite->v[0] = elem->sprite->v[1] = elem->unk20;
+        elem->sprite->v[3] = elem->sprite->v[2] = elem->unk20 + elem->unk28;
+    }
+    if (flags & 0x10000000) {
+        elem->sprite->unk8 ^= 1;
+        elem->flags ^= 1;
+    }
+    if (flags & 0x04000000) {
+        if (elem->flags & 0x80000000) {
+            u16 right = elem->sprite->u[1];
+            u16 left = elem->sprite->u[0];
+            elem->sprite->u[0] = elem->sprite->u[3] = right;
+            elem->sprite->u[1] = elem->sprite->u[2] = left;
+        }
+        if (elem->flags & 0x40000000) {
+            u16 bottom = elem->sprite->v[3];
+            u16 top = elem->sprite->v[0];
+            elem->sprite->v[0] = elem->sprite->v[1] = bottom;
+            elem->sprite->v[3] = elem->sprite->v[2] = top;
+        }
+    }
+    return 1;
+}
 
 /* from ovl/fmap/work/port/MSF_Remove2D.c */
 /* Unlinks a 2D form element's draw prim (optionally freeing its texture); returns 1 on success. */
@@ -22493,7 +23656,18 @@ INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetSoundCallBack);
 
 INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetPakCallBack);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetAnimCallBack_Wnd);
+/* from ovl/fmap/work/port/MSF_MsgSetAnimCallBack_Wnd.c */
+/* Sets the callback of a message's window animation; returns 0 if the message has none. */
+s32 MSF_MsgSetAnimCallBack_Wnd(s32 msg, void *func)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
+
+    if (ctx != NULL && ctx->anim.type != -1) {
+        ctx->anim.unk4 = (s32)func;
+        return 1;
+    }
+    return 0;
+}
 
 /* from ovl/fmap/work/port/MSF_MsgSetAnimCallBack_Pgcur.c */
 s32 MSF_MsgSetAnimCallBack_Pgcur(s32 id, void *callback)
@@ -22510,31 +23684,248 @@ INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetAnimCallBack_Edcur);
 
 INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetAnimCallBack_Slcur);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgOn);
+/* from ovl/fmap/work/port/MSF_MsgOn.c */
+/* Starts showing message text number `text` in a message window. */
+s32 MSF_MsgOn(s32 msg, s32 text)
+{
+    MsfMsgContext *ctx;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgOff);
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == NULL) {
+        return 0;
+    }
+    ctx->text = text;
+    ctx->flags |= 0x80000000;
+    ctx->unk188 = 1;
+    ctx->unk18A = 0;
+    return 1;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgReqOff);
+/* from ovl/fmap/work/port/MSF_MsgOff.c */
+/* Closes a message window at once and refreshes its four animation forms. */
+s32 MSF_MsgOff(s32 msg)
+{
+    MsfMsgContext *ctx;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgGetStatus);
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == NULL) {
+        return 0;
+    }
+    ctx->text = -1;
+    ctx->unk18A = 3;
+    ctx->flags = 0;
+    ctx->unk188 = 0;
+    if (ctx->anim.form->parts != NULL && MSM_AttrForm(ctx->anim.form, 1) == 0) {
+        MSF_UpdateForm(ctx->anim.form, 0x10000000);
+    }
+    if (ctx->pgcur.obj->parts != NULL && MSM_AttrForm((MsfForm *)ctx->pgcur.obj, 1) == 0) {
+        MSF_UpdateForm((MsfForm *)ctx->pgcur.obj, 0x10000000);
+    }
+    if (ctx->edcur.obj->parts != NULL && MSM_AttrForm((MsfForm *)ctx->edcur.obj, 1) == 0) {
+        MSF_UpdateForm((MsfForm *)ctx->edcur.obj, 0x10000000);
+    }
+    if (ctx->slcur.obj->parts != NULL && MSM_AttrForm((MsfForm *)ctx->slcur.obj, 1) == 0) {
+        MSF_UpdateForm((MsfForm *)ctx->slcur.obj, 0x10000000);
+    }
+    return 1;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgGeBusy);
+/* from ovl/fmap/work/port/MSF_MsgReqOff.c */
+/* Requests closing a message window: animated if it has a window animation, else immediately. */
+s32 MSF_MsgReqOff(s32 msg)
+{
+    MsfMsgContext *ctx;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgGetWndStatus);
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == NULL) {
+        return 0;
+    }
+    if (ctx->anim.type != -1) {
+        ctx->flags |= 0x200;
+    } else {
+        MSF_MsgOff(ctx->msg);
+    }
+    return 1;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgGetContext);
+/* from ovl/fmap/work/port/MSF_MsgGetStatus.c */
+/* Returns the display status of a message window (-1 if it does not exist). */
+s32 MSF_MsgGetStatus(s32 msg)
+{
+    MsfMsgContext *ctx;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetPosition);
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == NULL) {
+        return -1;
+    }
+    return ctx->unk188;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetOffset);
+/* from ovl/fmap/work/port/MSF_MsgGeBusy.c */
+/* Returns the busy state of a shown message window (3 when not shown, -1 if it does not exist). */
+s32 MSF_MsgGeBusy(s32 msg)
+{
+    MsfMsgContext *ctx;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetColor);
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return -1;
+    }
+    if (ctx->unk188 != 1) {
+        return 3;
+    }
+    return ctx->unk18A;
+}
+
+/* from ovl/fmap/work/port/MSF_MsgGetWndStatus.c */
+/* Returns 1 when the message window is idle (its animation finished or not running). */
+s32 MSF_MsgGetWndStatus(s32 msg)
+{
+    MsfMsgContext *ctx;
+    MsfMsgAnim *wnd;
+
+    /* the original takes the window's address before the context is fetched (uses a stale register) */
+    wnd = &ctx->anim;
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return 0;
+    }
+    if (wnd->type != -1 && (s32)ctx->attr >= 0 && (s8)wnd->unk1 == 0 && (ctx->flags & 0x2000000)) {
+        return 0;
+    }
+    if (wnd->unk4 != 0 && (ctx->flags & 0x2000000)) {
+        return 0;
+    }
+    return 1;
+}
+
+/* from ovl/fmap/work/port/MSF_MsgGetContext.c */
+/* Returns the context of a message window, or NULL if the id is out of range or the window is not in use. */
+MsfMsgContext *MSF_MsgGetContext(s32 msg)
+{
+    MsfMsgContext *ctx;
+
+    if ((u32)msg >= 2) {
+        return 0;
+    }
+    ctx = &D_00589DA0.ctx[msg];
+    if (ctx->msg < 0) {
+        return 0;
+    }
+    return ctx;
+}
+
+/* from ovl/fmap/work/port/MSF_MsgSetPosition.c */
+/* Sets the screen position of a message window (text position = frame position + offset) and moves its frame form there. */
+s32 MSF_MsgSetPosition(s32 msg, s16 x, s16 y)
+{
+    MsfMsgContext *ctx;
+
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return 0;
+    }
+    ctx->posX = x + ctx->w;
+    ctx->x = x;
+    ctx->y = y;
+    ctx->posY = y + ctx->h;
+    if (ctx->anim.type != -1) {
+        ctx->anim.form->width = x;
+        ctx->anim.form->height = ctx->y;
+        MSF_UpdateForm(ctx->anim.form, 0x80000000);
+    }
+    return 1;
+}
+
+/* from ovl/fmap/work/port/MSF_MsgSetOffset.c */
+/* Sets the text area of a message window (offset inside the frame, width, line count); negative values leave a setting unchanged. */
+s32 MSF_MsgSetOffset(s32 msg, s16 x, s16 y, s16 w, s16 h)
+{
+    MsfMsgContext *ctx;
+
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return 0;
+    }
+    if (x >= 0) {
+        ctx->w = x;
+    }
+    if (y >= 0) {
+        ctx->h = y;
+    }
+    if (w >= 0) {
+        ctx->unkAC = w * 2;
+    }
+    if (h >= 0) {
+        ctx->lines = h;
+    }
+    return 1;
+}
+
+/* from ovl/fmap/work/port/MSF_MsgSetColor.c */
+/* Sets the text color of a message window and returns the previous one (a default color if the window is not in use). */
+MsfColor MSF_MsgSetColor(s32 msg, MsfColor color)
+{
+    MsfMsgContext *ctx;
+    MsfColor old;
+
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return D_00593E08;
+    }
+    old = ctx->color;
+    ctx->color = color;
+    return old;
+}
 
 INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetSpeed);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetPriority);
+/* from ovl/fmap/work/port/MSF_MsgSetPriority.c */
+/* Sets the draw priority of a message window, puts its cursor forms just above the frame, and returns the previous priority. */
+u16 MSF_MsgSetPriority(s32 msg, u16 priority)
+{
+    MsfMsgContext *ctx;
+    u16 old;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetSpkColor);
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return 0;
+    }
+    old = ctx->unk1D0;
+    ctx->unk1D0 = priority;
+    if (ctx->anim.type != -1) {
+        ctx->anim.form->alpha = priority - 1;
+        MSF_UpdateForm(ctx->anim.form, 0x08000000);
+    }
+    if (ctx->pgcur.obj->parts != 0) {
+        ((MsfForm *)ctx->pgcur.obj)->alpha = ctx->anim.form->alpha + 1;
+        MSF_UpdateForm((MsfForm *)ctx->pgcur.obj, 0x08000000);
+    }
+    if (ctx->edcur.obj->parts != 0) {
+        ((MsfForm *)ctx->edcur.obj)->alpha = ctx->anim.form->alpha + 1;
+        MSF_UpdateForm((MsfForm *)ctx->edcur.obj, 0x08000000);
+    }
+    if (ctx->slcur.obj->parts != 0) {
+        ((MsfForm *)ctx->slcur.obj)->alpha = ctx->anim.form->alpha + 1;
+        MSF_UpdateForm((MsfForm *)ctx->slcur.obj, 0x08000000);
+    }
+    return old;
+}
+
+/* from ovl/fmap/work/port/MSF_MsgSetSpkColor.c */
+/* Sets the speaker color name inside the color tag of a message window (closed with '>'). */
+s32 MSF_MsgSetSpkColor(s32 msg, char *name)
+{
+    MsfMsgContext *ctx;
+
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return 0;
+    }
+    strcpy(&ctx->colorTag[5], name);
+    ctx->colorTag[0xB] = '>';
+    return 1;
+}
 
 /* from ovl/fmap/work/port/MSF_MsgSetSpaceSize.c */
 /* Sets the character and line spacing of a message window; negative values leave a setting unchanged. */
@@ -22555,41 +23946,907 @@ s32 MSF_MsgSetSpaceSize(s32 msg, s32 spaceX, s32 spaceY)
     return 1;
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetCamera);
+/* from ovl/fmap/work/port/MSF_MsgSetCamera.c */
+/* Sets the camera of a message window, applies it to every sprite of its frame form, and returns the previous camera. */
+s32 MSF_MsgSetCamera(s32 msg, s32 camera)
+{
+    MsfMsgContext *ctx;
+    MsfForm *form;
+    MsfFormElem *elem;
+    s32 old;
+    s32 i;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgGetCamera);
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return -1;
+    }
+    old = ctx->unk4;
+    ctx->unk4 = camera;
+    if (ctx->anim.type != -1) {
+        form = ctx->anim.form;
+        elem = form->elems;
+        for (i = 0; i < form->count; i++, elem++) {
+            elem->sprite->unkC = camera;
+        }
+    }
+    return old;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetFlag);
+/* from ovl/fmap/work/port/MSF_MsgGetCamera.c */
+/* Returns the camera of message window `msg`, or -1 if it is not in use. */
+s32 MSF_MsgGetCamera(s32 msg)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgTriggerAssign);
+    if (ctx == 0) {
+        return -1;
+    }
+    return ctx->unk4;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgGetTrigger);
+/* from ovl/fmap/work/port/MSF_MsgSetFlag.c */
+/* Sets or clears option flags of message window `msg` (and the matching draw bits); returns the old flags. */
+s32 MSF_MsgSetFlag(s32 msg, u32 flags, s32 on)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
+    s32 old;
+    s32 drawBits;
+
+    if (ctx == 0) {
+        return 0;
+    }
+    drawBits = (flags & 0x10000000) ? 0x1000 : 0;
+    if (flags & 0x40000) {
+        drawBits |= 0x6000;
+    }
+    old = ctx->attr;
+    if (on) {
+        ctx->attr = old | flags;
+        ctx->unk1D4 |= drawBits;
+    } else {
+        ctx->attr = old & ~flags;
+        ctx->unk1D4 &= ~drawBits;
+    }
+    return old;
+}
+
+/* from ovl/fmap/work/port/MSF_MsgTriggerAssign.c */
+/* Assigns the 9 trigger buttons of message window `msg`; null list or -1 entries take the defaults. */
+s32 MSF_MsgTriggerAssign(s32 msg, u32 *triggers)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
+    s32 i;
+
+    if (ctx == 0) {
+        return 0;
+    }
+    for (i = 0; i < 9; i++) {
+        if (triggers == 0 || triggers[i] == 0xFFFFFFFF) {
+            ctx->trigger[i] = D_00589EA0[i];
+        } else {
+            ctx->trigger[i] = triggers[i];
+        }
+    }
+    return 1;
+}
+
+/* from ovl/fmap/work/port/MSF_MsgGetTrigger.c */
+/* Returns trigger button `index` of message window `msg`, or 0. */
+s32 MSF_MsgGetTrigger(s32 msg, u32 index)
+{
+    MsfMsgContext *ctx;
+
+    if (index < 9) {
+        ctx = MSF_MsgGetContext(msg);
+        if (ctx != 0) {
+            return ctx->trigger[index];
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgTriggerOn);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgTriggerAutoOn);
+/* from ovl/fmap/work/port/MSF_MsgTriggerAutoOn.c */
+/* Sets the auto-trigger time of the triggers selected by `mask` in message window `msg`. */
+s32 MSF_MsgTriggerAutoOn(s32 msg, s32 mask, s16 frames)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
+    s32 i;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetFade);
+    if (ctx == 0) {
+        return 0;
+    }
+    for (i = 0; i < 2; i++) {
+        if ((u32)mask & (1 << i)) {
+            ctx->autoTrigger[i][0] = frames;
+            ctx->autoTrigger[i][1] = frames;
+        }
+    }
+    return 1;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgGetSizeMax);
+/* from ovl/fmap/work/port/MSF_MsgSetFade.c */
+/* Sets the fade-in or fade-out time of message window `msg` (0 turns that fade off). */
+s32 MSF_MsgSetFade(s32 msg, s32 fadeIn, f32 time)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetRegion);
+    if (ctx == 0) {
+        return 0;
+    }
+    if (fadeIn) {
+        ctx->fadeIn = time;
+        if (time != 0.0f) {
+            ctx->attr |= 0x8000;
+        } else {
+            ctx->attr &= 0xFFFF7FFF;
+        }
+    } else {
+        ctx->fadeOut = time;
+        if (time != 0.0f) {
+            ctx->attr |= 0x4000;
+        } else {
+            ctx->attr &= 0xFFFFBFFF;
+        }
+    }
+    return 1;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgSetRegionFlag);
+/* from ovl/fmap/work/port/MSF_MsgGetSizeMax.c */
+/* Measures the full text of message window `msg`: total width and height in pixels. */
+s32 MSF_MsgGetSizeMax(s32 msg, s32 unused, s16 *width, s16 *height)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
+    s32 text;
+    s32 lines;
+    s32 lineWidth;
+    s32 height0;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", MSF_MsgGetLetterNum);
+    if (ctx == 0) {
+        return 0;
+    }
+    text = func_0056AF98(ctx);
+    if (text == 0) {
+        return 0;
+    }
+    *width = lineWidth + func_0056C980(ctx, (u8 *)text, 0xFF, &lines, D_00645730, &lineWidth, 0);
+    height0 = lines * ctx->fontH;
+    *height = height0;
+    *height = (lines - 1) * ctx->lineGap + height0;
+    return 1;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056AC60);
+/* from ovl/fmap/work/port/MSF_MsgSetRegion.c */
+/* Sets the display region of message window `msg`. */
+s32 MSF_MsgSetRegion(s32 msg, s16 x, s16 y, s16 w, s16 h)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056AD30);
+    if (ctx == 0) {
+        return 0;
+    }
+    ctx->regionX = x;
+    ctx->regionY = y;
+    ctx->regionW = w;
+    ctx->regionH = h;
+    return 1;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056AF98);
+/* from ovl/fmap/work/port/MSF_MsgSetRegionFlag.c */
+/* Sets how message window `msg` aligns inside its region; 0 puts it back at its base position. */
+s32 MSF_MsgSetRegionFlag(s32 msg, u16 flag)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(msg);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056B0C8);
+    if (ctx == 0 || ctx->regionW == 0 || ctx->regionH == 0) {
+        return 0;
+    }
+    ctx->regionFlag = flag;
+    if (flag == 0) {
+        MSF_MsgSetPosition(msg, ctx->x, ctx->y);
+    }
+    return 1;
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056B190);
+/* from ovl/fmap/work/port/MSF_MsgGetLetterNum.c */
+/* Counts the visible letters of the current text of message window `msg` (inserted strings included); -1 if unused. */
+s32 MSF_MsgGetLetterNum(s32 msg)
+{
+    MsfMsgContext *ctx;
+    u8 work[16];
+    s32 len;
+    u8 *str;
+    u8 *buf;
+    u8 *p;
+    s32 count;
+    s32 hidden = 0;
+    s32 insertNo = 0;
+    u32 c;
+    s32 n;
+    s32 ret;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056B270);
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return -1;
+    }
+    p = ctx->textPtr;
+    count = 0;
+    while (1) {
+        c = *p;
+        if (c >= 0xE9) {
+            if (c == 0xFF || c == 0xFD) {
+                break;
+            }
+            p++;
+            switch (c) {
+            case 0xFC:
+                p += 12;
+                break;
+            case 0xFB:
+                p += 5;
+                break;
+            case 0xEE:
+            case 0xF0:
+            case 0xFA:
+                p += 4;
+                break;
+            case 0xF6:
+                if (ctx->insertCallBack != NULL) {
+                    buf = (u8 *)D_00645730;
+                    ret = ((MsfInsertCallBack)ctx->insertCallBack)(ctx->msg, ctx->text, p[0] | (p[1] << 8), insertNo++, &str);
+                    if (ret == 1) {
+                        sprintf((char *)buf, "%d", *(s32 *)str);
+                        str = buf;
+                    }
+                    else if (ret != 0) {
+                        goto skip;
+                    }
+                    while (*str != 0) {
+                        n = func_0056C870(ctx, str, NULL, 1, &len, NULL);
+                        if (!hidden) {
+                            count += n;
+                        }
+                        str += len;
+                    }
+                }
+            skip:
+                p += 2;
+                break;
+            case 0xF2:
+                hidden = 1;
+                break;
+            case 0xF1:
+                hidden = 0;
+                break;
+            case 0xEC:
+            case 0xF8:
+                p += 2;
+                break;
+            case 0xEA:
+            case 0xF3:
+            case 0xF4:
+                p += 1;
+                break;
+            }
+        } else {
+            n = func_0056C870(ctx, p, work, 1, &len, NULL);
+            if (!hidden) {
+                count += n;
+            }
+            p += len;
+        }
+    }
+    return count - ctx->unk88;
+}
+
+/* from ovl/fmap/work/port/func_0056AC60.c */
+/* Message system task: starts pending texts and runs the window animation and text output of each window. */
+void func_0056AC60(Task *task)
+{
+    MsfMsgContext *ctx = D_00589DA0.ctx;
+    s32 i;
+
+    for (i = 0; i < 2; i++) {
+        if (ctx->msg >= 0) {
+            if (ctx->flags & 0x80000000) {
+                ctx->flags &= 0x7FFFFFFF;
+                func_0056AD30(ctx);
+            }
+            if ((ctx->flags & 0x40000000) && func_0056B190(ctx) == 1) {
+                func_0056B270(ctx);
+                func_0056DE90(ctx);
+                func_0056D138(ctx);
+            }
+            ctx->unk114 = 0;
+        }
+        ctx++;
+    }
+}
+
+/* from ovl/fmap/work/port/func_0056AD30.c */
+/* Starts the text of a message window: finds it, resets the output state and aligns the window in its region. */
+void func_0056AD30(MsfMsgContext *ctx)
+{
+    s16 size[2];
+    s16 height;
+    s16 x;
+    s16 y;
+
+    ctx->textTop = ctx->textPtr = (u8 *)func_0056AF98(ctx);
+    if (ctx->textTop == NULL) {
+        ctx->flags &= 0x7FFFFFFF;
+        ctx->unk18A = 3;
+        ctx->unk188 = 0;
+        return;
+    }
+    ctx->unkA4 = 0;
+    ctx->unk108 = 0;
+    ctx->unk110 = 0;
+    ctx->unk10C = 0;
+    ctx->unk112 = 0;
+    func_0056B0C8(ctx, 1);
+    ctx->flags |= 0x40000000;
+    if (ctx->anim.type != -1 && (s32)ctx->attr >= 0 && MSM_AttrForm(ctx->anim.form, 1) != 0) {
+        MSF_UpdateForm(ctx->anim.form, 0x10000000);
+    }
+    ctx->anim.phase = 0;
+    ctx->pgcur.phase = 0;
+    ctx->edcur.phase = 0;
+    ctx->slcur.phase = 0;
+    if (!(ctx->flags & 0x02000000) && ctx->regionFlag != 0) {
+        size[0] = ctx->unk1A8 + ctx->w * 2;
+        height = ctx->unk1AA + ctx->h * 2;
+        size[1] = height;
+        x = ctx->regionX;
+        y = ctx->regionY;
+        if (ctx->anim.type == -1 || (s32)ctx->attr < 0) {
+            MSF_MsgGetSizeMax(ctx->msg, ctx->text, &size[0], &size[1]);
+            size[0] += ctx->w * 2;
+            size[1] += ctx->h * 2;
+        }
+        if (ctx->regionFlag & 0x4000) {
+            x = x + ctx->regionW - size[0];
+        } else if (ctx->regionFlag & 0x2000) {
+            x += (ctx->regionW - size[0]) / 2;
+        }
+        if (ctx->regionFlag & 0x400) {
+            y = y + ctx->regionH - size[1];
+        } else if (ctx->regionFlag & 0x200) {
+            y += (ctx->regionH - size[1]) / 2;
+        }
+        ctx->posX = x + ctx->w;
+        ctx->posY = y + ctx->h;
+        if (ctx->anim.type != -1) {
+            ctx->anim.form->width = x;
+            ctx->anim.form->height = y;
+            MSF_UpdateForm(ctx->anim.form, 0x80000000);
+        }
+    }
+}
+
+/* from ovl/fmap/work/port/func_0056AF98.c */
+/* Looks up the text of a message context in its "MD2" text tables; returns the text address or 0. */
+s32 func_0056AF98(MsfMsgContext *ctx)
+{
+    MsfMsgTable *table;
+    u32 offset = 0;
+    s32 text = 0;
+    s32 index;
+    s32 i;
+
+    for (i = 0; i < ctx->listCount; i++) {
+        table = ctx->list[i];
+        if (table == NULL || table->magic != 0x32444D) {
+            continue;
+        }
+        index = FSF_BSearchSJ_asm(ctx->text, table->data + table->count * table->width, table->count);
+        if (index < 0) {
+            continue;
+        }
+        if (table->width == 1) {
+            offset = *(table->data + index);
+        } else if (table->width == 2) {
+            offset = ((u16 *)table->data)[index];
+        } else if (table->width == 4) {
+            offset = ((u32 *)table->data)[index];
+        }
+        text = (s32)((u8 *)table + offset);
+        break;
+    }
+    return text;
+}
+
+/* from ovl/fmap/work/port/func_0056B0C8.c */
+/* Resets the text output state of a message context; `reset` also restarts speed, fade and timers. */
+void func_0056B0C8(MsfMsgContext *ctx, s32 reset)
+{
+    s32 i;
+
+    ctx->unk1AC = 0;
+    ctx->flags &= 0xC2000080;
+    ctx->unk50 = 0;
+    ctx->unk52 = 0;
+    if (reset) {
+        ctx->speed = ctx->unk6C;
+        ctx->flags &= ~0x80;
+        ctx->fade = ctx->fadeIn;
+        ctx->unk53 = 0;
+        ctx->unk78 = 0;
+        for (i = 3; i >= 0; i--) {
+            ctx->speedStack[i] = 0;
+        }
+        ctx->unk68 = 0;
+    }
+    ctx->unk48 = 0;
+    if (ctx->speed < 1.0f) {
+        ctx->unk48 = 1.0f;
+    }
+    ctx->unk84 = -1;
+    ctx->unk88 = 0;
+    ctx->unk100 = 0;
+    ctx->unk9C = 0;
+    ctx->unk9E = 0;
+    ctx->unkA0 = 0;
+    ctx->unkA2 = 0;
+    ctx->markCount = 0;
+    ctx->unk8C = 0;
+    ctx->unkA8 = 0;
+}
+
+/* from ovl/fmap/work/port/func_0056B190.c */
+/* Steps the open/close animation of a message window; returns 1 while its text may be output. */
+s32 func_0056B190(MsfMsgContext *ctx)
+{
+    MsfMsgAnim *anim = &ctx->anim;
+    s32 result = 1;
+
+    if ((ctx->flags & 0x200) && anim->phase == 1) {
+        anim->phase = 2;
+    }
+    if (anim->type != -1 && (s32)ctx->attr >= 0 && anim->unk1 == 0) {
+        result = func_0056E518(ctx);
+    }
+    if (anim->unk4 != NULL) {
+        result = anim->unk4(ctx->msg, anim->phase, result);
+    }
+    if (anim->phase == 0) {
+        anim->phase = 1;
+    }
+    if (result == 1 && (ctx->flags & 0x200)) {
+        MSF_MsgOff(ctx->msg);
+        result = 0;
+    }
+    return result;
+}
+
+/* from ovl/fmap/work/port/func_0056B270.c */
+/* Parses the message script from ctx->textPtr up to the current reveal position and builds the display string. */
+void func_0056B270(MsfMsgContext *ctx)
+{
+    char *out = D_00645730;
+    s32 shown = 0;
+    s32 newline;
+    s32 stop;
+    s32 depth;
+    s32 speedSp;
+    f32 speed;
+    s32 x;
+    s32 ruby;
+    s32 base;
+    s32 width;
+    s32 len;
+    s32 limit;
+    u8 *cur;
+    u8 c;
+    s32 count;
+    s32 prevW;
+    s32 pos;
+    s32 total;
+    char *start;
+    u8 *found;
+
+    newline = 0;
+    stop = 0;
+    depth = 0;
+    speedSp = 0;
+    speed = ctx->speed;
+    x = 0;
+    ruby = 0;
+    base = 0;
+    width = 0;
+    if (ctx->flags & 0x04000000) {
+        ctx->flags &= ~0x04000000;
+        func_0056B0C8(ctx, 0);
+    }
+    if (ctx->attr & 0x02000000) {
+        u16 pad = sys_pad[0];
+
+        ctx->flags &= ~0x400000;
+        if (pad & ctx->trigger[3]) {
+            ctx->flags |= 0x400000;
+        }
+    }
+    if (ctx->flags & 0x400000) {
+        speed = ctx->speed * 8.0f;
+    }
+    if (!(ctx->flags & 0x10000000) && ctx->unk50 == 0) {
+        ctx->unk48 += speed;
+    }
+    limit = ctx->unk48;
+    if (speed == 0.0f) {
+        limit = 0xFFFF;
+    }
+    if (ctx->flags & 0x800000) {
+        limit = 0xFFFF;
+    }
+    cur = ctx->textPtr;
+    if (ctx->unk53 != 0 && (ctx->flags & 0x80)) {
+        strcpy(out, ctx->savedText);
+        out += strlen(ctx->savedText);
+        *out = '\n';
+        ctx->unk1AC = 10;
+        shown = ctx->unk8A;
+        out++;
+        newline = 1;
+        limit += shown;
+    } else {
+        ctx->unk8A = 0;
+    }
+
+    while (shown < limit) {
+        c = *cur;
+        if (c >= 0xE9) {
+            cur++;
+            switch (c) {
+            case 0xFF:
+                ctx->flags |= 0x10000000;
+                ctx->unk188 = 2;
+                ctx->unk18A = 3;
+                if (ctx->attr & 0x200000) {
+                    ctx->flags |= 0x200000;
+                }
+                stop = 1;
+                break;
+            case 0xFE:
+            put_newline:
+                *out++ = '\n';
+            next_line:
+                x = 0;
+                width = 0;
+                if (func_0056C030(ctx, cur, &newline) == 1) {
+                    break;
+                }
+            case 0xFD:
+                if (shown >= ctx->unk88) {
+                    ctx->flags |= 0x10000000;
+                    if (func_0056C980(ctx, cur, 0xFF, NULL, NULL, NULL, NULL) == 0) {
+                        break;
+                    }
+                    if (func_0056C980(ctx, cur, 0xFD, NULL, NULL, NULL, &found) == 0) {
+                        cur = found + 1;
+                    }
+                    ctx->unkA4 = cur;
+                    ctx->unk18A = 1;
+                }
+                stop = 1;
+                break;
+            case 0xFC:
+                {
+                    s32 i;
+                    len = 12;
+                    for (i = 0; i < len; i++) {
+                        out[i] = cur[i];
+                    }
+                    depth++;
+                }
+                cur += len;
+                out += len;
+                break;
+            case 0xFB:
+                {
+                    s32 i;
+                    len = 5;
+                    depth--;
+                    for (i = 0; i < len; i++) {
+                        out[i] = cur[i];
+                    }
+                }
+                cur += len;
+                out += len;
+                break;
+            case 0xFA:
+                if (speedSp < 4) {
+                    if (ctx->speedStack[speedSp] == 0.0f) {
+                        ctx->speedStack[speedSp] = ctx->speed;
+                    }
+                    speedSp++;
+                    *(u32 *)&ctx->speed = (cur[3] << 24) | (cur[2] << 16) | (cur[1] << 8) | cur[0];
+                }
+                cur += 4;
+                break;
+            case 0xF9:
+                if (speedSp > 0) {
+                    speedSp--;
+                    if (ctx->speedStack[speedSp] != 0.0f) {
+                        ctx->speed = ctx->speedStack[speedSp];
+                    }
+                }
+                break;
+            case 0xF8:
+                if (shown >= ctx->unk88) {
+                    if (ctx->unk50 == 0) {
+                        ctx->unk50 = cur[0] | (cur[1] << 8);
+                    }
+                    if (ctx->speed == 0.0f && (ctx->flags & 0xC000)) {
+                        stop = 1;
+                    } else if (--ctx->unk50 != 0) {
+                        stop = 1;
+                    } else if (ctx->markCount < 20) {
+                        ctx->marks[ctx->markCount].pos = shown;
+                        ctx->marks[ctx->markCount].wait = ctx->unkA2;
+                        ctx->unkA2 = 0;
+                        ctx->markCount++;
+                    }
+                }
+                cur += 2;
+                break;
+            case 0xF6:
+                pos = shown;
+                out = (char *)func_0056C5F0(ctx, cur, (u8 *)out, limit, ruby++, &pos, &base, &x, &width, &newline, &stop);
+                cur += 2;
+                shown = pos;
+                break;
+            case 0xF4:
+                len = 12;
+                strcpy(out, ctx->colorTag2);
+                depth++;
+                ctx->unk8D[*cur++] = shown - base;
+                out += len;
+                while (*cur != 0xF3) {
+                    c = *cur;
+                    if (c >= 0xE9) {
+                        cur++;
+                        if (c == 0xF6) {
+                            s32 pos2 = shown;
+                            out = (char *)func_0056C5F0(ctx, cur, (u8 *)out, limit, ruby++, &pos2, &base, &x, &width, &newline, &stop);
+                            cur += 2;
+                            shown = pos2;
+                        } else if (c == 0xF5) {
+                        } else if (c == 0xFC) {
+                            s32 i;
+                            len = 12;
+                            for (i = 0; i < len; i++) {
+                                out[i] = cur[i];
+                            }
+                            depth++;
+                            cur += len;
+                            out += len;
+                        } else if (c == 0xFB) {
+                            s32 i;
+                            len = 5;
+                            depth--;
+                            for (i = 0; i < len; i++) {
+                                out[i] = cur[i];
+                            }
+                            cur += len;
+                            out += len;
+                        }
+                    } else {
+                        if (stop) {
+                            break;
+                        }
+                        count = func_0056C870(ctx, cur, (u8 *)out, x, &len, &base);
+                        shown += count;
+                        prevW = func_0056C0C0(ctx, cur, count, len, &x, &width);
+                        cur += len;
+                        out += len;
+                        if ((ctx->attr & 0x10020000) == 0x10020000 && func_0056C270(ctx, cur - len, (u8 *)out, x, width) != 0) {
+                            goto put_newline;
+                        }
+                        if (ctx->attr & 0x10000000) {
+                            s32 maxW = width;
+
+
+                            if (ctx->unk8A != 0) {
+                                maxW = width + 10;
+                            }
+                            if (ctx->unk1A8 < maxW) {
+                                width = prevW;
+                                cur -= len;
+                                out -= len;
+                                goto next_line;
+                            }
+                        }
+                        if (shown >= limit) {
+                            stop = 1;
+                            break;
+                        }
+                    }
+                }
+                break;
+            case 0xF3:
+                len = 5;
+                depth--;
+                strcpy(out, "</CL>");
+                out += len;
+                if (shown >= ctx->unk88) {
+                    if (ctx->flags & 0x20000000) {
+                        ctx->flags &= ~0x20000000;
+                        if (ctx->fade != 0.0f) {
+                            ctx->unk9C = ctx->unk9E;
+                        }
+                        ctx->flags &= ~0x11000000;
+                    } else if (ctx->unk52 == 0) {
+                        s32 wait = *cur;
+
+                        ctx->unk104 = cur + 1;
+                        ctx->unk52 = wait;
+                        if ((wait & 0x7F) >= 9) {
+                            ctx->unk52 = (wait & 0x80) | 8;
+                        }
+                    }
+                    if (ctx->unk52 != 0) {
+                        ctx->unk18A = 2;
+                        if (ctx->fade != 0.0f && ctx->unk9E == 0) {
+                            ctx->unk9E = ctx->unk9C;
+                        }
+                        ctx->flags |= 0x10000000;
+                        stop = 1;
+                    }
+                }
+                cur++;
+                break;
+            case 0xF2:
+                start = out;
+                if (depth == 0) {
+                    len = 12;
+                    strcpy(out, ctx->colorTag);
+                    out += len;
+                }
+                total = 0;
+                while (*cur != 0xF1) {
+                    if (*cur == 0xF6) {
+                        cur++;
+                        out = (char *)func_0056C5F0(ctx, cur, (u8 *)out, limit, ruby++, &total, &base, &x, &width, &newline, NULL);
+                        cur += 2;
+                        if (*cur == 0xF1) {
+                            break;
+                        }
+                    }
+                    total += func_0056C870(ctx, cur, (u8 *)out, x, &len, &base);
+                    cur += len;
+                    out += len;
+                }
+                if (depth == 0) {
+                    len = 5;
+                    strcpy(out, "</CL>");
+                    out += len;
+                }
+                if (ctx->attr & 0x1000) {
+                    *out = 0;
+                    strcpy(ctx->savedText, start);
+                    ctx->flags |= 0x80;
+                }
+                shown += total;
+                limit += total;
+                ctx->unk1AC = 10;
+                ctx->unk8A = total;
+                break;
+            case 0xF0:
+                if (shown >= ctx->unk88) {
+                    *(u32 *)&ctx->fade = (cur[3] << 24) | (cur[2] << 16) | (cur[1] << 8) | cur[0];
+                    ctx->flags |= 0x8000;
+                }
+                cur += 4;
+                break;
+            case 0xEF:
+                if (shown >= ctx->unk88 && !(ctx->flags & 0xA000)) {
+                    ctx->fade = ctx->fadeIn;
+                }
+                break;
+            case 0xEE:
+                if (shown >= ctx->unk88 && ctx->unk78 == 0.0f) {
+                    *(u32 *)&ctx->unk78 = (cur[3] << 24) | (cur[2] << 16) | (cur[1] << 8) | cur[0];
+                }
+                cur += 4;
+                break;
+            case 0xED:
+                if (shown >= ctx->unk88 && (ctx->flags & 0x1000)) {
+                    ctx->unk78 = 0.0f;
+                }
+                break;
+            case 0xEC:
+                if (shown >= ctx->unk88) {
+                    u16 code = cur[0] | (cur[1] << 8);
+
+                    if (ctx->soundCallBack != NULL) {
+                        f32 oldSpeed = ctx->speed;
+
+                        if (!(ctx->flags & 0x100)) {
+                            ctx->soundCallBack(ctx->msg, ctx->text, code, 1);
+                            ctx->flags |= 0x100;
+                        }
+                        if (oldSpeed != ctx->speed) {
+                            ctx->unk48 -= oldSpeed;
+                            if (ctx->unk48 == 0.0f && ctx->speed < 1.0f) {
+                                ctx->unk48 = 1.0f;
+                            }
+                            stop = 1;
+                        }
+                        ctx->unk68 = code;
+                    }
+                } else {
+                    ctx->flags &= ~0x100;
+                }
+                cur += 2;
+                break;
+            case 0xEB:
+                if (shown >= ctx->unk88 && ctx->soundCallBack != NULL) {
+                    f32 oldSpeed = ctx->speed;
+
+                    ctx->soundCallBack(ctx->msg, ctx->text, ctx->unk68, 0);
+                    if (oldSpeed != ctx->speed) {
+                        stop = 1;
+                    }
+                }
+                break;
+            case 0xEA:
+                if (shown >= ctx->unk88) {
+                    u8 arg = *cur;
+
+                    if (ctx->pakCallBack != NULL) {
+                        ctx->pakCallBack(ctx->msg, ctx->text, arg);
+                    }
+                }
+                cur++;
+                break;
+            case 0xE9:
+                break;
+            }
+            if (shown >= limit) {
+                stop = 1;
+            }
+        } else {
+            count = func_0056C870(ctx, cur, (u8 *)out, x, &len, &base);
+            shown += count;
+            prevW = func_0056C0C0(ctx, cur, count, len, &x, &width);
+            cur += len;
+            out += len;
+            if ((ctx->attr & 0x10020000) == 0x10020000 && func_0056C270(ctx, cur - len, (u8 *)out, x, width) != 0) {
+                goto put_newline;
+            }
+            if (ctx->attr & 0x10000000) {
+                s32 maxW = width;
+
+
+                if (ctx->unk8A != 0) {
+                    maxW = width + 10;
+                }
+                if (ctx->unk1A8 < maxW) {
+                    width = prevW;
+                    cur -= len;
+                    out -= len;
+                    goto next_line;
+                }
+            }
+        }
+        if (stop == 1) {
+            break;
+        }
+    }
+    ctx->unk88 = shown;
+    *out = 0;
+    while (depth > 0) {
+        depth--;
+        strcat(out, "</CL>");
+    }
+    return;
+    /* Unreachable empty block after the return (e.g. a disabled debug macro in the original); its loop
+       notes make the compiler fill the close-tag loop's skip branch from the epilogue, as the original does. */
+    do {
+    } while (0);
+}
 
 /* from ovl/fmap/work/port/func_0056C030.c */
 /* Advances to the next text line; returns 1 while the window still has room, 0 when its line count is reached. */
@@ -23167,19 +25424,709 @@ s32 func_0056D000(MsfMsgContext *ctx, s32 code)
     return width;
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056D138);
+/* from ovl/fmap/work/port/func_0056D138.c */
+/* Draws a message window's text for this frame: prints it, fades the characters in, and places the page/end/select cursors. */
+void func_0056D138(MsfMsgContext *ctx)
+{
+    s32 base;
+    s32 lines;
+    s32 startNum;
+    s32 primCount;
+    s32 oldCamera;
+    s32 primNo;
+    s32 type;
+    u32 flags;
+    u32 attr;
+    u16 mask;
+    s16 w;
+    s16 h;
+    B3d2DDrawPrim *prim;
+    char *buf = D_00645730;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056DE90);
+    flags = ctx->flags;
+    if (flags == 0) {
+        return;
+    }
+    if (flags & 0x1000) {
+        ctx->flags = flags & ~0x1000;
+        return;
+    }
+    if (ctx->attr & 0x10000) {
+        return;
+    }
+    startNum = FSF_Get2DPrimNum(&base, NULL);
+    FSF_LoadCurrent((FsfDrawState *)ctx->drawState);
+    oldCamera = FSF_ChangeCamera(ctx->unk4);
+    if (ctx->attr & 0x2000) {
+        FSF_FlagOn(0x400);
+    }
+    if (ctx->attr & 0x80000) {
+        ((u8 (*)(s16, u16, u8))FSF_SetRegion)(0, ctx->unk1A8, 2);
+        FSF_PrintRegion(buf);
+    } else {
+        FSF_PrintPos(0, 0, buf);
+    }
+    primCount = FSF_Get2DPrimNum(&base, NULL) - startNum;
+    if (primCount != 0) {
+        /* fade the printed characters in (or out) one step */
+        if (ctx->fade != 0.0f) {
+            s32 textPos;
+            u8 *text;
+            s32 shown;
+            s32 spaces;
+            s32 alphaFrom;
+            s32 alphaTo;
+            s32 lastSpace;
+            s32 count;
+            s32 prevCount;
+            s32 i;
+            s32 j;
+            s32 code;
+            s32 delay;
+            u32 fadeFlags;
+            u32 endFlags;
+            f32 speed;
+            f32 acc;
+            f32 rate;
+            s32 line;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056E480);
+            fadeFlags = ctx->flags;
+            text = ctx->textPtr;
+            shown = 0;
+            prevCount = 0;
+            speed = ctx->speed;
+            spaces = 0;
+            alphaFrom = 0;
+            alphaTo = 0xFF;
+            lastSpace = 0;
+            if (fadeFlags & 0x4000000) {
+                text = ctx->unkA8;
+            }
+            if (fadeFlags & 0x400000) {
+                speed *= 8.0f;
+            }
+            if (fadeFlags & 0x2000) {
+                alphaTo = 0;
+                alphaFrom = 0xFF;
+            } else {
+                ctx->flags = fadeFlags | 0x4000;
+            }
+            acc = 0.0f;
+            if (speed < 1.0f) {
+                acc = 1.0f;
+            }
+            line = 0;
+            textPos = 0;
+            while (textPos < ctx->unk88) {
+                acc += speed;
+                count = (s32)acc - shown;
+                if (line == 0) {
+                    count += ctx->unk8A;
+                }
+                if (speed == 0.0f) {
+                    count = ctx->unk88;
+                }
+                if (ctx->flags & 0x2000) {
+                    count = ctx->unk88;
+                }
+                if (prevCount != 0 && (ctx->flags & 0x800000)) {
+                    if (shown >= ctx->unk100 - ctx->unk8A) {
+                        line = ctx->unkA0;
+                        if (line == 0) {
+                            line = 1;
+                        }
+                        count = ctx->unk88 - shown - ctx->unk8A;
+                    }
+                }
+                for (i = 0; i < count; i++) {
+                    if (line == 0 && i < ctx->unk8A) {
+                        continue;
+                    }
+                    code = func_0056C980(ctx, text, (textPos + i) | 0x80000000, &lines, buf, NULL, NULL);
+                    if (code == 0x20 || code == 0x8140) {
+                        spaces++;
+                        lastSpace = 1;
+                        continue;
+                    }
+                    primNo = base + startNum + textPos + i - spaces;
+                    lastSpace = 0;
+                    if (ctx->unk84 < primNo) {
+                        prim = B3D_Get2DDrawPrim(primNo);
+                        delay = ctx->unk9C + ctx->unkA2;
+                        for (j = 0; j < ctx->markCount; j++) {
+                            if (textPos + i < ctx->marks[j].pos) {
+                                delay += ctx->marks[j].wait;
+                            }
+                        }
+                        rate = 1.0 - (delay - line) / (1.0 / ctx->fade);
+                        if (rate < 0.0f) {
+                            rate = 0.0f;
+                        }
+                        if (rate > 1.0f) {
+                            rate = 1.0f;
+                        }
+                        prim->color.a = alphaFrom * rate + alphaTo * (1.0f - rate);
+                        if (prim->color.a == alphaTo) {
+                            ctx->unk84 = primNo;
+                        }
+                    }
+                }
+                textPos += count;
+                if (line == 0) {
+                    count -= ctx->unk8A;
+                }
+                shown += count;
+                prevCount = count;
+                line++;
+            }
+            if (B3D_Get2DDrawPrim(base + startNum + primCount - 1)->color.a != alphaTo ||
+                (lastSpace = ((endFlags = ctx->flags) & 0x10000000) ? 0 : lastSpace) != 0) {
+                if (ctx->unk50 == 0) {
+                    ctx->unk9C++;
+                } else {
+                    ctx->unkA2++;
+                }
+            } else {
+                ctx->flags = endFlags & ~0xC000;
+                if (endFlags & 0x2000) {
+                    ctx->flags = (ctx->flags & ~0x2000) | 0x1000;
+                }
+            }
+        }
+        FSF_SetColor(0xFF, 0xFF, 0xFF, 0xFF);
+        FSF_FlagOff(0x9400);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056E518);
+        /* page cursor */
+        if (ctx->pgcur.type == 1 && MSM_AttrForm((MsfForm *)ctx->pgcur.obj, 1) == 0) {
+            MSF_UpdateForm((MsfForm *)ctx->pgcur.obj, 0x10000000);
+        }
+        if (!(ctx->attr & 0x40000000) && ctx->pgcur.type != -1 && (ctx->unkA4 != 0 || (ctx->flags & 0x200000))) {
+            MsfPgcurAnim *cur; s16 x; s16 y;
+            cur = &ctx->pgcur;
+            primNo = base + startNum + primCount - 1;
+            prim = B3D_Get2DDrawPrim(primNo);
+            if (cur->type == 0) {
+                if (ctx->anim.type != -1) {
+                    h = ctx->fontH;
+                    if (((s8 *)&cur->unk0)[1] == 0) {
+                        w = ctx->fontWAS;
+                    } else {
+                        w = ctx->fontW;
+                    }
+                    x = ctx->anim.form->width + (ctx->anim.unk1C - w - ctx->w) - ctx->posX;
+                    y = ctx->anim.form->height + (ctx->anim.unk1E - h - ctx->h) - ctx->posY;
+                } else {
+                    x = prim->x - ctx->posX + ctx->fontW;
+                    y = prim->y - ctx->posY;
+                }
+                if (!(ctx->flags & 0x3000)) {
+                    FSF_SetFontColor(cur->color.r, cur->color.g, cur->color.b, cur->color.a);
+                    FSF_SetPriority(((FsfDrawState *)ctx->drawState)->priority);
+                    FSF_PrintPos(x, y, (const char *)cur);
+                    prim = B3D_Get2DDrawPrim(primNo + 1);
+                    if (cur->unk5 == 0) {
+                        func_0056E8E8(ctx, prim);
+                    }
+                    if (cur->phase == 0) {
+                        cur->phase = 1;
+                    }
+                }
+            } else if (cur->type == 1) {
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x10000000);
+                if (ctx->anim.type != -1) {
+                    s16 fontW;
+                    s16 fontH;
+                    fontW = ctx->fontW;
+                    fontH = ctx->fontH;
+                    x = ctx->anim.form->width + (ctx->anim.unk1C - fontW - ctx->w);
+                    y = ctx->anim.form->height + (ctx->anim.unk1E - fontH - ctx->h);
+                } else {
+                    x = prim->x + ctx->fontW;
+                    y = prim->y;
+                }
+                ((MsfForm *)cur->obj)->width = x;
+                ((MsfForm *)cur->obj)->height = y;
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x80000000);
+                if (cur->unkC != 0) {
+                    ((MsfCurCallBack)cur->unkC)(ctx->msg, cur->phase, 1);
+                    if (cur->phase == 0) {
+                        cur->phase = 1;
+                    }
+                }
+            }
+        }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056E8E8);
+        /* end cursor */
+        if (ctx->edcur.type == 1 && MSM_AttrForm((MsfForm *)ctx->edcur.obj, 1) == 0) {
+            MSF_UpdateForm((MsfForm *)ctx->edcur.obj, 0x10000000);
+        }
+        if (!(ctx->attr & 0x200800) && !(ctx->flags & 0x200) && ctx->edcur.type != -1 && ctx->unk188 == 2 &&
+            !(ctx->flags & 0x40)) {
+            MsfPgcurAnim *cur; s16 x; s16 y;
+            cur = &ctx->edcur;
+            primNo = base + startNum + primCount - 1;
+            prim = B3D_Get2DDrawPrim(primNo);
+            if (cur->type == 0) {
+                if (ctx->anim.type != -1) {
+                    h = ctx->fontH;
+                    if (((s8 *)&cur->unk0)[1] == 0) {
+                        w = ctx->fontWAS;
+                    } else {
+                        w = ctx->fontW;
+                    }
+                    x = ctx->anim.form->width + ((s16)(ctx->anim.unk1C - w + 4) - ctx->w) - ctx->posX;
+                    y = ctx->anim.form->height + ((s16)(ctx->anim.unk1E - h + 4) - ctx->h) - ctx->posY;
+                } else {
+                    x = prim->x - ctx->posX + ctx->fontW;
+                    y = prim->y - ctx->posY;
+                }
+                if (!(ctx->flags & 0x3000)) {
+                    FSF_SetFontColor(cur->color.r, cur->color.g, cur->color.b, cur->color.a);
+                    FSF_SetPriority(((FsfDrawState *)ctx->drawState)->priority);
+                    FSF_PrintPos(x, y, (const char *)cur);
+                    prim = B3D_Get2DDrawPrim(primNo + 1);
+                    if (cur->unk5 == 0) {
+                        func_0056E998(ctx, prim);
+                    }
+                    if (cur->phase == 0) {
+                        cur->phase = 1;
+                    }
+                }
+            } else if (cur->type == 1) {
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x10000000);
+                if (ctx->anim.type != -1) {
+                    s16 fontW;
+                    s16 fontH;
+                    fontW = ctx->fontW;
+                    fontH = ctx->fontH;
+                    x = ctx->anim.form->width + (ctx->anim.unk1C - fontW - ctx->w);
+                    y = ctx->anim.form->height + (ctx->anim.unk1E - fontH - ctx->h);
+                } else {
+                    x = prim->x + ctx->fontW;
+                    y = prim->y;
+                }
+                ((MsfForm *)cur->obj)->width = x;
+                ((MsfForm *)cur->obj)->height = y;
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x80000000);
+                if (cur->unkC != 0) {
+                    ((MsfCurCallBack)cur->unkC)(ctx->msg, cur->phase, 1);
+                    if (cur->phase == 0) {
+                        cur->phase = 1;
+                    }
+                }
+            }
+        }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056E998);
+        /* select cursor */
+        if (ctx->unk52 != 0 && ctx->slcur.type != -1 && !(ctx->flags & 0x3000)) {
+            MsfPgcurAnim *cur; s16 x; s16 y;
+            cur = &ctx->slcur;
+            prim = B3D_Get2DDrawPrim(base + startNum + ctx->unk8D[ctx->unk8C]);
+            type = cur->type;
+            x = prim->x - ctx->posX;
+            y = prim->y - ctx->posY;
+            if (type == 0) {
+                FSF_SetFontColor(cur->color.r, cur->color.g, cur->color.b, cur->color.a);
+                FSF_PrintPos(x - ctx->fontW, y, (const char *)cur);
+            } else if (type == 1) {
+                if (MSM_AttrForm((MsfForm *)cur->obj, 1) != 0) {
+                    MSF_UpdateForm((MsfForm *)cur->obj, 0x10000000);
+                }
+                ((MsfForm *)cur->obj)->width = prim->x;
+                ((MsfForm *)cur->obj)->height = prim->y;
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x80000000);
+                ((MsfForm *)cur->obj)->elems->unkC = ctx->anim.form->elems->unkC - (f32)(ctx->w * 2) - x + 2.0f;
+                ((MsfForm *)cur->obj)->elems->unk10 = ctx->fontH;
+                MSF_Update2D(((MsfForm *)cur->obj)->elems, 0x80000000);
+                if (cur->unk5 == 0) {
+                    func_0056EA50(ctx, prim);
+                }
+                if (cur->phase == 0) {
+                    cur->phase = type;
+                }
+            }
+        }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056EA50);
+        attr = ctx->attr;
+        mask = (attr & 0x10000000) ? 0x1000 : 0;
+        if (attr & 0x40000) {
+            mask |= 0x6000;
+        }
+        if (attr & 0x2000) {
+            mask |= 0x400;
+        }
+        FSF_FlagOn(mask);
+    }
+    FSF_ChangeCamera(oldCamera);
+}
+
+/* from ovl/fmap/work/port/func_0056DE90.c */
+/* Per-frame input handling of a message window: skip/close, page advance and choice selection. */
+void func_0056DE90(MsfMsgContext *ctx)
+{
+    s32 locked = 0;
+    s32 trig = sys_padTrig[0];
+    s32 repeat = sys_padRepeat[0];
+    f32 speed;
+    s32 i;
+    s32 mask;
+    s32 count;
+    s32 prevKey;
+    s32 nextKey;
+
+    speed = ctx->speed;
+    if (ctx->flags & 0x400000) {
+        speed *= 8.0f;
+    }
+    if ((ctx->flags & 0x10000000) && speed == 0.0f && !(ctx->flags & 0x01000000)) {
+        ctx->flags |= 0x01000000;
+        return;
+    }
+    if (!(ctx->attr & 0x20000000)) {
+        repeat = 0;
+        trig = 0;
+    }
+    for (i = 0; i < 9; i++) {
+        mask = 1 << i;
+        if (ctx->unk114 & mask) {
+            trig |= ctx->trigger[i];
+            repeat |= ctx->trigger[i];
+        }
+    }
+    if (ctx->unk188 == 1 && (trig & ctx->trigger[2]) && (s32)speed < ctx->unk88 - ctx->unk8A
+        && ctx->unkA4 == 0 && ctx->unk52 == 0 && !(ctx->flags & 0x800000)) {
+        ctx->flags |= 0x800000;
+        ctx->unk100 = ctx->unk88;
+        ctx->unkA0 = ctx->unk9C;
+    }
+    if ((ctx->attr & 0x100000) && (ctx->flags & 0x6000)) {
+        locked = 1;
+        repeat = 0;
+        trig = 0;
+    }
+    if ((ctx->flags & 0x2800) == 0x800) {
+        ctx->flags &= ~0x800;
+        if (ctx->attr & 0x400000) {
+            goto stop;
+        }
+        if (ctx->anim.type != -1) {
+            ctx->flags |= 0x200;
+            return;
+        }
+        goto off;
+    }
+    if (ctx->unk188 == 2) {
+        if (ctx->flags & 0x100000) {
+            ctx->flags &= ~0x100000;
+        } else {
+            if (!locked && ctx->autoTrigger[1][1] != 0) {
+                if (--ctx->autoTrigger[1][1] == 0) {
+                    ctx->autoTrigger[1][1] = ctx->autoTrigger[1][0];
+                    trig |= ctx->trigger[1];
+                }
+            }
+            if (!(trig & ctx->trigger[1])) {
+                goto page;
+            }
+            if (!(ctx->attr & 0x400)) {
+                SNDDRV_StartSound(0x13C);
+            }
+        }
+        if (ctx->attr & 0x400000) {
+            goto stop;
+        }
+        if (func_0056E480(ctx, 0x800) != 0) {
+            return;
+        }
+        if (ctx->anim.type != -1) {
+            ctx->flags |= 0x200;
+            return;
+        }
+    off:
+        MSF_MsgOff(ctx->msg);
+        return;
+    stop:
+        ctx->unk188 = 0;
+        ctx->unk18A = 3;
+        return;
+    }
+page:
+    if ((ctx->flags & 0x2400) == 0x400) {
+        ctx->flags &= ~0x400;
+        goto nextText;
+    }
+    if (ctx->unkA4 != 0) {
+        if (ctx->flags & 0x08000000) {
+            goto prevText;
+        }
+        if (ctx->flags & 0x100000) {
+            ctx->flags &= ~0x100000;
+        } else {
+            if (!locked && ctx->autoTrigger[0][1] != 0) {
+                if (--ctx->autoTrigger[0][1] == 0) {
+                    ctx->autoTrigger[0][1] = ctx->autoTrigger[0][0];
+                    trig |= ctx->trigger[0];
+                }
+            }
+            if (!(trig & ctx->trigger[0])) {
+                goto select;
+            }
+            if (!(ctx->attr & 0x400)) {
+                SNDDRV_StartSound(0x13C);
+            }
+        }
+        if (ctx->unk112 != 0) {
+        prevText:
+            ctx->flags = (ctx->flags & 0xEEFFFFFF) | 0x08000000;
+            ctx->textPtr = ctx->unk108;
+            ctx->unk88 -= ctx->unk110;
+            ctx->unk48 -= ctx->unk10C;
+            ctx->unk112--;
+            ctx->unk108 = 0;
+        } else {
+            if (func_0056E480(ctx, 0x400) == 1) {
+                return;
+            }
+        nextText:
+            ctx->unkA8 = ctx->textPtr;
+            ctx->textPtr = ctx->unkA4;
+            ctx->unk53++;
+            ctx->flags |= 0x04000000;
+        }
+        ctx->unkA4 = 0;
+        ctx->unk18A = 0;
+        ctx->pgcur.phase = 0;
+    }
+select:
+    if (ctx->unk52 != 0) {
+        count = ctx->unk52 & 0x7F;
+        if (ctx->unk52 < 0) {
+            prevKey = ctx->trigger[4];
+            nextKey = ctx->trigger[5];
+        } else {
+            prevKey = ctx->trigger[6];
+            nextKey = ctx->trigger[7];
+        }
+        if (repeat & (prevKey | nextKey)) {
+            if (!(ctx->attr & 0x400)) {
+                SNDDRV_StartSound(0xFC);
+            }
+            if (repeat & prevKey) {
+                ctx->unk8C += count - 1;
+            } else {
+                ctx->unk8C++;
+            }
+            ctx->unk8C %= count;
+        }
+        if (trig & ctx->trigger[8]) {
+            if (!(ctx->attr & 0x400)) {
+                SNDDRV_StartSound(0xFD);
+            }
+            if (ctx->selectCallBack != 0) {
+                ctx->selectCallBack(ctx->msg, ctx->text, ctx->unk8C);
+            }
+            ctx->unk52 = 0;
+            ctx->flags |= 0x20000040;
+            ctx->unk18A = 0;
+            if (count >= ctx->lines) {
+                ctx->flags |= 0x100000;
+            } else if (func_0056C980(ctx, ctx->unk104, 0xFD, 0, 0, 0, 0) == 0
+                       || func_0056C980(ctx, ctx->unk104, 0xFF, 0, 0, 0, 0) == 0) {
+                ctx->flags |= 0x100000;
+            }
+            ctx->slcur.phase = 0;
+            if (ctx->slcur.type == 1 && MSM_AttrForm((MsfForm *)ctx->slcur.obj, 1) == 0) {
+                MSF_UpdateForm((MsfForm *)ctx->slcur.obj, 0x10000000);
+            }
+        }
+    }
+}
+
+/* from ovl/fmap/work/port/func_0056E480.c */
+/* Starts closing a message window (fade-out) unless it is already closing; returns 1 when started. */
+s32 func_0056E480(MsfMsgContext *ctx, s32 flag)
+{
+    if ((ctx->attr & 0x4000) || ctx->unk78 != 0.0f) {
+        if (!(ctx->flags & 0x6000)) {
+            ctx->flags |= 0x2000 | flag;
+            if (ctx->unk78 == 0.0f) {
+                ctx->fade = ctx->fadeOut;
+            } else {
+                ctx->fade = ctx->unk78;
+            }
+            ctx->unk9C = 0;
+            ctx->unk9E = 0;
+            ctx->unkA0 = 0;
+            ctx->unkA2 = 0;
+            ctx->markCount = 0;
+            ctx->unk84 = -1;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* from ovl/fmap/work/port/func_0056E518.c */
+/* Open animation of a message window: places the window form (aligned in its region) and fades/slides it in; returns 1 when done. */
+s32 func_0056E518(MsfMsgContext *ctx)
+{
+    MsfMsgAnim *anim = &ctx->anim;
+    MsfFormElem *elem;
+    s32 done = 1;
+    s32 dx;
+    s32 dy;
+    s16 restW;
+    s16 restH;
+    s32 alpha;
+    f32 fade;
+    f32 inv;
+    f32 x;
+    f32 y;
+    s32 i;
+
+    switch (anim->phase) {
+    case 0:
+        if (ctx->flags & 0x02000000) {
+            anim->fade = 0.0f;
+            break;
+        }
+        if (ctx->attr & 0x800000) {
+            MSF_MsgGetSizeMax(ctx->msg, ctx->text, &anim->unk1C, &anim->unk1E);
+            anim->unk1C += ctx->w * 2;
+            anim->unk1E += ctx->h * 2;
+            if (ctx->regionFlag != 0) {
+                dx = 0;
+                dy = 0;
+                restW = ctx->unk1A8 + ctx->w * 2 - anim->unk1C;
+                restH = ctx->unk1AA + ctx->h * 2 - anim->unk1E;
+                if (ctx->regionFlag & 0x4000) {
+                    dx = restW;
+                } else if (ctx->regionFlag & 0x2000) {
+                    dx = restW / 2;
+                }
+                if (ctx->regionFlag & 0x400) {
+                    dy = ctx->unk1AA + ctx->h * 2 - ctx->regionH / 3;
+                    dy += 0xC;
+                    if (ctx->regionY + ctx->regionH < anim->form->height + (u16)anim->unk1E + dy) {
+                        dy = restH;
+                    }
+                } else if (ctx->regionFlag & 0x200) {
+                    dy = restH / 2;
+                }
+                anim->form->width += dx;
+                anim->form->height += dy;
+                MSF_UpdateForm(anim->form, 0x80000000);
+                ctx->posX += dx;
+                ctx->posY += dy;
+            }
+        } else {
+            anim->unk1C = ctx->unk1A8 + ctx->w * 2;
+            anim->unk1E = ctx->unk1AA + ctx->h * 2;
+        }
+        anim->fade = 1.0f;
+        for (i = 0; i < 4; i++) {
+            anim->form->elems->colors[i].a = anim->form->parts->alpha;
+        }
+        anim->form->elems->unkC = 0;
+        anim->form->elems->unk10 = 0;
+    case 1:
+        if (anim->fade != 0.0f) {
+            elem = anim->form->elems;
+            anim->fade -= 0.1f;
+            if (anim->fade < 0.00001f) {
+                anim->fade = 0.0f;
+                ctx->flags |= 0x02000000;
+            }
+            fade = anim->fade;
+            inv = 1.0f - fade;
+            x = elem->unkC * fade + (u16)anim->unk1C * inv;
+            y = elem->unk10 * fade + (u16)anim->unk1E * inv;
+            elem->unk10 = y;
+            elem->unkC = x;
+            MSF_Update2D(elem, 0x80000000);
+            if (anim->fade > 0.2f) {
+                done = 0;
+            }
+        }
+        break;
+    case 2:
+        alpha = anim->form->elems->colors[0].a;
+        alpha -= 0x30;
+        done = 0;
+        if (alpha < 0) {
+            alpha = 0;
+            done = 1;
+        }
+        for (i = 0; i < 4; i++) {
+            anim->form->elems->colors[i].a = alpha;
+        }
+        break;
+    }
+    return done;
+}
+
+/* from ovl/fmap/work/port/func_0056E8E8.c */
+/* Page cursor animation: bobs the cursor prim up and down along a sine wave. */
+void func_0056E8E8(MsfMsgContext *ctx, B3d2DDrawPrim *prim)
+{
+    MsfPgcurAnim *cur = &ctx->pgcur;
+
+    switch (cur->phase) {
+    case 0:
+        cur->amp = 2;
+        cur->speed = 0.1963495f;
+        cur->frame = 0;
+    case 1:
+        prim->y += cur->amp * sinf(cur->speed * cur->frame++);
+        break;
+    case 2:
+        break;
+    }
+}
+
+/* from ovl/fmap/work/port/func_0056E998.c */
+/* End cursor animation: pulses the cursor prim's alpha along a cosine wave. */
+void func_0056E998(MsfMsgContext *ctx, B3d2DDrawPrim *prim)
+{
+    MsfPgcurAnim *cur = &ctx->edcur;
+
+    switch (cur->phase) {
+    case 0:
+        cur->amp = 0x60;
+        cur->speed = 0.1963495f;
+        cur->frame = 0;
+    case 1:
+        prim->color.a = (s32)(cur->amp - cur->amp * cosf(cur->speed * cur->frame++)) + 0x3F;
+        break;
+    case 2:
+        break;
+    }
+}
+
+/* from ovl/fmap/work/port/func_0056EA50.c */
+/* Select cursor animation: pulses the alpha of the cursor form's vertex colors along a cosine wave. */
+void func_0056EA50(MsfMsgContext *ctx, B3d2DDrawPrim *prim)
+{
+    MsfPgcurAnim *cur = &ctx->slcur;
+    MsfColor *colors;
+    s32 alpha;
+    s32 i;
+
+    switch (cur->phase) {
+    case 0:
+        cur->amp = 0x60;
+        cur->speed = 0.09817475f;
+        cur->frame = 0;
+    case 1:
+        alpha = (s32)(cur->amp - cur->amp * cosf(cur->speed * cur->frame++)) + 0x3F;
+        for (i = 0; i < 4; i++) {
+            ((MsfForm *)cur->obj)->elems->colors[i].a = alpha;
+        }
+        break;
+    case 2:
+        break;
+    }
+}
 
 /* from ovl/fmap/work/port/EVPF_PakStart.c */
 /* Builds the mouth-shape table of a message (one mouth/open nibble pair per character) and starts it for a character. */
@@ -23342,11 +26289,72 @@ void EVPF_PachiCharaFaceStart(s32 charaNo, s32 wait, s32 face, s32 code)
     }
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", EVPF_PachiCharaSleep);
+/* from ovl/fmap/work/port/EVPF_PachiCharaSleep.c */
+/* Puts a character's blink/face animation to sleep (sleep != 0, for `time`) or wakes it up. */
+void EVPF_PachiCharaSleep(s32 charaNo, s32 time, s32 sleep)
+{
+    EvpfPachiWork *work;
+    s32 i;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", EVPF_PachiCharaGetStat);
+    if (D_00589ED4 != NULL) {
+        work = (EvpfPachiWork *)D_00589ED4->state;
+        for (i = 0; i < 12; i++) {
+            if (charaNo == work->chara[i].charaNo) {
+                if (sleep != 0) {
+                    if (work->face[i].flags & 0x4000) {
+                        return;
+                    }
+                    work->face[i].wait = time;
+                    work->face[i].flags |= 0x8000;
+                } else {
+                    work->face[i].state = 5;
+                    work->face[i].flags &= 0x3FFF;
+                }
+                return;
+            }
+        }
+    }
+}
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", EVPF_PachiGetHandle);
+/* from ovl/fmap/work/port/EVPF_PachiCharaGetStat.c */
+/* Returns whether a character's face animation is busy (1 also when the character is not found). */
+s32 EVPF_PachiCharaGetStat(s32 charaNo)
+{
+    EvpfPachiWork *work;
+    s32 i;
+    s32 busy;
+
+    if (D_00589ED4 == NULL) {
+        return 1;
+    }
+    work = (EvpfPachiWork *)D_00589ED4->state;
+    for (i = 0; i < 12; i++) {
+        if (charaNo == work->chara[i].charaNo) {
+            busy = work->face[i].flags & 0x4000;
+            return busy != 0;
+        }
+    }
+    return 1;
+}
+
+/* from ovl/fmap/work/port/EVPF_PachiGetHandle.c */
+/* Returns the face-animation handle of a character, or -1. */
+s32 EVPF_PachiGetHandle(s32 charaNo)
+{
+    EvpfPachiWork *work;
+    s32 i;
+
+    if (D_00589ED4 == NULL) {
+        return -1;
+    }
+    work = (EvpfPachiWork *)D_00589ED4->state;
+    for (i = 0; i < 12; i++) {
+        if (charaNo == work->chara[i].charaNo) {
+            return work->face[i].faceNo;
+        }
+    }
+    return -1;
+}
 
 INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_0056F338);
 
@@ -23358,7 +26366,43 @@ INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00570110);
 
 INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00570300);
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_005703A8);
+/* from ovl/fmap/work/port/func_005703A8.c */
+/* Decodes key `key` of a character's face animation: a rotation (B3dQuat) or a position (B3dV3d), or NULL. */
+void *func_005703A8(s32 charaNo, s32 key)
+{
+    EvpfPachiWork *work;
+    EvpfPachiKey *entry;
+    u8 *anim;
+    s16 *value;
+    s32 i;
+
+    work = (EvpfPachiWork *)D_00589ED4->state;
+    for (i = 0; i < 12; i++) {
+        if (charaNo == work->chara[i].charaNo) {
+            anim = (u8 *)work->face[i].face;
+            if (anim == NULL) {
+                return NULL;
+            }
+            entry = (EvpfPachiKey *)(anim + (key * 8 + 0x10));
+            value = (s16 *)(anim + entry->offset + entry->index * 2);
+            if (entry->isPos == 0) {
+                /* the original set the quaternion through a do { } while (0) macro */
+                do {
+                    D_00645C00.real = value[4] * (1.0f / 16384.0f);
+                    D_00645C00.imag.x = value[1] * (1.0f / 16384.0f);
+                    D_00645C00.imag.y = value[2] * (1.0f / 16384.0f);
+                    D_00645C00.imag.z = value[3] * (1.0f / 16384.0f);
+                } while (0);
+                return &D_00645C00;
+            }
+            D_00645C10.x = value[1] * (1.0f / 16384.0f);
+            D_00645C10.y = value[2] * (1.0f / 16384.0f);
+            D_00645C10.z = value[3] * (1.0f / 16384.0f);
+            return &D_00645C10;
+        }
+    }
+    return NULL;
+}
 
 INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_005704F8);
 
