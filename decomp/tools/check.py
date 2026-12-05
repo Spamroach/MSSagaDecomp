@@ -53,6 +53,8 @@ LIBGCC_LAYOUT = {
     'emov': [('runtime.c', 0x00524110)],
     'sub': [('runtime.c', 0x006A4BA0), ('dp.c', 0x006A4CC8),
             ('fp.c', 0x006A59C0), ('muldi3.c', 0x006A65A0)],
+    'sento': [('runtime.c', 0x0058E288), ('dp.c', 0x0058E3B0),
+              ('fp.c', 0x0058F0A8), ('muldi3.c', 0x0058FC88)],
     'title': [('runtime.c', 0x0052D190), ('dp.c', 0x0052D2B8),
               ('fp.c', 0x0052DFB0), ('muldi3.c', 0x0052EB90)],
 }
