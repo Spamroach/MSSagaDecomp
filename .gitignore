@@ -43,3 +43,5 @@ analysis/screens/
 /decomp/**/work/*/esc_*/scratch/
 # Native PC-port prototype: kept local until the decompilation is finished.
 /native/
+# Earlier static-recompilation experiment: local only, not part of this repository.
+/recomp/

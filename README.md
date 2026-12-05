@@ -41,7 +41,9 @@ Claude does the decompilation in scheduled multi-agent runs ([runbook](decomp/SC
 ## Repository layout
 
 - [`decomp/`](decomp/) - the decompilation: C sources for the main executable (`decomp/src/`) and the eight overlay modules (`decomp/ovl/*/src/`), shared headers, and the tools that verify and merge them.
-- [`recomp/`](recomp/), [`tools/`](tools/), [`patches/`](patches/), [`analysis/`](analysis/) - an earlier static-recompilation experiment and its analysis tooling. It is kept for reference and is not the goal of this project.
+- [`tools/`](tools/), [`analysis/`](analysis/), [`patches/`](patches/) - disc extraction and decompression scripts, symbol lists and analysis notes from earlier reverse-engineering work. The decompilation uses the symbol list and some of the scripts.
+
+The native PC port will be a separate project built from this source once the decompilation is finished.
 
 ## Working with the source
 
