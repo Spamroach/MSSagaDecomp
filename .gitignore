@@ -41,3 +41,5 @@ analysis/screens/
 /decomp/**/work/port/
 # Scheduled-run state and per-batch escalation scratch.
 /decomp/**/work/*/esc_*/scratch/
+# Native PC-port prototype: kept local until the decompilation is finished.
+/native/
