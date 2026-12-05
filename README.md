@@ -48,3 +48,11 @@ The native PC port will be a separate project built from this source once the de
 ## Working with the source
 
 Start with the [decompilation guide](decomp/README.md) for the compiler setup and the commands to check a routine or verify a merged source file. The [shared headers](decomp/include/) define types used across the game, and the [symbol list](analysis/main_symbols.txt) maps known names to addresses in the original executable.
+
+## Licence
+
+The project's own work (tools, scripts, build setup, notes and documentation) is released under the [MIT License](LICENSE).
+
+*MS Saga: A New Dawn* and its code, characters and assets belong to their respective owners. The C sources under `decomp/src/` and `decomp/ovl/` are a reconstruction of the game's code, published for preservation, study and interoperability; the MIT License does not grant any rights to the game itself. This repository contains no game data, and you need your own copy of the disc to build or verify anything.
+
+The floating-point and startup sources in `decomp/libgcc/` come from GCC and keep their own licence (see [`decomp/libgcc/COPYING`](decomp/libgcc/COPYING)).
