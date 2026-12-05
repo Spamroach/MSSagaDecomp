@@ -61,7 +61,7 @@ Run every command from `decomp/` with `py -3`.
 6a. **README.** Update the progress table in the repository's top-level `README.md` (section
    "Decompilation progress") from `PROGRESS.md`: per-module verified functions, left, code-bytes percent,
    the totals, and the commit/date line. Keep the rest of the README as it is.
-6b. **Commit and push.** From the repository root (`..`): `git add -A` (the `.gitignore` keeps game data,
+6b. **Commit and push.** From the repository root (`..`): stage only what the run produced, by path (`git add NOTES.md README.md decomp`), never `git add -A` or `git add .` (on 2026-12-05 `-A` published an unrelated untracked folder by mistake); then check `git status --short` for staged files you did not expect. Formerly: `git add -A` (the `.gitignore` keeps game data,
    compilers, build output and regenerated files out; check `git status --short` shows only source,
    scripts and documentation, and that nothing new is larger than about 1 MB), then
    `git -c user.name="Spamroach" -c user.email="Spamroach@users.noreply.github.com" commit -m "<message>"`
