@@ -21510,7 +21510,1023 @@ void func_0054EDA8(u8 no)
     D_005E1118--;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0054FAC0);
+/* from ovl/sento/work/q0082/esc_alloc/func_0054FAC0.c */
+/* Technique performance action: runs the technique's script (motions, effects, cameras, light fades,
+ * damage numbers, model visibility) until it waits, then advances the light fades and the unit motions;
+ * on the script's end it unlinks its action node. */
+void func_0054FAC0(u8 no)
+{
+    u8 order[11];
+    u8 mikata[6];
+    u8 teki[5];
+    B3dV3d pos;
+    B3dRGBA cur;
+    s32 end;
+    u8 unit;
+    u8 target;
+    u8 tech;
+    u8 scene;
+    GlbRec116D8 *techRec;
+    SentoActResult *result;
+    SesActionNode *node;
+    SesCutinAnim *anim;
+    SesLightFade *fade;
+    SesUnitEffect *cutin;
+    SesUnitEffect *effect;
+    SesModelEntry *entry;
+    SesActionNode *prev;
+    GlbRec1BAE8 *teki_ms;
+    SesB3dModel *model;
+    SesB3dModel *weapon;
+    B3dV3d *mpos;
+    B3dChunkHeader *modelData;
+    B3dChunkHeader *animData;
+    s32 handle;
+    void *addr;
+    u8 zeroType;
+    s32 k;
+    s32 mikataSide;
+    s32 count;
+    s32 total;
+    s32 state;
+    s16 frames;
+    f32 fframes;
+    u8 n;
+    u8 m;
+    u8 t;
+    u8 i;
+    u8 a;
+    u8 b;
+    u8 tmp;
+    u8 id;
+    u8 op;
+    u8 arg0;
+    u8 arg1;
+    u8 arg2;
+    u8 arg3;
+    u8 arg4;
+    u8 motion;
+    u8 delay;
+    u8 idx;
+    u8 kind;
+    u8 hold;
+    s32 hit;
+
+    node = &D_005E1188[no];
+    tech = node->unk6;
+    unit = node->unit;
+    D_005E0EA0 += sesPlaySpeed;
+    target = node->target;
+    techRec = &GLB_DATA->unk116D8[tech];
+    result = actionResult;
+    end = 0;
+    fade = &D_005E0E48;
+    cutin = &D_005DEC28;
+    if (tech == 0x42) {
+        scene = 4;
+    } else {
+        scene = tech - 0x28;
+    }
+    for (k = 0; k < 8; k++, result++) {
+        if (result->chara[0] == unit) {
+            break;
+        }
+    }
+    if (D_005E0EA4 > 0.0f) {
+        D_005E0EA4 -= sesPlaySpeed;
+    }
+    while (D_005E0EA4 <= 0.0f && end == 0) {
+        /* shuffle the living units and split them into allies and enemies */
+        n = 0;
+        for (i = 0; i < 11; i++) {
+            order[i] = 0xFF;
+            if (!(D_005E1C78[i] & 1)) {
+                order[n++] = i;
+            }
+        }
+        for (n = 0; n < 20;) {
+            a = ((RND_Godo0() >> 8) * 11) >> 24;
+            b = ((RND_Godo0() >> 8) * 11) >> 24;
+            if (a != b) {
+                tmp = order[a];
+                n++;
+                order[a] = order[b];
+                order[b] = tmp;
+            }
+        }
+        t = 0;
+        m = 0;
+        for (i = 0; i < 11; i++) {
+            id = order[i];
+            if (id != 0xFF) {
+                if (id < 6) {
+                    mikata[m++] = id;
+                } else {
+                    teki[t++] = id;
+                }
+            }
+        }
+        for (; m < 6; m++) {
+            mikata[m] = 0xFF;
+        }
+        for (; t < 5; t++) {
+            teki[t] = 0xFF;
+        }
+
+        op = *D_005E0E9C++;
+        switch (op) {
+        case 0: /* start: show only the user, open the technique name window */
+        {
+            s32 msgArg;
+
+            arg0 = *D_005E0E9C++;
+            if (arg0 != 0) {
+                break;
+            }
+            arg0 = unit < 6;
+            if (arg0) {
+                for (i = 0; i < 6; i++) {
+                    effect = &D_005DE7D8[i];
+                    entry = &D_005DF058[i];
+                    if (entry->modelID == 0xFFFFFFFF) {
+                        continue;
+                    }
+                    model = (SesB3dModel *)B3D_GetModel(entry->modelID);
+                    weapon = (SesB3dModel *)B3D_GetModel(D_005DEFB8[i]);
+                    if (i == unit) {
+                        mpos = &model->matrix->pos;
+                        mpos->x = D_005950C0[1].x;
+                        mpos->y = D_005950C0[1].y;
+                        mpos->z = D_005950C0[1].z;
+                        B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                        mpos = &weapon->matrix->pos;
+                        mpos->x = D_005950C0[1].x;
+                        mpos->y = D_005950C0[1].y;
+                        mpos->z = D_005950C0[1].z;
+                        B3D_MatrixUpdate((B3dMatrix *)weapon->matrix);
+                        if (effect->unkA != 0xFF) {
+                            SES_ClearModelCallback(i, effect->unkA);
+                        }
+                        effect->unk9 = 1;
+                        effect->unkA = SES_SetModelCallback(i, (SesModelCallback)func_0053EE98);
+                    } else {
+                        model->unkE &= ~1;
+                        weapon->unkE &= ~1;
+                        SEF_WeaponEraseCustomMS(i, 0);
+                        func_0053EB28(i, 2);
+                        if ((effect->flags & 1) && effect->effect[0] != 0xFF) {
+                            SEF_FuncDelete(effect->effect[0]);
+                            effect->effect[0] = 0xFF;
+                            effect->flags |= 0x80;
+                        }
+                        if ((effect->flags & 2) && effect->effect[1] != 0xFF) {
+                            SEF_FuncDelete(effect->effect[1]);
+                            effect->effect[1] = 0xFF;
+                            effect->flags |= 0x80;
+                        }
+                        if ((effect->flags & 4) && effect->effect[2] != 0xFF) {
+                            SEF_FuncDelete(effect->effect[2]);
+                            effect->effect[2] = 0xFF;
+                            effect->flags |= 0x80;
+                        }
+                    }
+                }
+            } else {
+                for (i = 6; i < 11; i++) {
+                    entry = &D_005DF058[i];
+                    effect = &D_005DE7D8[i];
+                    if ((D_005E1C78[i] & 1) && !(D_005E1C78[i] & 2)) {
+                        continue;
+                    }
+                    model = (SesB3dModel *)B3D_GetModel(entry->modelID);
+                    weapon = (SesB3dModel *)B3D_GetModel(D_005DEFB8[i]);
+                    if (i == unit) {
+                        mpos = &model->matrix->pos;
+                        mpos->x = D_005950C0[8].x;
+                        mpos->y = D_005950C0[8].y;
+                        mpos->z = D_005950C0[8].z;
+                        B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+                        mpos = &weapon->matrix->pos;
+                        mpos->x = D_005950C0[8].x;
+                        mpos->y = D_005950C0[8].y;
+                        mpos->z = D_005950C0[8].z;
+                        B3D_MatrixUpdate((B3dMatrix *)weapon->matrix);
+                        if (effect->unkA != 0xFF) {
+                            SES_ClearModelCallback(i, effect->unkA);
+                        }
+                        effect->unk9 = 8;
+                        effect->unkA = SES_SetModelCallback(i, (SesModelCallback)func_0053EE98);
+                    } else {
+                        model->unkE &= ~1;
+                        weapon->unkE &= ~1;
+                        SEF_WeaponEraseCustomMS(i, 0);
+                        func_0053EB28(i, 2);
+                        if ((effect->flags & 1) && effect->effect[0] != 0xFF) {
+                            SEF_FuncDelete(effect->effect[0]);
+                            effect->effect[0] = 0xFF;
+                            effect->flags |= 0x80;
+                        }
+                        if ((effect->flags & 2) && effect->effect[1] != 0xFF) {
+                            SEF_FuncDelete(effect->effect[1]);
+                            effect->effect[1] = 0xFF;
+                            effect->flags |= 0x80;
+                        }
+                        if ((effect->flags & 4) && effect->effect[2] != 0xFF) {
+                            SEF_FuncDelete(effect->effect[2]);
+                            effect->effect[2] = 0xFF;
+                            effect->flags |= 0x80;
+                        }
+                    }
+                }
+            }
+            msgArg = tech;
+            INFOW_Open(0x5B, &msgArg);
+            fade->unk0 = 0;
+            fade->modelFrames = 0.0f;
+            fade->bgFrames = 0.0f;
+            fade->modelColor = SEB_GetModelLightColor();
+            fade->bgColor = SEB_GetBgLightColor();
+            if (arg0) {
+                SNTZENEIW_ChangeTP(unit, D_005DFD28[node->entryNo].unk18);
+            }
+            result = actionResult;
+            for (k = 0; k < 8; k++, result++) {
+                if (result->chara[0] == unit) {
+                    break;
+                }
+            }
+            D_005E1C89 = k;
+            break;
+        }
+        case 1: /* cut-in model */
+            arg0 = *D_005E0E9C++;
+            idx = scene * 2;
+            if (arg0 == 1) {
+                idx |= 1;
+            }
+            anim = &D_0059C930[idx];
+            if (arg0 == 0) {
+                handle = FIFO_GetHandle(DISC_GetFifoId(anim->fileNo));
+                modelData = func_00553510(FIFO_GetAddress(handle), 0);
+                animData = func_00553510(FIFO_GetAddress(handle), 1);
+                frames = anim->frames;
+                arg0 = unit < 6;
+                if (arg0) {
+                    pos.x = D_005950C0[1].x;
+                    pos.y = D_005950C0[1].y;
+                    pos.z = D_005950C0[1].z;
+                } else {
+                    pos.x = D_005950C0[8].x;
+                    pos.y = D_005950C0[8].y;
+                    pos.z = D_005950C0[8].z;
+                }
+            } else {
+                frames = anim->frames;
+                if (frames < 0) {
+                    break;
+                }
+                handle = FIFO_GetHandle(DISC_GetFifoId(anim->fileNo));
+                modelData = func_00553510(FIFO_GetAddress(handle), 0);
+                animData = func_00553510(FIFO_GetAddress(handle), 1);
+                if (target < 6) {
+                    pos.x = D_005950C0[1].x;
+                    pos.y = D_005950C0[1].y;
+                    pos.z = D_005950C0[1].z;
+                } else {
+                    pos.x = D_005950C0[8].x;
+                    pos.y = D_005950C0[8].y;
+                    pos.z = D_005950C0[8].z;
+                }
+            }
+            if (frames < 0) {
+                break;
+            }
+            arg0 = unit < 6;
+            B3D_SetModel(modelData, -1, 0x16);
+            B3D_SetAnimation(animData, 0x23);
+            model = (SesB3dModel *)B3D_GetModel(0x16);
+            model->unk8 = 0;
+            model->unkE = 3;
+            mpos = &model->matrix->pos;
+            mpos->x = pos.x;
+            mpos->y = pos.y;
+            mpos->z = pos.z;
+            B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+            if (arg0) {
+                B3D_RotateObject(model->matrix, &D_005950A8, &D_00595098, 0.5f, 0);
+            }
+            fframes = frames;
+            model->unk54 = (s32)func_00536B58;
+            for (k = 19; k >= 0; k--) {
+                D_005DE788[k] = NULL;
+            }
+            model->time = 0;
+            model->unk28 = 0x23;
+            model->duration = B3D_GetAnimationDuration(0x23);
+            model->speed = 1.0f;
+            model->unk34 = 0;
+            cutin->unk18 = fframes;
+            cutin->unk0 |= 1;
+            cutin->unk10 = model->duration / fframes;
+            cutin->unk24 = 1;
+            cutin->unk14 = 0;
+            cutin->unk1C = 0;
+            break;
+        case 2: /* end of the script */
+            arg0 = *D_005E0E9C++;
+            if (arg0 == 0) {
+                D_005E0E9C = D_00599BC8[scene * 2 + 1];
+                D_005E0EA4 = D_005E0EA0 = 0.0f;
+                for (i = 0; i < 11; i++) {
+                    D_005E0EA8[i] = 0;
+                }
+            } else {
+                func_0053C930(D_005DFD28[node->entryNo - 1].unit, 0, 1, 0xFF);
+                INFOW_Close();
+            }
+            if (cutin->unk0 & 1) {
+                B3D_DelModel(0x16);
+                B3D_DelAnimation(0x23);
+                cutin->unk0 = 0;
+            }
+            end = 1;
+            break;
+        case 3: /* unit arg1 */
+            arg0 = *D_005E0E9C++;
+            arg1 = *D_005E0E9C++;
+            arg2 = *D_005E0E9C++;
+            arg3 = *D_005E0E9C++;
+            if (arg0 == 0) {
+                arg0 = unit < 6;
+                if (arg0 || func_0053D8D8(unit) != 2) {
+                    if (arg1 < 0x12 || arg1 > 0x14) {
+                        if (arg1 >= 0x28 && arg1 < 0x48) {
+                            SEF_WeaponEraseCustomMS(unit, 0);
+                        } else if (arg1 == 0xFF) {
+                            arg1 = func_0053D9F8(unit, result->unk10, 0);
+                            if (func_0053D988(result->unk10) == 1) {
+                                SEF_WeaponDispChange(unit, GLB_DATA->unk22FC[result->unk10 & 0x7FFF].unk20, 1, 1, 1);
+                            }
+                        }
+                    }
+                    func_0053C930(unit, arg1, arg2, arg3);
+                    D_005E0EA8[unit] = 1;
+                } else {
+                    if (arg1 == 0xFF) {
+                        teki_ms = &GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[unit - 6].unk0].unk2];
+                        zeroType = teki_ms->unk22[0].type == 0;
+                        for (k = 0; k < 6; k++) {
+                            if (teki_ms->unk22[k].part == result->unk10) {
+                                break;
+                            }
+                        }
+                        arg1 = k + 14 - zeroType;
+                    }
+                    func_0053C930(unit, arg1, arg2, arg3);
+                    D_005E0EA8[unit] = 1;
+                }
+            } else if (techRec->unk1B == 0) {
+                if (target < 6 || func_0053D8D8(target) != 2) {
+                    /* damage motions 0x12-0x14 stay as they are for normal units */
+                    if (arg1 >= 0x12 && arg1 <= 0x14) {
+                        if (arg1 == 0x13) {
+                            arg1 = 0x13;
+                        }
+                    }
+                } else if (arg1 == 0x13) {
+                    arg1 = 6;
+                }
+                func_0053C930(target, arg1, arg2, arg3);
+                D_005E0EA8[target] = 1;
+            } else {
+                delay = 0;
+                if (target < 6) {
+                    for (i = 0; i < 6; i++) {
+                        id = i;
+                        if (arg0 == 2) {
+                            id = mikata[i];
+                        }
+                        if (id == 0xFF || (D_005E1C78[id] & 1)) {
+                            continue;
+                        }
+                        /* damage motions 0x12-0x14 stay as they are for allies */
+                        if (arg1 >= 0x12 && arg1 <= 0x14) {
+                            if (id == unit) {
+                                id = unit;
+                            }
+                        }
+                        func_0053C930(id, arg1, arg2, delay);
+                        delay += arg3;
+                        D_005E0EA8[id] = 1;
+                    }
+                } else {
+                    for (i = 6; i < 11; i++) {
+                        id = i;
+                        if (arg0 == 2) {
+                            id = teki[i - 6];
+                        }
+                        if (id == 0xFF || (D_005E1C78[id] & 1)) {
+                            continue;
+                        }
+                        motion = arg1;
+                        if (func_0053D8D8(id) != 2) {
+                            /* damage motions 0x12-0x14 stay as they are for normal enemies */
+                            if (arg1 >= 0x12 && arg1 <= 0x14) {
+                                if (id == unit) {
+                                    id = unit;
+                                }
+                            }
+                        } else if (arg1 == 0x12) { /* boss: damage motion 0x12 becomes 5 */
+                            motion = 5;
+                        }
+                        func_0053C930(id, motion, arg2, delay);
+                        delay += arg3;
+                        D_005E0EA8[id] = 1;
+                    }
+                }
+            }
+            break;
+        case 4: /* effect */
+            arg0 = *D_005E0E9C++;
+            arg1 = *D_005E0E9C++;
+            arg2 = *D_005E0E9C++;
+            arg3 = *D_005E0E9C++;
+            arg4 = *D_005E0E9C++;
+            if (arg0 == 0) {
+                SEF_FuncRgst(arg1, unit, unit, 0, 0, arg2, arg3);
+            } else if (techRec->unk1B == 0) {
+                if (arg1 == 6) {
+                    func_0053E4B0(target, unit, 6, arg4, arg3);
+                } else {
+                    SEF_FuncRgst(arg1, target, unit, 0, 0, arg2, arg3);
+                }
+            } else {
+                delay = arg2;
+                if (target < 6) {
+                    if (arg1 == 7) {
+                        func_0053EA20(unit, target, 7, arg2, arg3);
+                    } else if (arg1 == 0x42) {
+                        SEF_FuncRgst(0x42, target, unit, 0, 0, arg2, arg3);
+                    } else {
+                        for (i = 0; i < 6; i++) {
+                            id = i;
+                            if (arg0 == 2) {
+                                id = mikata[i];
+                            }
+                            if (id == 0xFF || (D_005E1C78[id] & 1)) {
+                                continue;
+                            }
+                            if (arg1 == 6) {
+                                func_0053E4B0(id, id, 6, delay, arg3);
+                            } else {
+                                SEF_FuncRgst(arg1, id, id, 0, 0, delay, arg3);
+                            }
+                            delay += arg4;
+                        }
+                    }
+                } else {
+                    if (arg1 == 7) {
+                        func_0053EA20(unit, target, 7, arg2, arg3);
+                    } else if (arg1 == 0x42) {
+                        SEF_FuncRgst(0x42, target, unit, 0, 0, arg2, arg3);
+                    } else {
+                        for (i = 6; i < 11; i++) {
+                            id = i;
+                            if (arg0 == 2) {
+                                id = teki[i - 6];
+                            }
+                            if (id == 0xFF || (D_005E1C78[id] & 1)) {
+                                continue;
+                            }
+                            if (arg1 == 6) {
+                                func_0053E4B0(id, id, 6, delay, arg3);
+                            } else {
+                                SEF_FuncRgst(arg1, id, id, 0, 0, delay, arg3);
+                            }
+                            delay += arg4;
+                        }
+                    }
+                }
+            }
+            break;
+        case 5: /* camera */
+            arg0 = *D_005E0E9C++;
+            arg1 = *D_005E0E9C++;
+            if (arg0 == 0) {
+                arg0 = unit < 6;
+                if (arg0) {
+                    SEC_StartEnshutsuCamera(arg1, unit, target, node->unk6, 0);
+                } else {
+                    SEC_StartEnshutsuCamera(arg1, unit, target, node->unk6, 0);
+                }
+            } else if (arg0 == 1) {
+                if (techRec->unk1B == 0) {
+                    if (target < 6) {
+                        SEC_StartEnshutsuCamera(arg1, target, target, node->unk6, 0);
+                    } else {
+                        SEC_StartEnshutsuCamera(arg1, target, target, node->unk6, 0);
+                    }
+                } else if (target < 6) {
+                    SEC_StartEnshutsuCamera(arg1, target, 0xB, node->unk6, 0);
+                } else {
+                    SEC_StartEnshutsuCamera(arg1, target, 0xC, node->unk6, 0);
+                }
+            } else if (arg0 == 3) {
+                arg0 = unit < 6;
+                if (arg0) {
+                    SEC_StartEnshutsuCamera(arg1, unit, 0xB, node->unk6, 0);
+                } else {
+                    SEC_StartEnshutsuCamera(arg1, unit, 0xC, node->unk6, 0);
+                }
+            }
+            break;
+        case 6: /* voice: waits until the voice data is registered */
+            D_005E0E9C += 2;
+            if (D_005E0EB8[0].id >= 0xE3 && D_005E0EB8[0].id <= 0xE7 && D_005E0EB8[0].owner == unit) {
+                addr = FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[0].id))));
+                if (SNDDRV_RegistSndData_USR(D_005E0EB8[0].id, (u32)addr, 0) == 0) {
+                    SNDDRV_StartSound(D_005E0EB8[0].id);
+                } else {
+                    D_005E0E9C -= 3;
+                    goto wait;
+                }
+            } else if (D_005E0EB8[1].id >= 0xE3 && D_005E0EB8[1].id <= 0xE7 && D_005E0EB8[1].owner == unit) {
+                addr = FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(SNDDRV_GetFileId(D_005E0EB8[1].id))));
+                if (SNDDRV_RegistSndData_USR(D_005E0EB8[1].id, (u32)addr, 0) == 0) {
+                    SNDDRV_StartSound(D_005E0EB8[1].id);
+                } else {
+                    D_005E0E9C -= 3;
+                    goto wait;
+                }
+            }
+            break;
+        case 7: /* model light color */
+            arg0 = *D_005E0E9C++;
+            arg1 = *D_005E0E9C++;
+            arg2 = *D_005E0E9C++;
+            arg3 = *D_005E0E9C++;
+            SEB_SetModelLightColor(arg0, arg1, arg2, arg3);
+            break;
+        case 8: /* model light fade to a color */
+            arg0 = *D_005E0E9C++;
+            arg1 = *D_005E0E9C++;
+            arg2 = *D_005E0E9C++;
+            arg3 = *D_005E0E9C++;
+            arg4 = *D_005E0E9C++;
+            cur = SEB_GetModelLightColor();
+            fade->modelCur[0] = cur.r;
+            fade->modelCur[1] = cur.g;
+            fade->modelCur[2] = cur.b;
+            fade->modelCur[3] = cur.a;
+            fade->modelStep[0] = (arg0 - fade->modelCur[0]) / arg4;
+            fade->modelStep[1] = (arg1 - fade->modelCur[1]) / arg4;
+            fade->modelStep[2] = (arg2 - fade->modelCur[2]) / arg4;
+            fade->modelStep[3] = (arg3 - fade->modelCur[3]) / arg4;
+            fade->modelFrames = arg4;
+            break;
+        case 9: /* model light fade back to the saved color */
+            arg0 = *D_005E0E9C++;
+            cur = SEB_GetModelLightColor();
+            fade->modelCur[0] = cur.r;
+            fade->modelCur[1] = cur.g;
+            fade->modelCur[2] = cur.b;
+            fade->modelCur[3] = cur.a;
+            fade->modelStep[0] = (fade->modelColor.r - fade->modelCur[0]) / arg0;
+            fade->modelStep[1] = (fade->modelColor.g - fade->modelCur[1]) / arg0;
+            fade->modelStep[2] = (fade->modelColor.b - fade->modelCur[2]) / arg0;
+            fade->modelStep[3] = (fade->modelColor.a - fade->modelCur[3]) / arg0;
+            fade->modelFrames = arg0;
+            break;
+        case 10: /* background light fade to a color */
+            arg0 = *D_005E0E9C++;
+            arg1 = *D_005E0E9C++;
+            arg2 = *D_005E0E9C++;
+            arg3 = *D_005E0E9C++;
+            arg4 = *D_005E0E9C++;
+            cur = SEB_GetBgLightColor();
+            fade->bgCur[0] = cur.r;
+            fade->bgCur[1] = cur.g;
+            fade->bgCur[2] = cur.b;
+            fade->bgCur[3] = cur.a;
+            fade->bgStep[0] = (arg0 - fade->bgCur[0]) / arg4;
+            fade->bgStep[1] = (arg1 - fade->bgCur[1]) / arg4;
+            fade->bgStep[2] = (arg2 - fade->bgCur[2]) / arg4;
+            fade->bgStep[3] = (arg3 - fade->bgCur[3]) / arg4;
+            fade->bgFrames = arg4;
+            break;
+        case 11: /* background light fade back to the saved color */
+            arg0 = *D_005E0E9C++;
+            cur = SEB_GetBgLightColor();
+            fade->bgCur[0] = cur.r;
+            fade->bgCur[1] = cur.g;
+            fade->bgCur[2] = cur.b;
+            fade->bgCur[3] = cur.a;
+            fade->bgStep[0] = (fade->bgColor.r - fade->bgCur[0]) / arg0;
+            fade->bgStep[1] = (fade->bgColor.g - fade->bgCur[1]) / arg0;
+            fade->bgStep[2] = (fade->bgColor.b - fade->bgCur[2]) / arg0;
+            fade->bgStep[3] = (fade->bgColor.a - fade->bgCur[3]) / arg0;
+            fade->bgFrames = arg0;
+            break;
+        case 12: /* blur on */
+            arg0 = *D_005E0E9C++;
+            SWEF_BlurStart(arg0);
+            break;
+        case 13: /* blur off: waits until the blur has stopped */
+            arg0 = *D_005E0E9C++;
+            if (SWEF_BlurStop(arg0) == 0) {
+                D_005E0E9C -= 2;
+                goto wait;
+            }
+            break;
+        case 14: /* damage numbers */
+            arg0 = *D_005E0E9C++;
+            arg1 = *D_005E0E9C++;
+            count = 0;
+            total = 0;
+            result = &actionResult[D_005E1C89];
+            if (arg0 == 0) {
+                SesEnshutsuEntry *info = D_005DFD28;
+                s32 *table = &info->unkC;
+                s32 *damage = table + node->entryNo * 10;
+
+                if (*damage == 10000) {
+                    SEF_DamageNumDisp(unit, 4, 0, 0, 0);
+                } else if (*damage == 20000) {
+                    SEF_DamageNumDisp(unit, 2, 0, 0, 0);
+                } else if (D_005E0CE0[unit] == 2) {
+                    SEF_DamageNumDisp(unit, 1, 0, 0, 0);
+                } else {
+                    SEF_DamageNumDisp(unit, 0x4000, *damage, 0, 0);
+                }
+            } else if (techRec->unk1B == 0) {
+                s32 *table = result->unk174[0];
+                s32 *damage = table + target * 12;
+
+                if (*damage == 10000) {
+                    SEF_DamageNumDisp(target, 4, 0, 0, 0);
+                } else if (*damage == 20000) {
+                    SEF_DamageNumDisp(target, 2, 0, 0, 0);
+                } else if (D_005E0CE0[target] == 2) {
+                    SEF_DamageNumDisp(target, 1, 0, 0, 0);
+                } else {
+                    hit = result->hit[target][0];
+                    if (hit == 14 || hit == 19) {
+                        SEF_DamageNumDisp(target, 0, *damage, 0, 0);
+                        count = 1;
+                        total = *damage;
+                    } else {
+                        SEF_DamageNumDisp(target, 0x4000, *damage, 0, 0);
+                        count = 1;
+                        total = *damage;
+                    }
+                }
+                if (target < 6) {
+                    SNTZENEIW_ChangeHP(target, result->hp[target][0]);
+                } else {
+                    SNTANALYSEW_SetEnemyHP(target, result->hp[target][0]);
+                }
+            } else {
+                delay = 0;
+                if (target < 6) {
+                    for (i = 0; i < 6; i++) {
+                        s32 offset;
+                        s32 *table;
+                        s32 *damage;
+
+                        id = i;
+                        if (arg0 == 2) {
+                            id = mikata[i];
+                        }
+                        if (id == 0xFF || (D_005E1C78[id] & 1)) {
+                            continue;
+                        }
+                        offset = id * 0x30;
+                        table = result->unk174[0];
+                        damage = (s32 *)((u8 *)table + offset);
+                        if (*damage == 10000) {
+                            SEF_DamageNumDisp(id, 4, 0, delay, 0);
+                        } else if (*damage == 20000) {
+                            SEF_DamageNumDisp(id, 2, 0, delay, 0);
+                        } else if (D_005E0CE0[id] == 2) {
+                            SEF_DamageNumDisp(id, 1, 0, delay, 0);
+                        } else {
+                            hit = result->hit[id][0];
+                            if (hit == 14 || hit == 19) {
+                                SEF_DamageNumDisp(id, 0, *damage, 0, 0);
+                                count++;
+                                total += *damage;
+                            } else {
+                                SEF_DamageNumDisp(id, 0x4000, *damage, delay, 0);
+                                count++;
+                                total += *damage;
+                            }
+                        }
+                        delay += arg1;
+                        SNTZENEIW_ChangeHP(id, result->hp[id][0]);
+                    }
+                } else {
+                    for (i = 6; i < 11; i++) {
+                        s32 offset;
+                        s32 *table;
+                        s32 *damage;
+
+                        id = i;
+                        if (arg0 == 2) {
+                            id = teki[i - 6];
+                        }
+                        if (id == 0xFF || (D_005E1C78[id] & 1)) {
+                            continue;
+                        }
+                        offset = id * 0x30;
+                        table = result->unk174[0];
+                        damage = (s32 *)((u8 *)table + offset);
+                        if (*damage == 10000) {
+                            SEF_DamageNumDisp(id, 4, 0, delay, 0);
+                        } else if (*damage == 20000) {
+                            SEF_DamageNumDisp(id, 2, 0, delay, 0);
+                        } else if (D_005E0CE0[id] == 2) {
+                            SEF_DamageNumDisp(id, 1, 0, delay, 0);
+                        } else {
+                            hit = result->hit[id][0];
+                            if (hit == 14 || hit == 19) {
+                                SEF_DamageNumDisp(id, 0, *damage, 0, 0);
+                                count++;
+                                total += *damage;
+                            } else {
+                                SEF_DamageNumDisp(id, 0x4000, *damage, delay, 0);
+                                count++;
+                                total += *damage;
+                            }
+                        }
+                        delay += arg1;
+                        SNTANALYSEW_SetEnemyHP(id, result->hp[id][0]);
+                    }
+                }
+            }
+            if (count == 1) {
+                INFOW_Open(-1, NULL);
+                INFOW_SetDamageMessage(0, total);
+            } else if (count >= 2) {
+                INFOW_Open(-1, NULL);
+                INFOW_SetDamageMessage(1, total / count);
+            }
+            break;
+        case 15: /* hide models */
+            arg0 = *D_005E0E9C++;
+            if (arg0 == 0) {
+                entry = &D_005DF058[unit];
+                model = (SesB3dModel *)B3D_GetModel(entry->modelID);
+                model->unkE &= ~1;
+                weapon = (SesB3dModel *)B3D_GetModel(D_005DEFB8[unit]);
+                weapon->unkE &= ~1;
+                SEF_WeaponEraseCustomMS(unit, 0);
+                func_0053EB28(unit, 2);
+            } else if (techRec->unk1B == 0) {
+                entry = &D_005DF058[target];
+                model = (SesB3dModel *)B3D_GetModel(entry->modelID);
+                model->unkE &= ~1;
+                weapon = (SesB3dModel *)B3D_GetModel(D_005DEFB8[target]);
+                weapon->unkE &= ~1;
+                SEF_WeaponEraseCustomMS(target, 0);
+                func_0053EB28(target, 2);
+            } else {
+                arg0 = unit < 6;
+                if (arg0) {
+                    for (i = 6; i < 11; i++) {
+                        if (!(D_005E1C78[i] & 1)) {
+                            entry = &D_005DF058[i];
+                            model = (SesB3dModel *)B3D_GetModel(entry->modelID);
+                            model->unkE &= ~1;
+                            weapon = (SesB3dModel *)B3D_GetModel(D_005DEFB8[i]);
+                            weapon->unkE &= ~1;
+                            SEF_WeaponEraseCustomMS(i, 0);
+                            func_0053EB28(i, 2);
+                        }
+                    }
+                } else {
+                    for (i = 0; i < 6; i++) {
+                        entry = &D_005DF058[i];
+                        if (entry->modelID != 0xFFFFFFFF) {
+                            model = (SesB3dModel *)B3D_GetModel(entry->modelID);
+                            model->unkE &= ~1;
+                            weapon = (SesB3dModel *)B3D_GetModel(D_005DEFB8[i]);
+                            weapon->unkE &= ~1;
+                            SEF_WeaponEraseCustomMS(i, 0);
+                            func_0053EB28(i, 2);
+                        }
+                    }
+                }
+            }
+            break;
+        case 16: /* show models */
+            arg0 = *D_005E0E9C++;
+            if (arg0 == 0) {
+                arg0 = unit < 6;
+                entry = &D_005DF058[unit];
+                model = (SesB3dModel *)B3D_GetModel(entry->modelID);
+                model->unkE |= 1;
+                weapon = (SesB3dModel *)B3D_GetModel(D_005DEFB8[unit]);
+                weapon->unkE |= 1;
+                for (k = 0; k < 6; k++) {
+                    if (GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[unit]].unk0].unk22[k].type == 0) {
+                        SEF_WeaponDispChange(unit, GLB_DATA->unk22FC[GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[unit]].unk0].unk22[k].part].unk20, 1, 0, 1);
+                        break;
+                    }
+                }
+                if (arg0) {
+                    if (D_005E1C78[unit] & 1) {
+                        func_0053EB28(unit, 0);
+                    } else {
+                        func_0053EB28(unit, 1);
+                    }
+                } else if (!(D_005E1C78[unit] & 1) || func_0053D8D8(unit) != 0) {
+                    func_0053EB28(unit, 1);
+                } else if ((D_005E1C78[unit] & 2) && func_0053D8D8(unit) == 0) {
+                    func_0053EB28(unit, 0);
+                }
+            } else if (techRec->unk1B == 0) {
+                mikataSide = target < 6;
+                entry = &D_005DF058[target];
+                model = (SesB3dModel *)B3D_GetModel(entry->modelID);
+                model->unkE |= 1;
+                weapon = (SesB3dModel *)B3D_GetModel(D_005DEFB8[target]);
+                weapon->unkE |= 1;
+                if (mikataSide) {
+                    for (k = 0; k < 6; k++) {
+                        if (GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[target]].unk0].unk22[k].type == 0) {
+                            SEF_WeaponDispChange(target, GLB_DATA->unk22FC[GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[target]].unk0].unk22[k].part].unk20, 1, 0, 1);
+                            break;
+                        }
+                    }
+                } else if (func_0053D8D8(target) != 2) {
+                    for (k = 0; k < 6; k++) {
+                        if (GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[target - 6].unk0].unk2].unk22[k].type == 0) {
+                            SEF_WeaponDispChange(target, GLB_DATA->unk22FC[GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[target - 6].unk0].unk2].unk22[k].part].unk20, 1, 0, 1);
+                            break;
+                        }
+                    }
+                }
+                if (mikataSide) {
+                    if (D_005E1C78[target] & 1) {
+                        func_0053EB28(target, 0);
+                    } else {
+                        func_0053EB28(target, 1);
+                    }
+                } else if (!(D_005E1C78[target] & 1) || func_0053D8D8(target) != 0) {
+                    func_0053EB28(target, 1);
+                } else if ((D_005E1C78[target] & 2) && func_0053D8D8(target) == 0) {
+                    func_0053EB28(target, 0);
+                }
+            } else {
+                arg0 = unit < 6;
+                if (arg0) {
+                    for (i = 6; i < 11; i++) {
+                        if ((D_005E1C78[i] & 1) && !(D_005E1C78[i] & 2)) {
+                            continue;
+                        }
+                        entry = &D_005DF058[i];
+                        model = (SesB3dModel *)B3D_GetModel(entry->modelID);
+                        model->unkE |= 1;
+                        weapon = (SesB3dModel *)B3D_GetModel(D_005DEFB8[i]);
+                        weapon->unkE |= 1;
+                        if (func_0053D8D8(i) != 2) {
+                            for (k = 0; k < 6; k++) {
+                                if (GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[i - 6].unk0].unk2].unk22[k].type == 0) {
+                                    SEF_WeaponDispChange(i, GLB_DATA->unk22FC[GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[i - 6].unk0].unk2].unk22[k].part].unk20, 1, 0, 1);
+                                    break;
+                                }
+                            }
+                        }
+                        if (!(D_005E1C78[i] & 1) || func_0053D8D8(i) != 0) {
+                            func_0053EB28(i, 1);
+                        } else if ((D_005E1C78[i] & 2) && func_0053D8D8(i) == 0) {
+                            func_0053EB28(i, 0);
+                        }
+                    }
+                } else {
+                    for (i = 0; i < 6; i++) {
+                        entry = &D_005DF058[i];
+                        if (entry->modelID == 0xFFFFFFFF) {
+                            continue;
+                        }
+                        model = (SesB3dModel *)B3D_GetModel(entry->modelID);
+                        model->unkE |= 1;
+                        weapon = (SesB3dModel *)B3D_GetModel(D_005DEFB8[i]);
+                        weapon->unkE |= 1;
+                        for (k = 0; k < 6; k++) {
+                            if (GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[i]].unk0].unk22[k].type == 0) {
+                                SEF_WeaponDispChange(i, GLB_DATA->unk22FC[GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[i]].unk0].unk22[k].part].unk20, 1, 0, 1);
+                                break;
+                            }
+                        }
+                        if (D_005E1C78[i] & 1) {
+                            func_0053EB28(i, 0);
+                        } else {
+                            func_0053EB28(i, 1);
+                        }
+                    }
+                }
+            }
+            break;
+        case 17: /* model node display */
+            arg0 = *D_005E0E9C++;
+            arg1 = *D_005E0E9C++;
+            arg2 = *D_005E0E9C++;
+            if (arg0 == 0) {
+                B3D_ModelSetNodeDisp(D_005DF058[unit].modelID, arg2, arg1);
+            } else if (techRec->unk1B == 0) {
+                B3D_ModelSetNodeDisp(D_005DF058[target].modelID, arg2, arg1);
+            } else if (unit < 6) {
+                for (i = 6; i < 11; i++) {
+                    if (!(D_005E1C78[i] & 1)) {
+                        B3D_ModelSetNodeDisp(D_005DF058[i].modelID, arg2, arg1);
+                    }
+                }
+            } else {
+                for (i = 0; i < 6; i++) {
+                    if (!(D_005E1C78[i] & 1)) {
+                        B3D_ModelSetNodeDisp(D_005DF058[i].modelID, arg2, arg1);
+                    }
+                }
+            }
+            break;
+        case 18: /* wait */
+            D_005E0EA4 = *D_005E0E9C++;
+            break;
+        }
+    }
+wait:
+    if (fade->modelFrames > 0.0f) {
+        fade->modelCur[0] += fade->modelStep[0] * sesPlaySpeed;
+        fade->modelCur[1] += fade->modelStep[1] * sesPlaySpeed;
+        fade->modelCur[2] += fade->modelStep[2] * sesPlaySpeed;
+        fade->modelCur[3] += fade->modelStep[3] * sesPlaySpeed;
+        SEB_SetModelLightColor((s32)fade->modelCur[0], (s32)fade->modelCur[1],
+                               (s32)fade->modelCur[2], (s32)fade->modelCur[3]);
+        fade->modelFrames -= sesPlaySpeed;
+    }
+    if (fade->bgFrames > 0.0f) {
+        fade->bgCur[0] += fade->bgStep[0] * sesPlaySpeed;
+        fade->bgCur[1] += fade->bgStep[1] * sesPlaySpeed;
+        fade->bgCur[2] += fade->bgStep[2] * sesPlaySpeed;
+        fade->bgCur[3] += fade->bgStep[3] * sesPlaySpeed;
+        SEB_SetBgLightColor((s32)fade->bgCur[0], (s32)fade->bgCur[1],
+                            (s32)fade->bgCur[2], (s32)fade->bgCur[3]);
+        fade->bgFrames -= sesPlaySpeed;
+    }
+    for (i = 0; i < 11; i++) {
+        if ((D_005E1C78[i] & 1) || D_005E0EA8[i] == 0) {
+            continue;
+        }
+        hold = 0;
+        if (i == unit) {
+            hold = 1;
+        }
+        state = func_0053D788(i, hold, 1, 0xFF);
+        if (state != 2 || D_005E0EA8[i] != 1) {
+            continue;
+        }
+        kind = D_005E0CE0[i];
+        if (kind == 1) {
+            if (i < 6 || func_0053D8D8(i) != 2) {
+                func_0053C930(i, 9, 1, 0xFF);
+            } else {
+                func_0053C930(i, 2, 1, 0xFF);
+            }
+            D_005E0EA8[i] = 0;
+        } else if (kind == 2) {
+            if (i < 6 || func_0053D8D8(i) != 2) {
+                func_0053C930(i, 12, 1, 0xFF);
+            } else {
+                func_0053C930(i, 2, 1, 0xFF);
+            }
+            D_005E0EA8[i] = 0;
+        } else {
+            func_0053C930(i, 0, 1, 0xFF);
+        }
+    }
+    if (end == 1) {
+        D_005E1120[no] = D_005E111A;
+        D_005E111A = no;
+        if (D_005E1119 == no) {
+            if (node->next != 0xFF) {
+                D_005E1119 = node->next;
+            } else {
+                D_005E1119 = 0xFF;
+            }
+        } else {
+            prev = &D_005E1188[D_005E1119];
+            for (;;) {
+                if (prev->next == no) {
+                    prev->next = node->next;
+                    break;
+                }
+                prev = &D_005E1188[prev->next];
+            }
+        }
+        D_005E1118--;
+    }
+}
 
 /* from ovl/sento/work/q0038/func_005528B0.c */
 /* End of a fighting action node: waits for the node's frames and its ADX voice, resets the units'
@@ -31409,89 +32425,2059 @@ void *SEF_GetWorkPtr(u8 no)
     return FIFO_GetAddress(no + 1);
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SEF_WeaponDispCustomMS);
+/* from ovl/sento/work/q0084/SEF_WeaponDispCustomMS.c */
+/* Loads (custom) or reuses (kakuto) a unit's weapon model and joints it to the unit's model. */
+void SEF_WeaponDispCustomMS(u8 unit, u16 weapon, u8 disp, u8 type, u8 mode)
+{
+    SefRec5F01F0 *rec;
+    B3dModel *model;
+    s32 index;
+    s32 offset;
+    u16 texFile;
+    u16 modelFile;
+    u32 color;
+    s32 node;
+    s32 alphaNode;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SEF_WeaponDispChange);
+    rec = &D_005F01F0[unit];
+    if (weapon == 0xFFFF) {
+        return;
+    }
+    if (type) {
+        if ((rec->unk0 & 0x10) && rec->unk4 == weapon) {
+            return;
+        }
+        offset = 0x1B8;
+        if (disp) {
+            offset = 0;
+        }
+        index = weapon + offset;
+        alphaNode = 0x64;
+        texFile = D_005A3680[index].texFile;
+        rec->unkC = B3D_SetTextureDictionary(FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(texFile))), unit + 0x109);
+        modelFile = D_005A3680[index].modelFile;
+        rec->unk8 = B3D_SetModel(FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(modelFile))), rec->unkC, unit + 0x68);
+        FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(texFile)));
+        FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(texFile)));
+        FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(modelFile)));
+        FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(modelFile)));
+        node = D_005A4778[index];
+        rec->unk0 = (rec->unk0 & 0xE7) | 0x10;
+    } else {
+        if (rec->unk0 & 8) {
+            return;
+        }
+        if (SES_KakutoFileLoadCheck(weapon + 0x19C) != 1) {
+            rec->unk8 = 0xFFFF;
+            rec->unk4 = 0xFFFF;
+            return;
+        }
+        rec->unk8 = unit + 0x22;
+        node = D_005A4778[weapon];
+        color = GLB_DATA->unkBFA8[weapon].unk14 >> 5;
+        if (color != 7) {
+            B3D_ModelSetMaterialColorInFrame((s32)&D_005A49B8[color], 7, unit + 0x22, 0x98);
+        }
+        alphaNode = 0x65;
+        rec->unk0 = (rec->unk0 & 0xE7) | 8;
+    }
+    model = B3D_GetModel(rec->unk8);
+    model->unkE = 1;
+    model->unk8 = 0;
+    B3D_JointModel(SES_GetModelID(unit), rec->unk8, node, node);
+    if (!mode) {
+        rec->unk10 = 4;
+        rec->unk0 |= 2;
+        B3D_ModelSetNodeAlpha(rec->unk8, alphaNode, 1);
+        B3D_ModelSetMaterialAlpha(0, rec->unk8, -1);
+    }
+    rec->unk1 = node;
+    rec->unk4 = weapon;
+    rec->unk0 |= 1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SEF_WeaponEraseCustomMS);
+/* from ovl/sento/work/q0084/SEF_WeaponDispChange.c */
+/* Switches a unit's displayed weapon: queues a fade change if one is shown, else erases and redisplays it. */
+void SEF_WeaponDispChange(u8 unit, u16 weapon, u8 disp, u8 type, u8 mode)
+{
+    SefRec5F01F0 *rec;
+    u8 flags;
+    u8 erase;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SEF_WeaponChangeEnemyMS);
+    rec = &D_005F01F0[unit];
+    if ((rec->unk0 & 0x18) && !mode) {
+        flags = rec->unk0 | 4;
+        rec->unk6 = weapon;
+        rec->unk2 = type;
+        rec->unk10 = 4;
+        rec->unk0 = flags;
+        if (flags & 8) {
+            if (rec->unk4 != 0xFFFF) {
+                B3D_ModelSetNodeAlpha(rec->unk8, 0x65, 1);
+            }
+        } else if (flags & 0x10) {
+            if (rec->unk4 != 0xFFFF) {
+                B3D_ModelSetNodeAlpha(rec->unk8, 0x64, 1);
+            }
+        }
+        return;
+    }
+    erase = 0xFF;
+    if (!type) {
+        if (rec->unk0 & 0x10) {
+            erase = 1;
+        }
+    } else if (rec->unk0 & 8) {
+        erase = 0;
+    } else if (rec->unk0 & 0x10) {
+        if (rec->unk4 != weapon) {
+            erase = 1;
+        }
+    }
+    if (erase != 0xFF) {
+        SEF_WeaponEraseCustomMS(unit, erase);
+    }
+    SEF_WeaponDispCustomMS(unit, weapon, disp, type, mode);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SEF_WeaponEraseEnemyMS);
+/* from ovl/sento/work/q0084/SEF_WeaponEraseCustomMS.c */
+/* Detaches a unit's weapon model; type nonzero deletes it and its textures, zero only hides it. */
+void SEF_WeaponEraseCustomMS(u8 unit, u8 type)
+{
+    SefRec5F01F0 *rec;
+    B3dModel *model;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SEF_SetWeaponLocasDispCB);
+    rec = &D_005F01F0[unit];
+    if (!(rec->unk0 & 1)) {
+        return;
+    }
+    if (rec->unk8 != 0xFFFF) {
+        B3D_RemoveChildModel(rec->unk8);
+        if (type) {
+            B3D_DelModel(rec->unk8);
+            B3D_DelTextureDictionary(rec->unkC);
+        } else if (rec->unk8 != 0xFFFF) {
+            model = B3D_GetModel(rec->unk8);
+            model->unkE &= 0xFFFE;
+        }
+    }
+    rec->unk4 = 0xFFFF;
+    rec->unk0 &= 0xE6;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SEF_WeaponLocasDispStart);
+/* from ovl/sento/work/q0084/SEF_WeaponChangeEnemyMS.c */
+/* Swaps which of an enemy MS's two weapon nodes (0x64/0x65) is shown, via material alpha. */
+void SEF_WeaponChangeEnemyMS(u8 unit, u16 second)
+{
+    u8 color[4];
+    s32 hideNode;
+    s32 showNode;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SEF_WeaponLocasDispEnd);
+    if (!second) {
+        hideNode = 0x65;
+        showNode = 0x64;
+    } else {
+        hideNode = 0x64;
+        showNode = 0x65;
+    }
+    color[3] = 0xFF;
+    B3D_ModelSetMaterialColorInFrame((s32)color, 8, SES_GetModelID(unit), hideNode);
+    color[0] = 0xFF;
+    color[1] = 0;
+    color[2] = 0;
+    color[3] = 0;
+    B3D_ModelSetMaterialColorInFrame((s32)color, 0xF, SES_GetModelID(unit), showNode);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SEF_DamageNumDisp);
+/* from ovl/sento/work/q0084/SEF_WeaponEraseEnemyMS.c */
+/* Hides the currently shown weapon node of an enemy MS by clearing its material alpha. */
+void SEF_WeaponEraseEnemyMS(u8 unit, u16 second)
+{
+    u8 color[4];
+    s32 node;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005739C0);
+    node = !second ? 0x65 : 0x64;
+    color[3] = 0;
+    B3D_ModelSetMaterialColorInFrame((s32)color, 8, SES_GetModelID(unit), node);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00573B48);
+/* from ovl/sento/work/q0084/SEF_SetWeaponLocasDispCB.c */
+/* Installs the weapon locus (trail) display callback on a unit's model. */
+void SEF_SetWeaponLocasDispCB(u8 unit)
+{
+    SES_SetModelCallback(unit, func_00573BC8);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00573B68);
+/* from ovl/sento/work/q0084/SEF_WeaponLocasDispStart.c */
+/* Starts a unit's weapon locus (trail) display and resets its three trail slots. */
+void SEF_WeaponLocasDispStart(u8 unit)
+{
+    SefLocasWork *work;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00573B90);
+    work = &D_005F0B10[unit];
+    work->unk0 = 3;
+    work->unk1 = 0;
+    work->unk2 = 0;
+    for (i = 0; i < 3; i++) {
+        work->unk3[i][1] = 0xFF;
+        work->unk3[i][0] = 0xFF;
+        work->unkC[i] = -1;
+        work->unk18[i] = 0;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00573BC8);
+/* from ovl/sento/work/q0084/SEF_WeaponLocasDispEnd.c */
+/* Ends a unit's weapon locus (trail) display by clearing its active flag. */
+void SEF_WeaponLocasDispEnd(u8 unit)
+{
+    SefLocasWork *work;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00574128);
+    work = &D_005F0B10[unit];
+    work->unk0 &= 0xFD;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", sef_effectMain);
+/* from ovl/sento/work/q0085/esc_alloc/SEF_DamageNumDisp.c */
+/* Shows a battle damage number (or a text label such as MISS) over a unit as a row of 2D glyph sprites. */
+void SEF_DamageNumDisp(u8 unit, u16 kind, s16 value, u8 delay, u8 index)
+{
+    u8 digits[4];
+    SefDamageLabel *label;
+    B3dRGBA *color;
+    SefDamageGlyph *glyph;
+    SefRec5F02D0 *rec;
+    B3d2DDrawPrim *prim;
+    s32 isText;
+    s32 mode;
+    s32 divisor;
+    s32 i;
+    s32 j;
+    s16 x;
+    s16 labelX;
+    s16 handle;
+    u8 count;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00576AD0);
+    if (value > 9999) {
+        value = 9999;
+    }
+    if (value < -9999) {
+        value = -9999;
+    }
+    D_006015E0[unit].x = D_006015E0[unit].y = D_006015E0[unit].z = -1.0f;
+    D_00601668[unit].x = D_00601668[unit].y = D_00601668[unit].z = -1.0f;
+    D_006016F0[unit] = 0;
+    delay++;
+    mode = 0;
+    if (kind < 0x2000) {
+        label = &D_005C6908[kind];
+    } else if (kind & 0x8000) {
+        kind &= 0x7FFF;
+        mode = 4;
+        label = &D_005C6908[kind];
+    }
+    isText = 0;
+    if (mode == 0 && (kind == 0x4000 || kind == 0x15 || kind == 0x16 || kind == 0x17 || kind == 0x2000 || (label->flags & 1))) {
+        if (kind == 0x14 || kind == 0x15) {
+            color = &D_005C68E0[7];
+            D_006015D8 = 7;
+        } else if (kind == 0x16) {
+            color = &D_005C68E0[2];
+            D_006015D8 = 2;
+        } else if (kind == 0x17) {
+            color = &D_005C68E0[3];
+            D_006015D8 = 3;
+        } else if (kind == 0x4000) {
+            color = &D_005C68E0[0];
+        } else if (kind == 0x2000) {
+            color = &D_005C68E0[D_006015D8];
+        } else {
+            s32 colorNo = label->flags >> 4;
+            color = &D_005C68E0[colorNo];
+            D_006015D8 = colorNo;
+        }
+        value = value < 0 ? -value : value;
+        divisor = 1000;
+        for (i = 0; i < 4; i++) {
+            digits[i] = value / divisor;
+            value = value % divisor;
+            divisor /= 10;
+        }
+        for (i = 0; i < 4; i++) {
+            if (digits[i] != 0) {
+                count = 4 - i;
+                break;
+            }
+        }
+        if (i == 4) {
+            count = 1;
+        }
+        if (count == 1) {
+            x = 9;
+        } else {
+            x = count * 7;
+        }
+    } else {
+        isText = 1;
+        color = &D_005C68E0[label->flags >> 4];
+        count = ((label->flags & 2) >> 1) + 1;
+        if (count == 1) {
+            x = D_005C67B8[label->glyph0].w / 2;
+            digits[3] = label->glyph0;
+            labelX = x;
+        } else {
+            x = (D_005C67B8[label->glyph0].w + D_005C67B8[label->glyph1].w + 8) / 2;
+            digits[4 - count] = label->glyph0;
+            digits[5 - count] = label->glyph1;
+            labelX = x;
+        }
+    }
+
+    for (i = 4 - count; i < 4; i++) {
+        /* per-glyph state */
+        glyph = NULL;
+        prim = NULL;
+        handle = -1;
+        rec = D_005F02D0;
+        for (j = 0; j < 44; j++, rec++) {
+            if (!(rec->unk0 & 1)) {
+                break;
+            }
+        }
+        if (j >= 44) {
+            PS2_SysError3("DAMAGE NUM DISP ERROR\n", 0, 0, 0, 0);
+        }
+        glyph = &D_005C67B8[digits[i]];
+        handle = func_00577220();
+        if (handle == -1) {
+            PS2_SysError3("DAMAGE NUM DISP HANDLE ERROR\n", 0, 0, 0, 0);
+        }
+        func_00577160(handle);
+        prim = B3D_Get2DDrawPrim(handle);
+        prim->unkC = 3;
+        prim->unk8 = 0x408;
+        prim->unk28 = glyph->tex + 0xA5;
+        prim->unkD = 1;
+        prim->unkE = 0xFF - index;
+        prim->unkF = 3;
+        prim->unk2A = glyph->u;
+        prim->unk2C = glyph->v;
+        prim->unk2E = glyph->w;
+        prim->unk30 = glyph->h;
+        prim->unk32 = x;
+        prim->unk34 = glyph->h >> 1;
+        prim->unk38 = 1.0f;
+        prim->unk3C = 0;
+        prim->color.r = color->r;
+        prim->color.g = color->g;
+        prim->color.b = color->b;
+        prim->color.a = color->a;
+        B3D_Link2DDrawPrim(handle);
+        rec->prim = handle;
+        rec->frame = 0;
+        rec->unk0 = (unit << 4) | (mode | 3);
+        rec->life = 12;
+        rec->row = index;
+        rec->delay = delay;
+        if (mode == 0) {
+            rec->vy = -1.0f;
+            rec->indent = x;
+            rec->vx = rec->unk1C = 0.0f;
+        } else {
+            rec->indent = labelX;
+            rec->vy = rec->unk1C = 0.0f;
+        }
+        if (!isText) {
+            x -= 14;
+        } else {
+            x -= D_005C67B8[label->glyph0].w + 8;
+        }
+    }
+
+    if (kind < 0x2000 && (label->flags & 1) && mode == 0) {
+        count = ((label->flags & 2) >> 1) + 1;
+        if (count == 1) {
+            x = D_005C67B8[label->glyph0].w / 2;
+            digits[3] = label->glyph0;
+        } else {
+            x = (D_005C67B8[label->glyph0].w + D_005C67B8[label->glyph1].w) / 2;
+            digits[4 - count] = label->glyph0;
+            digits[5 - count] = label->glyph1;
+        }
+        for (i = 4 - count; i < 4; i++) {
+            /* per-glyph state */
+            glyph = NULL;
+            prim = NULL;
+            handle = -1;
+            rec = D_005F02D0;
+            for (j = 0; j < 44; j++, rec++) {
+                if (!(rec->unk0 & 1)) {
+                    break;
+                }
+            }
+            if (j >= 44) {
+                PS2_SysError3("DAMAGE NUM DISP ERROR\n", 0, 0, 0, 0);
+            }
+            glyph = &D_005C67B8[digits[i]];
+            handle = func_00577220();
+            if (handle == -1) {
+                PS2_SysError3("DAMAGE NUM DISP HANDLE ERROR\n", 0, 0, 0, 0);
+            }
+            func_00577160(handle);
+            prim = B3D_Get2DDrawPrim(handle);
+            prim->unk8 = 0x408;
+            prim->unkC = 3;
+            prim->unk28 = glyph->tex + 0xA5;
+            prim->unkD = 1;
+            prim->unkE = 0xFF - index;
+            prim->unkF = 3;
+            prim->unk2A = glyph->u;
+            prim->unk2C = glyph->v;
+            prim->unk2E = glyph->w;
+            prim->unk30 = glyph->h;
+            prim->unk32 = x;
+            prim->unk34 = glyph->h + (glyph->h >> 1);
+            prim->unk38 = 1.0f;
+            prim->unk3C = 0;
+            prim->color.r = color->r;
+            prim->color.g = color->g;
+            prim->color.b = color->b;
+            prim->color.a = color->a;
+            B3D_Link2DDrawPrim(handle);
+            rec->frame = 0;
+            rec->row = index;
+            rec->delay = delay;
+            rec->indent = x;
+            rec->unk0 = (unit << 4) | 3;
+            rec->prim = handle;
+            rec->life = 12;
+            rec->vy = -1.0f;
+            x -= D_005C67B8[label->glyph0].w + 8;
+        }
+    }
+}
+
+/* from ovl/sento/work/q0085/func_005739C0.c */
+/* Steps the fade-in / fade-out of the 11 custom weapon models and finishes each fade when its counter runs out. */
+void func_005739C0(void)
+{
+    SefRec5F01F0 *rec = D_005F01F0;
+    s32 i;
+    u8 alpha;
+
+    for (i = 0; i < 11; i++, rec++) {
+        if (rec->unk0 & 2) {
+            u8 count = --rec->unk10;
+            if (count != 0) {
+                alpha = (4 - count) << 6;
+            } else {
+                alpha = 0xFF;
+            }
+            B3D_ModelSetMaterialAlpha(alpha, rec->unk8, -1);
+            if (rec->unk10 == 0) {
+                if (rec->unk0 & 1) {
+                    if (rec->unk0 & 8) {
+                        B3D_ModelSetNodeAlpha(rec->unk8, 0x65, 0);
+                    } else {
+                        B3D_ModelSetNodeAlpha(rec->unk8, 0x64, 0);
+                    }
+                }
+                rec->unk0 &= ~2;
+            }
+        } else if (rec->unk0 & 4) {
+            s32 handle = rec->unk8;
+            u8 count;
+            rec->unk10--;
+            count = rec->unk10;
+            alpha = count << 6;
+            if (handle != 0xFFFF) {
+                B3D_ModelSetMaterialAlpha(alpha, handle, -1);
+            }
+            if (rec->unk10 == 0) {
+                if (rec->unk0 & 1) {
+                    if (rec->unk0 & 8) {
+                        SEF_WeaponEraseCustomMS(i, 0);
+                    } else {
+                        SEF_WeaponEraseCustomMS(i, 1);
+                    }
+                }
+                rec->unk0 &= ~4;
+                SEF_WeaponDispCustomMS(i, rec->unk6, 1, rec->unk2, 0);
+            }
+        }
+    }
+}
+
+/* from ovl/sento/work/q0085/func_00573B48.c */
+/* Sets the flag bit for id (ids start at 0x65E) in the flag word. */
+void func_00573B48(s32 id)
+{
+    D_005F9F10 |= 1 << (id - 0x65E);
+}
+
+/* from ovl/sento/work/q0085/func_00573B68.c */
+/* Clears the flag bit for id (ids start at 0x65E) in the flag word. */
+void func_00573B68(s32 id)
+{
+    D_005F9F10 &= ~(1 << (id - 0x65E));
+}
+
+/* from ovl/sento/work/q0085/func_00573B90.c */
+/* Returns the first id (from 0x65E) whose flag bit is clear, or -1 when all 32 are set. */
+s32 func_00573B90(void)
+{
+    s32 i;
+    u32 bit = 1;
+
+    for (i = 0; i < 32; i++) {
+        if (!(D_005F9F10 & bit)) {
+            return i + 0x65E;
+        }
+        bit <<= 1;
+    }
+    return -1;
+}
+
+/* from ovl/sento/work/q0086/func_00573BC8.c */
+/* Updates a unit's weapon locus (sword trail): samples blade nodes 0x96/0x97 and draws fading quads between the last samples. */
+void func_00573BC8(s32 modelID)
+{
+    B3dAlignedMatrix ltm;
+    WinQuadPrim *prim;
+    s32 id;
+    s32 user;
+    u8 head;
+    u8 cur;
+    u8 prev;
+    s8 count;
+    s32 i;
+    s32 alpha0;
+    s32 alpha1;
+
+    user = SES_GetModelUser(modelID);
+    {
+        SefLocasWork *work = &D_005F0B10[user];
+
+        if (!(work->unk0 & 1)) {
+            return;
+        }
+        if (work->unk0 & 2) {
+            B3D_ModelGetLTM(user + 0x22, 0x96, &ltm);
+            work->pt[work->unk2].tip.x = ltm.m.pos.x;
+            work->pt[work->unk2].tip.y = ltm.m.pos.y;
+            work->pt[work->unk2].tip.z = ltm.m.pos.z;
+            B3D_ModelGetLTM(user + 0x22, 0x97, &ltm);
+            work->pt[work->unk2].root.x = ltm.m.pos.x;
+            work->pt[work->unk2].root.y = ltm.m.pos.y;
+            work->pt[work->unk2].root.z = ltm.m.pos.z;
+        }
+        head = work->unk1;
+        work->unk3[head][0] = work->unk2;
+        count = 0;
+        while (work->unk3[head][1] != 0xFF && count < 3) {
+            prev = work->unk3[head][1];
+            cur = work->unk3[head][0];
+            if (work->unkC[head] == -1 && (work->unk0 & 2)) {
+                id = func_00573B90();
+                func_00573B48(id);
+                prim = (WinQuadPrim *)B3D_Get2DDrawPrim(id);
+                prim->unk8 = 0x4907;
+                prim->unkD = prim->unkC = 3;
+                prim->unkE = 0;
+                prim->color[0].r = prim->color[1].r = prim->color[2].r = prim->color[3].r = 0xFF;
+                prim->unkF = 2;
+                prim->color[0].g = prim->color[1].g = prim->color[2].g = prim->color[3].g = 0xFF;
+                prim->color[0].a = prim->color[1].a = 0x80;
+                prim->color[2].a = prim->color[3].a = 0x40;
+                prim->color[0].b = prim->color[1].b = prim->color[2].b = prim->color[3].b = 0xFF;
+                prim->x[0] = work->pt[cur].tip.x;
+                prim->y[0] = work->pt[cur].tip.y;
+                prim->z[0] = work->pt[cur].tip.z;
+                prim->x[1] = work->pt[cur].root.x;
+                prim->y[1] = work->pt[cur].root.y;
+                prim->z[1] = work->pt[cur].root.z;
+                prim->x[2] = work->pt[prev].root.x;
+                prim->y[2] = work->pt[prev].root.y;
+                prim->z[2] = work->pt[prev].root.z;
+                prim->x[3] = work->pt[prev].tip.x;
+                prim->y[3] = work->pt[prev].tip.y;
+                prim->z[3] = work->pt[prev].tip.z;
+                prim->unk98 = -1;
+                B3D_Link2DDrawPrim(id);
+                work->unkC[head] = id;
+                work->unk18[head] = 2;
+            } else if (work->unk18[head] != 0) {
+                if (work->unkC[head] != -1) {
+                    prim = (WinQuadPrim *)B3D_Get2DDrawPrim(work->unkC[head]);
+                    alpha0 = work->unk18[head] * 64.0f;
+                    prim->color[0].a = prim->color[1].a = alpha0;
+                    alpha1 = (work->unk18[head] - 1) * 64.0f;
+                    prim->color[2].a = prim->color[3].a = alpha1;
+                }
+            } else if (work->unkC[head] != -1) {
+                B3D_UnLink2DDrawPrim(work->unkC[head]);
+                func_00573B68(work->unkC[head]);
+                work->unkC[head] = -1;
+                work->unk3[head][1] = 0xFF;
+                work->unk3[head][0] = 0xFF;
+            }
+            work->unk18[head]--;
+            if (head == 0) {
+                head = 3;
+            }
+            head--;
+            count++;
+        }
+        if (work->unk0 & 2) {
+            if (++work->unk1 >= 3) {
+                work->unk1 = 0;
+            }
+            work->unk3[work->unk1][1] = work->unk2;
+            if (++work->unk2 >= 4) {
+                work->unk2 = 0;
+            }
+        } else {
+            for (i = 0; i < 3 && work->unkC[i] == -1; i++) {
+            }
+            if (i == 3) {
+                work->unk0 &= 0xFE;
+            }
+        }
+    }
+}
+
+/* from ovl/sento/work/q0086/func_00574128.c */
+/* Animates the battle damage/message labels: delay, fade out, and placement next to their unit on screen. */
+void func_00574128(void)
+{
+    B3dV3d screen;
+    B3dV3d view;
+    B3dV3d world;
+    SefRec5F02D0 *rec;
+    B3d2DDrawPrim *prim;
+    u8 user;
+    s32 alpha;
+    s32 i;
+
+    rec = D_005F02D0;
+    for (i = 0; i < 44; i++) {
+        if ((rec->unk0 & 1) && (rec->unk0 & 2)) {
+            if (rec->delay == 0) {
+                prim = B3D_Get2DDrawPrim(rec->prim);
+                if (rec->life < 8) {
+                    alpha = ~((7 - rec->life) << 5);
+                    prim->color.a = alpha;
+                    if (rec->life == 0) {
+                        rec->unk0 &= 0xFC;
+                        B3D_UnLink2DDrawPrim(rec->prim);
+                        func_005771C0(rec->prim);
+                        continue;
+                    }
+                    rec->vx = 0.0f;
+                }
+                if (rec->life == 8) {
+                    prim->unkE = 0;
+                }
+                if (rec->frame != 0) {
+                    prim->x += rec->vx;
+                    prim->y += rec->vy;
+                    rec->frame++;
+                } else {
+                    user = rec->unk0 >> 4;
+                    SES_GetModelPosition(user, &world);
+                    func_00576AD0(user, 1, &world);
+                    B3D_WorldToScreenPos(&screen, &view, &world, 1, 3);
+                    if (screen.y < 84.0f) {
+                        screen.y = 84.0f;
+                    } else if (screen.y > 311.0f) {
+                        screen.y = 200.0f;
+                    }
+                    prim->unk8 |= 1;
+                    if (rec->unk0 & 4) {
+                        if (D_00601668[user].x == -1.0f) {
+                            if (screen.x >= 358.0f) {
+                                D_006016F0[user] = 2;
+                            } else {
+                                D_006016F0[user] = 1;
+                            }
+                            D_00601668[user].x = screen.x;
+                            D_00601668[user].y = screen.y;
+                            D_00601668[user].z = screen.z;
+                        }
+                        if (D_006016F0[user] == 1) {
+                            rec->vx = -2.0f;
+                            rec->offX = rec->indent + 16;
+                        } else {
+                            rec->vx = 2.0f;
+                            rec->offX = -16 - rec->indent;
+                        }
+                        rec->offY = 48 - rec->row * 18;
+                        prim->x = D_00601668[user].x + rec->offX;
+                        prim->y = D_00601668[user].y + rec->offY;
+                        prim->unk48 = D_00601668[user].z;
+                    } else {
+                        if (D_006015E0[user].x == -1.0f) {
+                            D_006015E0[user].x = screen.x;
+                            D_006015E0[user].y = screen.y;
+                            D_006015E0[user].z = screen.z;
+                        }
+                        prim->x = D_006015E0[user].x;
+                        prim->y = D_006015E0[user].y;
+                        prim->unk48 = D_006015E0[user].z;
+                        rec->offX = 0.0f;
+                        rec->offY = 0.0f;
+                    }
+                    rec->frame++;
+                }
+                rec->life--;
+            } else {
+                rec->delay--;
+            }
+        }
+        rec++;
+    }
+}
+
+/* from ovl/sento/work/q0087/esc_search/sef_effectMain.c */
+/* Runs one battle effect for a frame: loads its models/particles, then animates, attaches and frees them; returns 1 when finished. */
+s32 sef_effectMain(s32 no)
+{
+    B3dAlignedMatrix ltm;
+    B3dMatrix rot;
+    B3dV3d scale;
+    B3dV3d pos;
+    u8 color[4];
+    s32 i;
+    s32 j;
+    u8 n;
+    u8 done;
+    u8 finished;
+    u8 cmdNo;
+    SefKindInfo *info;
+    SefModelDef *def;
+    SefTiming *timing;
+    SefTiming *partTiming;
+    SefScript *script;
+    SefAttachParam *boneTbl;
+    SefAttachParam *bone7;
+    SefAttachParam *bone;
+    SefWork *work;
+    SefModel *model;
+    SefModelObj *obj;
+    B3dParticle *part;
+    B3dFrame *frame;
+    B3dRwFrame *pframe;
+    B3dMatrix *m;
+    B3dV3d *trans;
+    B3dAlignedMatrix *camLtm;
+    SefColorKey *colorKey;
+    SefScaleKey *scaleKey;
+    SefAlphaGroup *alphaGrp;
+    SefAlphaKey *alphaKey;
+    SefAnimGroup *animGrp;
+    SefAnimCmd *cmd;
+    SefUvKey *uvKey;
+    SefMoveKey *moveKey;
+    SefDispKey *dispKey;
+    SefCallback *callback;
+    s32 fifo;
+    s16 handle;
+    s16 x;
+    s16 y;
+    s16 z;
+    s32 node;
+    u8 count;
+    u8 key;
+    u8 slot;
+    u8 mask;
+    s32 kind;
+    SefAttachParam *camParam;
+    u8 *data;
+
+    work = &D_005ED4A0[no];
+    info = &D_005C5228[work->kind];
+    def = info->models;
+    if (work->type == 1) {
+        boneTbl = &D_005A6AE8[D_005A6730[work->arg3] + work->arg4];
+    } else if (work->type == 7) {
+        if (work->arg3 < 0x27) {
+            bone7 = &D_005A4A18[D_005A5F38[work->arg3] + work->arg4];
+        } else if (work->arg3 < 0x15F) {
+            bone7 = &D_005A4A18[D_005A5F88[work->arg3 - 0x10C] + work->arg4];
+        } else {
+            bone7 = &D_005A4A18[D_005A6030[work->arg3 - 0x15F] + work->arg4];
+        }
+    }
+    switch (work->unk4) {
+    case 0:
+        if ((s16)work->unkC >= 0) {
+            fifo = FIFO_GetHandle(DISC_GetFifoId(work->unkC));
+        }
+        for (i = 0; i < info->modelNum; def++, i++) {
+            work->model[i] = func_00576B48();
+            if (work->model[i] == -1) {
+                PS2_SysError3("SEF EFFECT ECB NOT USE ERROR\n", 0, 0, 0, 0);
+            }
+            model = &D_005F1090[work->model[i]];
+            if (def->flags & 0x20) {
+                model->scale.x = 1.0f;
+                model->scale.y = 1.0f;
+                model->scale.z = 1.0f;
+            } else {
+                model->scale.x = work->scale[0];
+                model->scale.y = work->scale[1];
+                model->scale.z = work->scale[2];
+            }
+            model->color[0] = work->color[0];
+            model->color[1] = work->color[1];
+            model->color[2] = work->color[2];
+            model->color[3] = work->color[3];
+            if (SEF_WorkType(work) != 9) {
+                SES_GetModelStandPosition(work->unit, &pos);
+            }
+            kind = def->flags & 0x1F;
+            if (kind == 0) {
+                model->state = 1;
+                if (def->txdFile != 0xFFFF) {
+                    handle = func_00576F90();
+                    if (handle == -1) {
+                        PS2_SysError3("SEF EFFECT MODEL TXD HANDLE ERROR\n", 0, 0, 0, 0);
+                    }
+                    func_00576ED0(handle);
+                    if ((s16)work->unkC < 0) {
+                        data = func_005780C0(FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(0x412C))), def->txdFile);
+                    } else {
+                        data = func_005780C0(FIFO_GetAddress(fifo), def->txdFile);
+                    }
+                    model->txd = B3D_SetTextureDictionary((B3dChunkHeader *)data, handle);
+                } else {
+                    model->txd = -1;
+                }
+                handle = func_00576CF0();
+                if (handle == -1) {
+                    PS2_SysError3("SEF EFFECT MODEL HANDLE ERROR\n", 0, 0, 0, 0);
+                }
+                func_00576C30(handle);
+                if ((s16)work->unkC < 0) {
+                    data = func_005780C0(FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(0x412C))), def->modelFile);
+                } else {
+                    data = func_005780C0(FIFO_GetAddress(fifo), def->modelFile);
+                }
+                model->handle = B3D_SetModel((B3dChunkHeader *)data, model->txd, handle);
+                obj = (SefModelObj *)B3D_GetModel(model->handle);
+                if (def->animFile != 0xFFFF) {
+                    handle = func_00576E40();
+                    if (handle == -1) {
+                        PS2_SysError3("SEF EFFECT ANM HANDLE ERROR\n", 0, 0, 0, 0);
+                    }
+                    func_00576D80(handle);
+                    if ((s16)work->unkC < 0) {
+                        data = func_005780C0(FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(0x412C))), def->animFile);
+                    } else {
+                        data = func_005780C0(FIFO_GetAddress(fifo), def->animFile);
+                    }
+                    model->anim = B3D_SetAnimation((B3dChunkHeader *)data, handle);
+                    obj->anim = model->anim;
+                    obj->animStart = 0.0f;
+                    obj->duration = B3D_GetAnimationDuration(model->anim);
+                    obj->time = 0.0f;
+                    obj->speed = 1.0f;
+                    if (def->flags & 0x80) {
+                        obj->morphSpeed = 1.0f;
+                        obj->morphStart = 0.0f;
+                        obj->morphTime = 0.0f;
+                        obj->morphEnd = obj->duration - 0.0001f;
+                    }
+                } else {
+                    model->anim = -1;
+                }
+                obj->world = 0;
+                if (work->unit < 6) {
+                    if (SEF_WorkType(work) != 1 && SEF_WorkType(work) != 3 && SEF_WorkType(work) != 9) {
+                        B3D_RotateObject(obj->matrix, &D_005A4A08, &D_005A49E8, 0.5f, 0);
+                    }
+                }
+            } else if (kind == 1) {
+                model->state = 2;
+            } else if (kind == 2) {
+                model->state = 3;
+                if (def->txdFile == 0xFFFF) {
+                    model->txd = 0;
+                } else {
+                    handle = func_00576F90();
+                    if (handle == -1) {
+                        PS2_SysError3("SEF EFFECT PARTICLE TXD HANDLE ERROR\n", 0, 0, 0, 0);
+                    }
+                    func_00576ED0(handle);
+                    if ((s16)work->unkC < 0) {
+                        data = func_005780C0(FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(0x412C))), def->txdFile);
+                    } else {
+                        data = func_005780C0(FIFO_GetAddress(fifo), def->txdFile);
+                    }
+                    model->txd = B3D_SetTextureDictionary((B3dChunkHeader *)data, handle);
+                }
+                handle = func_005770D0();
+                if (handle == -1) {
+                    PS2_SysError3("SEF EFFECT PARTICLE HANDLE ERROR\n", 0, 0, 0, 0);
+                }
+                func_00577020(handle);
+                model->handle = handle;
+                if ((s16)work->unkC < 0) {
+                    data = func_005780C0(FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(0x412C))), def->modelFile);
+                } else {
+                    data = func_005780C0(FIFO_GetAddress(fifo), def->modelFile);
+                }
+                B3D_SetParticle((B3dChunkHeader *)data, model->txd, model->handle);
+                part = B3D_GetParticle(model->handle);
+                part->unkC = 0;
+                part->unkA = 0;
+                B3D_ParticleSetNodeDisp(model->handle, -1, 1);
+                pframe = B3D_ParticleGetFrame(model->handle, 1);
+                RwFrameScale(pframe, &model->scale, 1);
+                B3D_ParticleSetScale(model->handle, -1, model->scale.x, model->scale.y);
+                RwFrameUpdateObjects(pframe);
+            }
+        }
+        if ((s16)work->unkC >= 0) {
+            FIFO_UnLockMemory(fifo);
+            FIFO_OpenMemory(fifo);
+        }
+        work->unk4 = 1;
+        work->unk10 = 1.0f;
+    case 1:
+        def = info->models;
+        done = 0;
+        for (i = 0; i < info->modelNum; i++, def++) {
+            if (work->model[i] != -1) {
+                model = &D_005F1090[work->model[i]];
+                if (model->state == 1) {
+                    timing = def->timing;
+                    if (timing->start <= work->unk10) {
+                        if (model->step == 0) {
+                            obj = (SefModelObj *)B3D_GetModel(model->handle);
+                            if (def->node & 0x80) {
+                                if (work->type == 0) {
+                                    node = def->node & ~0x80;
+                                    B3D_ModelGetLTM(SES_GetModelID(work->unit), node, &ltm);
+                                    B3D_QuatConvertToMatrix(&rot, 0.0f, 0.0f, 0.0f, 0.0f);
+                                    trans = &rot.pos;
+                                    trans->x = 0.0f;
+                                    trans->y = 0.0f;
+                                    trans->z = 0.0f;
+                                    RwMatrixMultiply(obj->matrix, (B3dRwMatrix *)&rot, &ltm.m);
+                                } else if (work->type == 10) {
+                                    node = def->node & ~0x80;
+                                    B3D_ModelGetLTM(SES_GetModelID(work->unit), node, &ltm);
+                                    obj->matrix->pos.x = ltm.m.pos.x;
+                                    obj->matrix->pos.y = ltm.m.pos.y;
+                                    obj->matrix->pos.z = ltm.m.pos.z;
+                                } else if (work->type == 4) {
+                                    node = work->arg4;
+                                    B3D_ModelGetLTM(SES_GetModelID(work->unit), node, &ltm);
+                                    B3D_QuatConvertToMatrix(&rot, 0.0f, 0.0f, 0.0f, 0.0f);
+                                    trans = &rot.pos;
+                                    trans->x = 0.0f;
+                                    trans->y = 0.0f;
+                                    trans->z = 0.0f;
+                                    RwMatrixMultiply(obj->matrix, (B3dRwMatrix *)&rot, &ltm.m);
+                                } else if (work->type == 3) {
+                                    camLtm = RwFrameGetLTM((B3dRwFrame *)((B3dCamera *)B3D_GetCamera(3))->camera->parent);
+                                    camParam = &D_005A6590[def->node & ~0x80];
+                                    B3D_QuatConvertToMatrix((B3dMatrix *)obj->matrix, camParam->quat.imag.x, camParam->quat.imag.y, camParam->quat.imag.z, camParam->quat.real);
+                                    trans = &obj->matrix->pos;
+                                    trans->x = camParam->pos.x;
+                                    trans->y = camParam->pos.y;
+                                    trans->z = camParam->pos.z;
+                                    RwV3dTransformVector(&obj->matrix->up, &obj->matrix->up, (B3dMatrix *)camLtm);
+                                    RwV3dTransformVector(&obj->matrix->at, &obj->matrix->at, (B3dMatrix *)camLtm);
+                                    RwV3dCrossProduct(&obj->matrix->right, &obj->matrix->up, &obj->matrix->at);
+                                    RwV3dTransformPoint(&obj->matrix->pos, &obj->matrix->pos, (B3dMatrix *)camLtm);
+                                    RwMatrixUpdate((B3dMatrix *)obj->matrix);
+                                    RwMatrixOrthoNormalize((B3dMatrix *)obj->matrix, (B3dMatrix *)obj->matrix);
+                                } else if (work->type == 9) {
+                                    B3D_JointModel(0x16, model->handle, (def->node & ~0x80) + 0x1F4, 1);
+                                } else {
+                                    if (work->type == 1) {
+                                        bone = boneTbl;
+                                    } else if (work->type == 2) {
+                                        bone = &D_005A60B0[def->node & ~0x80];
+                                    } else if (work->type == 7) {
+                                        bone = bone7;
+                                    }
+                                    node = bone->node;
+                                    B3D_QuatConvertToMatrix(&rot, bone->quat.imag.x, bone->quat.imag.y, bone->quat.imag.z, bone->quat.real);
+                                    B3D_ModelGetLTM(SES_GetModelID(work->unit), node, &ltm);
+                                    trans = &rot.pos;
+                                    trans->x = bone->pos.x;
+                                    trans->y = bone->pos.y;
+                                    trans->z = bone->pos.z;
+                                    RwMatrixMultiply(obj->matrix, (B3dRwMatrix *)&rot, &ltm.m);
+                                    if (!(model->flags & 8) && (work->type == 2 || work->type == 7)) {
+                                        for (j = 0, callback = D_005ED248; j < 30; callback++, j++) {
+                                            if (callback->used == 0) {
+                                                model->callback = j;
+                                                model->flags |= 8;
+                                                callback->used = 1;
+                                                callback->param = bone;
+                                                callback->kind = work->kind;
+                                                callback->handle = model->handle;
+                                                callback->modelID = SES_GetModelID(work->unit);
+                                                callback->slot = SES_SetModelCallback(work->unit, func_00577CD0);
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                                B3D_MatrixUpdate((B3dMatrix *)obj->matrix);
+                            } else if (def->node & 0x40) {
+                                node = def->node & ~0x40;
+                                trans = &obj->matrix->pos;
+                                if (node == 0) {
+                                    trans->x = 0.0f;
+                                    trans->y = 0.0f;
+                                    trans->z = 0.0f;
+                                    B3D_MatrixUpdate((B3dMatrix *)obj->matrix);
+                                } else {
+                                    node--;
+                                    bone = &D_005A66D0[node];
+                                    B3D_QuatConvertToMatrix((B3dMatrix *)obj->matrix, bone->quat.imag.x, bone->quat.imag.y, bone->quat.imag.z, bone->quat.real);
+                                    trans = &obj->matrix->pos;
+                                    trans->x = bone->pos.x;
+                                    trans->y = bone->pos.y;
+                                    trans->z = bone->pos.z;
+                                    B3D_MatrixUpdate((B3dMatrix *)obj->matrix);
+                                }
+                            } else if (work->type == 5) {
+                                trans = &obj->matrix->pos;
+                                if (work->target < 6) {
+                                    trans->x = (((RND_Godo0() >> 8) * 80) >> 24) - 40;
+                                    trans->y = ((RND_Godo0() >> 8) * 16) >> 24;
+                                    trans->z = 40 - (((RND_Godo0() >> 8) * 40) >> 24);
+                                } else {
+                                    trans->x = (((RND_Godo0() >> 8) * 70) >> 24) - 35;
+                                    trans->y = ((RND_Godo0() >> 8) * 16) >> 24;
+                                    trans->z = -(((RND_Godo0() >> 8) * 40) >> 24);
+                                }
+                                B3D_MatrixUpdate((B3dMatrix *)obj->matrix);
+                            } else if (work->type == 6) {
+                                trans = &obj->matrix->pos;
+                                if (work->unit < 6) {
+                                    trans->x = 0.0f;
+                                    trans->y = 0.0f;
+                                    trans->z = 27.0f;
+                                } else {
+                                    trans->x = 0.0f;
+                                    trans->y = 0.0f;
+                                    trans->z = -27.0f;
+                                }
+                                B3D_MatrixUpdate((B3dMatrix *)obj->matrix);
+                            } else {
+                                SES_GetModelPosition(work->unit, &pos);
+                                func_00576AD0(work->unit, def->node, &pos);
+                                trans = &obj->matrix->pos;
+                                trans->x = pos.x;
+                                trans->y = pos.y;
+                                trans->z = pos.z;
+                                B3D_MatrixUpdate((B3dMatrix *)obj->matrix);
+                            }
+                            if (model->anim != -1) {
+                                obj->flags = 3;
+                                model->animEnd = timing->end - timing->start;
+                                model->animTime = 0.0f;
+                                model->animRate = obj->duration / model->animEnd;
+                                model->flags |= 1;
+                                if (def->flags & 0x80) {
+                                    model->morphRate = obj->morphEnd / model->animEnd;
+                                    model->flags |= 4;
+                                    obj->flags |= 0x10;
+                                }
+                                if (def->flags & 0x40) {
+                                    model->flags |= 2;
+                                }
+                            } else {
+                                obj->flags = 1;
+                            }
+                            for (slot = 0; slot < 100; slot++) {
+                                model->sub[slot] = -1;
+                            }
+                            model->step = 1;
+                        }
+                    }
+                    if (timing->start <= work->unk10 && work->unk10 <= timing->end) {
+                        count = 0;
+                        script = info->models[i].script;
+                        colorKey = script->color;
+                        if (timing->start == work->unk10) {
+                            mask = 0;
+                            if (colorKey->r != -1) {
+                                mask = 1;
+                                color[0] = colorKey->r;
+                            } else if (model->color[0] != 0) {
+                                color[0] = model->color[0];
+                                mask = 1;
+                            }
+                            if (colorKey->g != -1) {
+                                mask |= 2;
+                                color[1] = colorKey->g;
+                            } else if (model->color[1] != 0) {
+                                color[1] = model->color[1];
+                                mask |= 2;
+                            }
+                            if (colorKey->b != -1) {
+                                mask |= 4;
+                                color[2] = colorKey->b;
+                            } else if (model->color[2] != 0) {
+                                color[2] = model->color[2];
+                                mask |= 4;
+                            }
+                            if (mask != 0) {
+                                B3D_ModelSetMaterialColorInFrame((s32)color, mask, model->handle, -1);
+                            }
+                            for (; colorKey->a != -1; count++, colorKey++) {
+                                color[3] = colorKey->a;
+                                mask |= 8;
+                                if (mask & 8) {
+                                    B3D_ModelSetMaterialAlpha(color[3], model->handle, count + 1);
+                                }
+                            }
+                            scaleKey = script->scale;
+                            for (count = 0; scaleKey->x != -1; count++) {
+                                scale.x = scaleKey->x / 100.0f;
+                                scale.y = scaleKey->y / 100.0f;
+                                scale.z = scaleKey->z / 100.0f;
+                                scaleKey++;
+                                model->nodeScale[count].x = scale.x;
+                                model->nodeScale[count].y = scale.y;
+                                model->nodeScale[count].z = scale.z;
+                                B3D_ModelSetNodeDisp(model->handle, count + 2, 1);
+                            }
+                            model->nodeNum = count;
+                            ((SefModelObj *)B3D_GetModel(model->handle))->preRender = func_005775C8;
+                        }
+                        alphaGrp = script->alpha;
+                        slot = 0;
+                        if (alphaGrp != NULL) {
+                            for (n = 0; n < script->alphaNum; n++, alphaGrp++) {
+                                alphaKey = alphaGrp->keys;
+                                for (key = 0; key < alphaGrp->num; slot++, key++, alphaKey++) {
+                                    if (alphaKey->start <= work->unk10 && work->unk10 <= alphaKey->end) {
+                                        if (model->sub[slot] == -1) {
+                                            model->sub[slot] = func_00577988(model->state, alphaKey);
+                                            model->subKind[slot] = 2;
+                                            if (model->sub[slot] == -1) {
+                                                PS2_SysError3("SEF EFFECT ALPHA ANM INIT ERROR\n", 0, 0, 0, 0);
+                                            }
+                                        }
+                                        if (model->subKind[slot] == 2) {
+                                            if (func_00577A60(model->sub[slot], model, alphaGrp->material) == 1) {
+                                                model->sub[slot] = -2;
+                                                model->subKind[slot] = 0;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        animGrp = script->anim;
+                        if (animGrp != NULL) {
+                            for (n = 0; n < script->animNum; n++, animGrp++) {
+                                cmd = animGrp->cmds;
+                                for (cmdNo = 0; cmdNo < animGrp->num; slot++, cmdNo++, cmd++) {
+                                    switch (cmd->type) {
+                                    case 1:
+                                        uvKey = &info->uvKeys[cmd->index];
+                                        if (uvKey->start <= work->unk10 && work->unk10 <= uvKey->end) {
+                                            if (model->sub[slot] == -1) {
+                                                model->sub[slot] = func_005777B0(model->state, uvKey);
+                                                model->subKind[slot] = 1;
+                                                if (model->sub[slot] == -1) {
+                                                    PS2_SysError3("SEF EFFECT UV ANM INIT ERROR\n", 0, 0, 0, 0);
+                                                }
+                                            }
+                                            if (model->subKind[slot] == 1) {
+                                                if (func_005778D8(model->sub[slot], model, animGrp->node) == 1) {
+                                                    model->sub[slot] = -2;
+                                                    model->subKind[slot] = 0;
+                                                }
+                                            }
+                                        }
+                                        break;
+                                    case 3:
+                                        moveKey = &info->moveKeys[cmd->index];
+                                        if (moveKey->start <= work->unk10 && work->unk10 <= moveKey->end) {
+                                            if (model->sub[slot] == -1) {
+                                                model->sub[slot] = func_005772B0(model->state, moveKey);
+                                                model->subKind[slot] = 3;
+                                                if (model->sub[slot] == -1) {
+                                                    PS2_SysError3("SEF EFFECT SCALE ANM INIT ERROR\n", 0, 0, 0, 0);
+                                                }
+                                            }
+                                            if (model->subKind[slot] == 3) {
+                                                if (func_00577420(model->sub[slot], model, animGrp->node) == 1) {
+                                                    model->sub[slot] = -2;
+                                                    model->subKind[slot] = 0;
+                                                }
+                                            }
+                                        }
+                                        break;
+                                    case 4:
+                                        dispKey = &info->dispKeys[cmd->index];
+                                        if (dispKey->frame == work->unk10) {
+                                            if (dispKey->disp == 1) {
+                                                B3D_ModelSetNodeDisp(model->handle, animGrp->node, 0);
+                                            } else if (dispKey->disp == 0) {
+                                                B3D_ModelSetNodeDisp(model->handle, animGrp->node, 1);
+                                            }
+                                        }
+                                        slot--;
+                                        break;
+                                    case 5:
+                                        slot--;
+                                        model->nodeMode[animGrp->node - 2] = 1;
+                                        break;
+                                    case 6:
+                                        if (cmd->index == work->unk10) {
+                                            obj = (SefModelObj *)B3D_GetModel(model->handle);
+                                            obj->matrix->pos.y = 6.0f;
+                                            B3D_MatrixUpdate((B3dMatrix *)obj->matrix);
+                                        }
+                                        slot--;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (def->node & 0x80) {
+                            if (work->type == 3) {
+                                obj = (SefModelObj *)B3D_GetModel(model->handle);
+                                camLtm = RwFrameGetLTM((B3dRwFrame *)((B3dCamera *)B3D_GetCamera(3))->camera->parent);
+                                camParam = &D_005A6590[def->node & ~0x80];
+                                B3D_QuatConvertToMatrix((B3dMatrix *)obj->matrix, camParam->quat.imag.x, camParam->quat.imag.y, camParam->quat.imag.z, camParam->quat.real);
+                                trans = &obj->matrix->pos;
+                                trans->x = camParam->pos.x;
+                                trans->y = camParam->pos.y;
+                                trans->z = camParam->pos.z;
+                                RwV3dTransformVector(&obj->matrix->up, &obj->matrix->up, (B3dMatrix *)camLtm);
+                                RwV3dTransformVector(&obj->matrix->at, &obj->matrix->at, (B3dMatrix *)camLtm);
+                                RwV3dCrossProduct(&obj->matrix->right, &obj->matrix->up, &obj->matrix->at);
+                                RwV3dTransformPoint(&obj->matrix->pos, &obj->matrix->pos, (B3dMatrix *)camLtm);
+                                RwMatrixUpdate((B3dMatrix *)obj->matrix);
+                                RwMatrixOrthoNormalize((B3dMatrix *)obj->matrix, (B3dMatrix *)obj->matrix);
+                            }
+                        }
+                    }
+                    if (timing->end <= work->unk10) {
+                        if (model->step == 1) {
+                            if (work->arg6 == 1) {
+                                if (work->type == 9) {
+                                    B3D_RemoveChildModel(model->handle);
+                                }
+                                B3D_DelModel(model->handle);
+                                func_00576C90(model->handle);
+                                if (model->txd != -1) {
+                                    B3D_DelTextureDictionary(model->txd);
+                                    func_00576F30(model->txd);
+                                }
+                                if (model->anim != -1) {
+                                    B3D_DelAnimation(model->anim);
+                                    func_00576DE0(model->anim);
+                                }
+                                if (model->flags & 8) {
+                                    callback = &D_005ED248[model->callback];
+                                    callback->used = 0;
+                                    SES_ClearModelCallback(work->unit, callback->slot);
+                                }
+                                model->step = 2;
+                                model->state = 0;
+                                work->model[i] = -1;
+                            } else {
+                                obj = (SefModelObj *)B3D_GetModel(model->handle);
+                                obj->flags &= ~1;
+                                if (model->anim != -1) {
+                                    obj->time = 0.0f;
+                                    if (def->flags & 0x80) {
+                                        obj->morphTime = 0.0f;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (timing->end <= work->unk10) {
+                        done++;
+                    }
+                } else if (model->state == 3) {
+                    partTiming = def->timing;
+                    n = 0;
+                    finished = 0;
+                    while (partTiming->start != -1) {
+                        if (partTiming->start <= work->unk10) {
+                            if (model->partFlag[n] == 0) {
+                                part = B3D_GetParticle(model->handle);
+                                part->unkA |= 0x11;
+                                B3D_ParticleSetNodeDisp(model->handle, n + 2, 0);
+                                frame = part->clump->frame;
+                                m = &frame->modelling;
+                                frame->modelling.right = D_005A49D8;
+                                frame->modelling.up = D_005A49E8;
+                                frame->modelling.at = D_005A49F8;
+                                if (def->node & 0x80) {
+                                    if (SEF_WorkType(work) == 0) {
+                                        node = def->node & ~0x80;
+                                        B3D_ModelGetLTM(SES_GetModelID(work->unit), node, &ltm);
+                                        B3D_QuatConvertToMatrix(&rot, 0.0f, 0.0f, 0.0f, 0.0f);
+                                        trans = &rot.pos;
+                                        trans->x = 0.0f;
+                                        trans->y = 0.0f;
+                                        trans->z = 0.0f;
+                                        RwMatrixMultiply((B3dRwMatrix *)m, (B3dRwMatrix *)&rot, &ltm.m);
+                                    } else if (SEF_WorkType(work) == 10) {
+                                        node = def->node & ~0x80;
+                                        B3D_ModelGetLTM(SES_GetModelID(work->unit), node, &ltm);
+                                        m->pos.x = ltm.m.pos.x;
+                                        m->pos.y = ltm.m.pos.y;
+                                        m->pos.z = ltm.m.pos.z;
+                                    } else if (SEF_WorkType(work) == 4) {
+                                        node = work->arg4;
+                                        B3D_ModelGetLTM(SES_GetModelID(work->unit), node, &ltm);
+                                        B3D_QuatConvertToMatrix(&rot, 0.0f, 0.0f, 0.0f, 0.0f);
+                                        trans = &rot.pos;
+                                        trans->x = 0.0f;
+                                        trans->y = 0.0f;
+                                        trans->z = 0.0f;
+                                        RwMatrixMultiply((B3dRwMatrix *)m, (B3dRwMatrix *)&rot, &ltm.m);
+                                    } else if (SEF_WorkType(work) == 9) {
+                                        node = (def->node & ~0x80) + 0x1F4;
+                                        B3D_QuatConvertToMatrix(&rot, 0.0f, 0.0f, 0.0f, 1.0f);
+                                        B3D_ModelGetLTM(0x16, node, &ltm);
+                                        trans = &rot.pos;
+                                        trans->x = 0.0f;
+                                        trans->y = 0.0f;
+                                        trans->z = 0.0f;
+                                        RwMatrixMultiply((B3dRwMatrix *)m, (B3dRwMatrix *)&rot, &ltm.m);
+                                        if (!(model->flags & 8)) {
+                                            for (j = 0, callback = D_005ED248; j < 30; callback++, j++) {
+                                                if (callback->used == 0) {
+                                                    model->callback = j;
+                                                    model->flags |= 8;
+                                                    callback->used = 3;
+                                                    callback->kind = work->kind;
+                                                    callback->node = node;
+                                                    callback->handle = model->handle;
+                                                    callback->modelID = 0x16;
+                                                    callback->slot = SES_SetFunnelCallback(func_00577EC8);
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        if (SEF_WorkType(work) == 1) {
+                                            bone = boneTbl;
+                                        } else if (SEF_WorkType(work) == 2) {
+                                            bone = &D_005A60B0[def->node & ~0x80];
+                                        } else if (SEF_WorkType(work) == 7) {
+                                            bone = bone7;
+                                        }
+                                        node = bone->node;
+                                        B3D_QuatConvertToMatrix(&rot, bone->quat.imag.x, bone->quat.imag.y, bone->quat.imag.z, bone->quat.real);
+                                        B3D_ModelGetLTM(SES_GetModelID(work->unit), node, &ltm);
+                                        trans = &rot.pos;
+                                        trans->x = bone->pos.x;
+                                        trans->y = bone->pos.y;
+                                        trans->z = bone->pos.z;
+                                        RwMatrixMultiply((B3dRwMatrix *)m, (B3dRwMatrix *)&rot, &ltm.m);
+                                        if (!(model->flags & 8) && (SEF_WorkType(work) == 2 || SEF_WorkType(work) == 7)) {
+                                            for (j = 0, callback = D_005ED248; j < 30; callback++, j++) {
+                                                if (callback->used == 0) {
+                                                    model->callback = j;
+                                                    model->flags |= 8;
+                                                    callback->used = 3;
+                                                    callback->param = bone;
+                                                    callback->kind = work->kind;
+                                                    callback->handle = model->handle;
+                                                    callback->modelID = SES_GetModelID(work->unit);
+                                                    callback->slot = SES_SetModelCallback(work->unit, func_00577CD0);
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else if (def->node & 0x40) {
+                                    pos.x = 0.0f;
+                                    pos.y = 0.0f;
+                                    pos.z = 0.0f;
+                                    frame->modelling.pos = pos;
+                                } else if (SEF_WorkType(work) == 5) {
+                                    if (work->target < 6) {
+                                        x = (((RND_Godo0() >> 8) * 80) >> 24) - 40;
+                                        y = ((RND_Godo0() >> 8) * 16) >> 24;
+                                        z = 40 - (((RND_Godo0() >> 8) * 40) >> 24);
+                                    } else {
+                                        x = (((RND_Godo0() >> 8) * 70) >> 24) - 35;
+                                        y = ((RND_Godo0() >> 8) * 16) >> 24;
+                                        z = -(((RND_Godo0() >> 8) * 40) >> 24);
+                                    }
+                                    pos.x = x;
+                                    pos.y = y;
+                                    pos.z = z;
+                                    m->pos = pos;
+                                } else if (SEF_WorkType(work) == 6) {
+                                    if (work->unit < 6) {
+                                        x = 0;
+                                        y = 0;
+                                        z = 27;
+                                    } else {
+                                        x = 0;
+                                        y = 0;
+                                        z = -27;
+                                    }
+                                    pos.x = x;
+                                    pos.y = y;
+                                    pos.z = z;
+                                    m->pos = pos;
+                                } else {
+                                    SES_GetModelPosition(work->unit, &pos);
+                                    func_00576AD0(work->unit, def->node, &pos);
+                                    frame->modelling.pos = pos;
+                                }
+                                if (work->unit < 6 && SEF_WorkType(work) != 1) {
+                                    B3D_RotateObject((B3dRwMatrix *)m, &D_005A4A08, &D_005A49E8, 0.5f, 0);
+                                }
+                                RwFrameUpdateObjects((B3dRwFrame *)part->clump->frame);
+                                model->partFlag[n] = 1;
+                            }
+                        }
+                        if (partTiming->start <= work->unk10 && work->unk10 <= partTiming->end) {
+                            B3D_ParticleSetNodeDisp(model->handle, n + 2, 0);
+                        }
+                        if (partTiming->emit != -1 && partTiming->emit <= work->unk10) {
+                            if (!(model->partFlag[n] & 0x80)) {
+                                B3D_ParticleSetEmitterFlags(model->handle, n + 2,
+                                                            B3D_ParticleGetEmitterFlags(model->handle, n + 2) & ~8U);
+                                model->partFlag[n] |= 0x80;
+                            }
+                        }
+                        if (partTiming->end <= work->unk10) {
+                            if ((model->partFlag[n] & ~0x80) == 1 && work->arg6 != -1) {
+                                B3D_ParticleSetNodeDisp(model->handle, n + 2, 1);
+                                model->partFlag[n] = (model->partFlag[n] & 0x80) ? 0x82 : 2;
+                            }
+                        }
+                        if (partTiming->end <= work->unk10) {
+                            finished++;
+                        }
+                        partTiming++;
+                        n++;
+                    }
+                    if (n == finished) {
+                        if (work->arg6 == 1) {
+                            B3D_DelParticle(model->handle);
+                            func_00577078(model->handle);
+                            B3D_DelTextureDictionary(model->txd);
+                            func_00576F30(model->txd);
+                            if (model->flags & 8) {
+                                callback = &D_005ED248[model->callback];
+                                callback->used = 0;
+                                if (work->type == 9) {
+                                    SES_ClearFunnelCallback(callback->slot);
+                                } else {
+                                    SES_ClearModelCallback(work->unit, callback->slot);
+                                }
+                            }
+                            model->state = 0;
+                            work->model[i] = -1;
+                        } else if (work->arg6 != -1) {
+                            part = B3D_GetParticle(model->handle);
+                            part->unkA &= ~0x11;
+                        }
+                        done++;
+                    }
+                }
+                if (model->flags & 5) {
+                    obj = (SefModelObj *)B3D_GetModel(model->handle);
+                    model->animTime += sesPlaySpeed;
+                    if (model->animTime < model->animEnd) {
+                        obj->time = model->animRate * model->animTime;
+                        if (model->flags & 4) {
+                            obj->morphTime = model->morphRate * model->animTime;
+                        }
+                    } else if (model->flags & 2) {
+                        model->animTime = 0.0f;
+                        obj->time = 0.0f;
+                        if (model->flags & 4) {
+                            obj->morphTime = 0.0f;
+                        }
+                    } else {
+                        obj->time = obj->duration;
+                        if (model->flags & 4) {
+                            obj->morphTime = obj->morphEnd;
+                        }
+                    }
+                }
+            } else {
+                done++;
+            }
+        }
+        if (done == info->modelNum) {
+            if (work->arg6 != -1) {
+                if (--work->arg6 == 0) {
+                    return 1;
+                }
+                work->unk10 = 0.0f;
+            } else {
+                work->unk10 = 1.0f;
+            }
+        }
+        work->unk10 += sesPlaySpeed;
+    }
+    return 0;
+}
+
+/* from ovl/sento/work/q0088/func_00576AD0.c */
+/* Adds the offset vector of entry `kind` to a position; side 6 and up adds z, the others subtract it. */
+void func_00576AD0(u8 side, u8 kind, B3dV3d *pos)
+{
+    pos->x += D_005C6950[kind].x;
+    pos->y += D_005C6950[kind].y;
+    if (side < 6) {
+        pos->z -= D_005C6950[kind].z;
+    } else {
+        pos->z += D_005C6950[kind].z;
+    }
+}
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00576B48);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00576C30);
+/* from ovl/sento/work/q0088/func_00576C30.c */
+/* Marks handle (0x73 and up) as used in the D_005F9EC0 bitmap. */
+void func_00576C30(s16 handle)
+{
+    s16 bit = handle - 0x73;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00576C90);
+    D_005F9EC0[bit / 32] |= 1 << (s16)(bit % 32);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00576CF0);
+/* from ovl/sento/work/q0088/func_00576C90.c */
+/* Clears handle (0x73 and up) in the D_005F9EC0 bitmap. */
+void func_00576C90(s16 handle)
+{
+    s16 bit = handle - 0x73;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00576D80);
+    D_005F9EC0[bit / 32] &= ~(1 << (s16)(bit % 32));
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00576DE0);
+/* from ovl/sento/work/q0088/func_00576CF0.c */
+/* Finds the first free handle (0x73 and up) in the D_005F9EC0 bitmap; -1 when all are used. */
+s16 func_00576CF0(void)
+{
+    s32 found = 0;
+    s32 word;
+    s32 bit;
+    u32 mask;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00576E40);
+    for (word = 0; word < 4; word++) {
+        for (mask = 1, bit = 0; bit < 32; bit++, mask <<= 1) {
+            if (!(D_005F9EC0[word] & mask)) {
+                found = 1;
+                break;
+            }
+        }
+        if (found == 1) {
+            break;
+        }
+    }
+    if (found == 1) {
+        return word * 32 + bit + 0x73;
+    }
+    return -1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00576ED0);
+/* from ovl/sento/work/q0088/func_00576D80.c */
+/* Marks handle (0x49 and up) as used in the D_005F9EF0 bitmap. */
+void func_00576D80(s16 handle)
+{
+    s16 bit = handle - 0x49;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00576F30);
+    D_005F9EF0[bit / 32] |= 1 << (s16)(bit % 32);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00576F90);
+/* from ovl/sento/work/q0088/func_00576DE0.c */
+/* Clears handle (0x49 and up) in the D_005F9EF0 bitmap. */
+void func_00576DE0(s16 handle)
+{
+    s16 bit = handle - 0x49;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00577020);
+    D_005F9EF0[bit / 32] &= ~(1 << (s16)(bit % 32));
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00577078);
+/* from ovl/sento/work/q0088/func_00576E40.c */
+/* Finds the first free handle (0x49 and up) in the D_005F9EF0 bitmap; -1 when all are used. */
+s16 func_00576E40(void)
+{
+    s32 found = 0;
+    s32 word;
+    s32 bit;
+    u32 mask;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005770D0);
+    for (word = 0; word < 4; word++) {
+        for (mask = 1, bit = 0; bit < 32; bit++, mask <<= 1) {
+            if (!(D_005F9EF0[word] & mask)) {
+                found = 1;
+                break;
+            }
+        }
+        if (found == 1) {
+            break;
+        }
+    }
+    if (found == 1) {
+        return word * 32 + bit + 0x49;
+    }
+    return -1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00577160);
+/* from ovl/sento/work/q0089/func_00576ED0.c */
+/* Marks a texture dictionary handle (first handle 0x114) as used in the effect texture bitmap. */
+void func_00576ED0(s16 handle)
+{
+    s16 index = handle - 0x114;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005771C0);
+    D_005F9ED0[index / 32] |= 1 << (s16)(index % 32);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00577220);
+/* from ovl/sento/work/q0089/func_00576F30.c */
+/* Releases a texture dictionary handle (first handle 0x114) in the effect texture bitmap. */
+void func_00576F30(s16 handle)
+{
+    s16 index = handle - 0x114;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005772B0);
+    D_005F9ED0[index / 32] &= ~(1 << (s16)(index % 32));
+}
+
+/* from ovl/sento/work/q0089/func_00576F90.c */
+/* Finds a free texture dictionary handle in the effect texture bitmap (first handle 0x114); -1 if all are used. */
+s16 func_00576F90(void)
+{
+    s32 found = 0;
+    s32 i;
+    s32 bit;
+    u32 mask;
+
+    for (i = 0; i < 4; i++) {
+        mask = 1;
+        for (bit = 0; bit < 32; bit++) {
+            if (!(D_005F9ED0[i] & mask)) {
+                found = 1;
+                break;
+            }
+            mask <<= 1;
+        }
+        if (found == 1) {
+            break;
+        }
+    }
+    if (found == 1) {
+        return i * 32 + bit + 0x114;
+    }
+    return -1;
+}
+
+/* from ovl/sento/work/q0089/func_00577020.c */
+/* Marks a particle handle as used in the effect particle bitmap. */
+void func_00577020(s16 handle)
+{
+    s16 index = handle;
+
+    D_005F9F00[index / 32] |= 1 << (s16)(index % 32);
+}
+
+/* from ovl/sento/work/q0089/func_00577078.c */
+/* Releases a particle handle in the effect particle bitmap. */
+void func_00577078(s16 handle)
+{
+    s16 index = handle;
+
+    D_005F9F00[index / 32] &= ~(1 << (s16)(index % 32));
+}
+
+/* from ovl/sento/work/q0089/func_005770D0.c */
+/* Finds a free particle handle in the effect particle bitmap; -1 if all are used. */
+s16 func_005770D0(void)
+{
+    s32 found = 0;
+    s32 i;
+    s32 bit;
+    u32 mask;
+
+    for (i = 0; i < 4; i++) {
+        mask = 1;
+        for (bit = 0; bit < 32; bit++) {
+            if (!(D_005F9F00[i] & mask)) {
+                found = 1;
+                break;
+            }
+            mask <<= 1;
+        }
+        if (found == 1) {
+            break;
+        }
+    }
+    if (found == 1) {
+        return i * 32 + bit;
+    }
+    return -1;
+}
+
+/* from ovl/sento/work/q0089/func_00577160.c */
+/* Marks a handle (first handle 0x632) as used in the D_005F9EE0 bitmap. */
+void func_00577160(s16 handle)
+{
+    s16 index = handle - 0x632;
+
+    D_005F9EE0[index / 32] |= 1 << (s16)(index % 32);
+}
+
+/* from ovl/sento/work/q0089/func_005771C0.c */
+/* Releases a handle (first handle 0x632) in the D_005F9EE0 bitmap. */
+void func_005771C0(s16 handle)
+{
+    s16 index = handle - 0x632;
+
+    D_005F9EE0[index / 32] &= ~(1 << (s16)(index % 32));
+}
+
+/* from ovl/sento/work/q0090/func_00577220.c */
+/* Finds the first clear bit in the 128-bit use mask D_005F9EE0 and returns its id (0x632 + bit), or -1. */
+s16 func_00577220(void)
+{
+    s32 found = 0;
+    s32 word;
+    s32 bit;
+    u32 mask;
+
+    for (word = 0; word < 4; word++) {
+        mask = 1;
+        for (bit = 0; bit < 32; bit++, mask <<= 1) {
+            if (!(D_005F9EE0[word] & mask)) {
+                found = 1;
+                break;
+            }
+        }
+        if (found == 1) {
+            break;
+        }
+    }
+    if (found == 1) {
+        return word * 32 + bit + 0x632;
+    }
+    return -1;
+}
+
+/* from ovl/sento/work/q0090/func_005772B0.c */
+/* Takes a free node-move slot and sets it up from a move key (start/end frame, from/to position); returns the slot or -1. */
+s8 func_005772B0(u8 kind, SefMoveKey *key)
+{
+    SefNodeMove *move = D_005FC498;
+    s32 i;
+    f32 time;
+
+    for (i = 0; i < 50; i++, move++) {
+        if (!(move->flags & 1)) {
+            move->elapsed = 0;
+            move->flags |= 1;
+            move->pos[0] = key->from[0];
+            move->pos[1] = key->from[1];
+            move->pos[2] = key->from[2];
+            move->target[0] = key->to[0];
+            move->target[1] = key->to[1];
+            move->target[2] = key->to[2];
+            move->time = time = key->end - key->start;
+            move->step[0] = ((f32)key->to[0] - (f32)key->from[0]) / time;
+            move->step[1] = ((f32)key->to[1] - (f32)key->from[1]) / time;
+            move->step[2] = ((f32)key->to[2] - (f32)key->from[2]) / time;
+            if (kind == 2) {
+                move->flags |= 2;
+            } else {
+                move->flags &= ~2;
+            }
+            break;
+        }
+    }
+    if (i < 50) {
+        return i;
+    }
+    return -1;
+}
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00577420);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005775C8);
+/* from ovl/sento/work/q0090/func_005775C8.c */
+/* Model frame callback: applies the effect model's root and node scales and turns billboard nodes to the camera. */
+void func_005775C8(s32 handle)
+{
+    SefModel *model = D_005F1090;
+    B3dRwFrame *frame;
+    B3dModel *b3dModel;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005777B0);
+    for (i = 0; i < 100; i++, model++) {
+        if (model->handle == handle) {
+            break;
+        }
+    }
+    if (i == 100) {
+        PS2_SysError3("SEF EFFECT SCALE CB ERROR\n", 0, 0, 0, 0);
+    }
+    RwFrameScale(B3D_ModelGetFrame(handle, 1), &model->scale, 1);
+    for (i = 0; i < model->nodeNum; i++) {
+        frame = B3D_ModelGetFrame(handle, i + 2);
+        if (frame != NULL && (model->nodeScale[i].x != 1.0f || model->nodeScale[i].y != 1.0f || model->nodeScale[i].z != 1.0f)) {
+            RwFrameScale(frame, &model->nodeScale[i], 1);
+        }
+        if (model->nodeMode[i] == 1) {
+            b3dModel = B3D_GetModel(handle);
+            B3D_SetMatrixLookAt((B3dMatrix *)b3dModel->matrix,
+                                &RwFrameGetLTM((B3dRwFrame *)((B3dCamera *)B3D_GetCamera(3))->camera->parent)->m.pos, NULL);
+        }
+    }
+    RwFrameUpdateObjects(B3D_ModelGetFrame(handle, 1));
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005778D8);
+/* from ovl/sento/work/q0090/func_005777B0.c */
+/* Takes a free UV-scroll slot and sets it up from a UV key (start/end frame, per-axis frames and distance); returns the slot or -1. */
+s8 func_005777B0(u8 kind, SefUvKey *key)
+{
+    SefUvScroll *scroll = D_005FCDF8;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00577988);
+    for (i = 0; i < 50; i++, scroll++) {
+        if (!(scroll->flags & 1)) {
+            scroll->elapsed = 0;
+            scroll->flags |= 1;
+            scroll->time = key->end - key->start;
+            scroll->frameU = key->frameU;
+            scroll->frameV = key->frameV;
+            if (key->frameU > 0) {
+                scroll->speedU = (f32)key->moveU / (f32)key->frameU;
+                scroll->countU = key->frameU;
+            } else {
+                scroll->speedU = 0;
+                scroll->countU = 0;
+            }
+            if (key->frameV > 0) {
+                scroll->speedV = (f32)key->moveV / (f32)key->frameV;
+                scroll->countV = key->frameV;
+            } else {
+                scroll->speedV = 0;
+                scroll->countV = 0;
+            }
+            if (kind == 2) {
+                scroll->flags |= 2;
+            } else {
+                scroll->flags &= ~2;
+            }
+            break;
+        }
+    }
+    if (i < 50) {
+        return i;
+    }
+    return -1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00577A60);
+/* from ovl/sento/work/q0090/func_005778D8.c */
+/* Advances a UV-scroll slot: scrolls the node's texture UVs by the slot's speed; returns 1 when the scroll is over. */
+s32 func_005778D8(s8 slot, SefModel *model, u8 node)
+{
+    SefUvScroll *scroll = &D_005FCDF8[slot];
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00577CD0);
+    if (scroll->flags & 2) {
+        B3D_Get2DDrawPrim(model->handle);
+    } else {
+        B3D_TransformGeometryTextureUV(model->handle, node, scroll->speedU * sesPlaySpeed, scroll->speedV * sesPlaySpeed);
+    }
+    if (scroll->time == 0.0f) {
+        scroll->flags = 0;
+        return 1;
+    }
+    scroll->time -= sesPlaySpeed;
+    return 0;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00577EC8);
+/* from ovl/sento/work/q0090/func_00577988.c */
+/* Takes a free alpha-fade slot and sets it up from an alpha key (start/end frame, from/to alpha); returns the slot or -1. */
+s8 func_00577988(u8 kind, SefAlphaKey *key)
+{
+    SefAlphaFade *fade = D_005FFFF8;
+    s32 i;
+
+    for (i = 0; i < 50; i++, fade++) {
+        if (!(fade->flags & 1)) {
+            fade->elapsed = 0;
+            fade->flags |= 1;
+            fade->from = key->from;
+            fade->to = key->to;
+            fade->time = key->end - key->start;
+            fade->step = ((f32)key->to - (f32)key->from) / fade->time;
+            if (kind == 2) {
+                fade->flags |= 2;
+            } else {
+                fade->flags &= ~2;
+            }
+            break;
+        }
+    }
+    if (i < 50) {
+        return i;
+    }
+    return -1;
+}
+
+/* from ovl/sento/work/q0090/func_00577A60.c */
+/* Advances an alpha-fade slot: sets the model material's (or 2D prim's) alpha along the fade; returns 1 when the fade is over. */
+s32 func_00577A60(s8 slot, SefModel *model, u8 material)
+{
+    SefAlphaFade *fade = &D_005FFFF8[slot];
+    B3d2DDrawPrim *prim;
+    f32 alpha;
+
+    if (fade->elapsed == 0.0f) {
+        if (fade->flags & 2) {
+            prim = B3D_Get2DDrawPrim(model->handle);
+            alpha = fade->from;
+            prim->color.a = prim->pad1C[3] = prim->pad1C[7] = prim->pad1C[0xB] = alpha;
+        } else {
+            B3D_ModelSetMaterialAlpha(fade->from, model->handle, material);
+        }
+    }
+    if (fade->time == 0) {
+        if (fade->flags & 2) {
+            prim = B3D_Get2DDrawPrim(model->handle);
+            alpha = fade->to;
+            prim->color.a = prim->pad1C[3] = prim->pad1C[7] = prim->pad1C[0xB] = alpha;
+        } else {
+            B3D_ModelSetMaterialAlpha(fade->to, model->handle, material);
+        }
+        fade->flags &= ~1;
+        return 1;
+    }
+    if (fade->flags & 2) {
+        prim = B3D_Get2DDrawPrim(model->handle);
+        prim->color.a = prim->color.a + fade->step * sesPlaySpeed;
+        prim->pad1C[3] = prim->pad1C[3] + fade->step * sesPlaySpeed;
+        prim->pad1C[7] = prim->pad1C[7] + fade->step * sesPlaySpeed;
+        prim->pad1C[0xB] = prim->pad1C[0xB] + fade->step * sesPlaySpeed;
+    } else {
+        B3D_ModelSetMaterialAlpha(fade->from + fade->step * fade->elapsed, model->handle, material);
+    }
+    fade->elapsed += sesPlaySpeed;
+    fade->time -= sesPlaySpeed;
+    return 0;
+}
+
+/* from ovl/sento/work/q0091/func_00577CD0.c */
+/* Model callback: keeps an effect model or particle attached to a node of the given unit model. */
+void func_00577CD0(s32 modelID, u8 slot)
+{
+    B3dAlignedMatrix ltm;
+    B3dMatrix local;
+    SefCallback *callback;
+    SefAttachParam *param;
+    B3dModel *model;
+    B3dParticle *particle;
+    B3dMatrix *matrix;
+    B3dV3d *pos;
+    s32 node;
+    s32 i;
+
+    callback = D_005ED248;
+    for (i = 0; i < 30; i++, callback++) {
+        if (callback->modelID == modelID && callback->slot == slot) {
+            if (callback->used == 1) {
+                model = B3D_GetModel(callback->handle);
+                param = callback->param;
+                node = param->node;
+                B3D_QuatConvertToMatrix(&local, param->quat.imag.x, param->quat.imag.y, param->quat.imag.z,
+                                        param->quat.real);
+                B3D_ModelGetLTM(callback->modelID, node, &ltm);
+                pos = &local.pos;
+                pos->x = param->pos.x;
+                pos->y = param->pos.y;
+                pos->z = param->pos.z;
+                RwMatrixMultiply(model->matrix, (B3dRwMatrix *)&local, &ltm.m);
+                B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+            } else if (callback->used == 3) {
+                particle = B3D_GetParticle(callback->handle);
+                matrix = &particle->clump->frame->modelling;
+                matrix->right = D_005A49D8;
+                matrix->up = D_005A49E8;
+                matrix->at = D_005A49F8;
+                param = callback->param;
+                node = param->node;
+                B3D_QuatConvertToMatrix(&local, param->quat.imag.x, param->quat.imag.y, param->quat.imag.z,
+                                        param->quat.real);
+                B3D_ModelGetLTM(callback->modelID, node, &ltm);
+                pos = &local.pos;
+                pos->x = param->pos.x;
+                pos->y = param->pos.y;
+                pos->z = param->pos.z;
+                RwMatrixMultiply((B3dRwMatrix *)matrix, (B3dRwMatrix *)&local, &ltm.m);
+                RwFrameUpdateObjects((B3dRwFrame *)particle->clump->frame);
+            }
+            return;
+        }
+    }
+}
+
+/* from ovl/sento/work/q0091/func_00577EC8.c */
+/* Funnel callback: keeps an effect model or particle attached to a node of the funnel model
+   (the model case reads its offset through a pointer that is never set, as in the original). */
+void func_00577EC8(s32 modelID, u8 slot)
+{
+    B3dAlignedMatrix ltm;
+    B3dMatrix local;
+    SefCallback *callback;
+    SefAttachParam *param;
+    B3dModel *model;
+    B3dParticle *particle;
+    B3dMatrix *matrix;
+    B3dV3d *pos;
+    s32 node;
+    s32 i;
+
+    callback = D_005ED248;
+    for (i = 0; i < 30; i++, callback++) {
+        if (callback->modelID == 0x16 && callback->slot == slot) {
+            if (callback->used == 1) {
+                model = B3D_GetModel(callback->handle);
+                node = callback->node;
+                B3D_QuatConvertToMatrix(&local, param->quat.imag.x, param->quat.imag.y, param->quat.imag.z,
+                                        param->quat.real);
+                B3D_ModelGetLTM(modelID, node, &ltm);
+                pos = &local.pos;
+                pos->x = param->pos.x;
+                pos->y = param->pos.y;
+                pos->z = param->pos.z;
+                RwMatrixMultiply(model->matrix, (B3dRwMatrix *)&local, &ltm.m);
+                B3D_MatrixUpdate((B3dMatrix *)model->matrix);
+            } else if (callback->used == 3) {
+                particle = B3D_GetParticle(callback->handle);
+                matrix = &particle->clump->frame->modelling;
+                matrix->right = D_005A49D8;
+                matrix->up = D_005A49E8;
+                matrix->at = D_005A49F8;
+                node = callback->node;
+                B3D_QuatConvertToMatrix(&local, 0.0f, 0.0f, 0.0f, 1.0f);
+                B3D_ModelGetLTM(modelID, node, &ltm);
+                pos = &local.pos;
+                pos->x = 0.0f;
+                pos->y = 0.0f;
+                pos->z = 0.0f;
+                RwMatrixMultiply((B3dRwMatrix *)matrix, (B3dRwMatrix *)&local, &ltm.m);
+                RwFrameUpdateObjects((B3dRwFrame *)particle->clump->frame);
+            }
+            return;
+        }
+    }
+}
 
 /* from ovl/sento/work/port/func_005780C0.c */
 u8 *func_005780C0(u8 *base, s32 index)
@@ -31499,21 +34485,176 @@ u8 *func_005780C0(u8 *base, s32 index)
     return base + ((s32 *)base)[index + 3];
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTALLW_Init);
+/* from ovl/sento/work/q0091/SNTALLW_Init.c */
+/* Clears the all-enemy list window task and initialises the analysis window. */
+void SNTALLW_Init(void)
+{
+    D_00601700 = NULL;
+    SNTANALYSEW_Init();
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTALLW_Open);
+/* from ovl/sento/work/q0091/SNTALLW_Open.c */
+/* Opens the all-enemy analysis controller (or restarts it if it already runs). */
+void SNTALLW_Open(void)
+{
+    SntAllwCtrlWork *work;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00578168);
+    if (D_00601704 != NULL) {
+        work = (SntAllwCtrlWork *)D_00601704->state;
+        work->state = 1;
+    } else {
+        D_00601704 = SYS_RgstTask(func_00578168, sizeof(SntAllwCtrlWork), 0xFE);
+        work = (SntAllwCtrlWork *)D_00601704->state;
+        work->state = 0;
+        work->tekiNum = WINCMN_GetTekiNum();
+    }
+    work->select = 0;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005784D0);
+/* from ovl/sento/work/q0091/func_00578168.c */
+/* Controller task of the all-enemy list: list window, then per-enemy analysis pages with fades. */
+void func_00578168(Task *task)
+{
+    SntAllwCtrlWork *work = (SntAllwCtrlWork *)task->state;
+    s32 result;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTALLW_SuspendON);
+    switch (work->state) {
+    case 0:
+        INFOW_ChangeMessage(0x25, NULL);
+        func_005784D0();
+        work->state = 1;
+        break;
+    case 1:
+        result = SNTALLW_GetPaddata();
+        if (result == 3) {
+            do {
+                work->select++;
+                work->select = work->select % (work->tekiNum + 1);
+                if (work->select == 0) {
+                    PS2_SysError2("SNTALLW_OPEN::PAGE NO ERROR");
+                }
+            } while (NAIBU_DATA->teki[tekiHenkanIdx[work->select - 1] - 6].hp == 0);
+            SNTALLW_Close();
+            SNDDRV_StartSound(0xFC);
+            FADEOUT_Start(6);
+            work->state = 3;
+        } else if (result == 2) {
+            SNTALLW_Close();
+            goto end;
+        }
+        break;
+    case 2:
+        if (D_003C98C0 & 0x20) {
+            SNTANALYSEW_Close();
+            SES_SetModelStatusPosition(0xFF);
+            SEC_SetCommandCamera();
+        end:
+            SYS_DelTask(task);
+            D_00601704 = NULL;
+            SNDDRV_StartSound(0xFE);
+        } else if (D_003C98C0 & 0x10) {
+            work->select++;
+            work->select = work->select % (work->tekiNum + 1);
+            if (work->select != 0) {
+                while (NAIBU_DATA->teki[tekiHenkanIdx[work->select - 1] - 6].hp == 0) {
+                    work->select++;
+                    work->select = work->select % (work->tekiNum + 1);
+                }
+            }
+            SNTANALYSEW_Close();
+            FADEOUT_Start(6);
+            SNDDRV_StartSound(0xFC);
+            work->state = 3;
+        }
+        break;
+    case 3:
+        if (FADEOUT_IsEnd()) {
+            FADE_Reset();
+            if (work->select == 0) {
+                SES_SetModelStatusPosition(0xFF);
+                SEC_SetCommandCamera();
+                INFOW_ChangeMessage(0x25, NULL);
+                func_005784D0();
+            } else {
+                SNTANALYSEW_Reset();
+                INFOW_ChangeMessage(0x26, NULL);
+                SNTANALYSEW_Open(tekiHenkanIdx[work->select - 1], 0);
+                SES_SetModelStatusPosition(tekiHenkanIdx[work->select - 1]);
+            }
+            FADEIN_Start(6);
+            work->state = 4;
+        }
+        break;
+    case 4:
+        if (FADEIN_IsEnd()) {
+            if (work->select == 0) {
+                work->state = 1;
+            } else {
+                work->state = 2;
+            }
+            FADE_Reset();
+        }
+        break;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTALLW_SuspendOFF);
+/* from ovl/sento/work/q0091/func_005784D0.c */
+/* Opens the all-enemy list window (or restarts it if it already runs). */
+void func_005784D0(void)
+{
+    SntAllwListWork *work;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTALLW_Close);
+    if (D_00601700 != NULL) {
+        work = (SntAllwListWork *)D_00601700->state;
+        work->state = 1;
+        work->result = -1;
+        return;
+    }
+    D_00601700 = SYS_RgstTask(func_00578D28, sizeof(SntAllwListWork), 0xFE);
+    work = (SntAllwListWork *)D_00601700->state;
+    work->state = 0;
+    work->zeneiNum = WINCMN_GetZeneiNum();
+    work->koeiNum = WINCMN_GetKoeiNum();
+    work->result = -1;
+    work->unk8 = 4;
+    work->suspend = 0;
+    work->unkA = 0;
+    work->unk14 = 3;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTALLW_GetPaddata);
+/* from ovl/sento/work/q0091/SNTALLW_SuspendON.c */
+/* Suspends the all-enemy list window. */
+void SNTALLW_SuspendON(void)
+{
+    ((SntAllwListWork *)D_00601700->state)->suspend = 1;
+}
+
+/* from ovl/sento/work/q0091/SNTALLW_SuspendOFF.c */
+/* Resumes the all-enemy list window and clears its result. */
+void SNTALLW_SuspendOFF(void)
+{
+    SntAllwListWork *work = (SntAllwListWork *)D_00601700->state;
+
+    work->result = -1;
+    work->suspend = 0;
+}
+
+/* from ovl/sento/work/q0092/SNTALLW_Close.c */
+/* Starts closing the all-units window (state 3 fades it out) and clears the info message. */
+void SNTALLW_Close(void)
+{
+    if (D_00601700 != NULL) {
+        ((SntanalysewWork *)D_00601700->state)->state = 3;
+        INFOW_ChangeMessage(-1, NULL);
+    }
+}
+
+/* from ovl/sento/work/q0092/SNTALLW_GetPaddata.c */
+/* Returns the all-units window's pad result (-1 while open, 2 cancel, 3 confirm). */
+s32 SNTALLW_GetPaddata(void)
+{
+    return ((SntanalysewWork *)D_00601700->state)->unk10;
+}
 
 /* from ovl/sento/work/port/SNTALLW_IsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -31522,39 +34663,494 @@ s32 SNTALLW_IsEnd(void)
     return D_00601704 == 0;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTALLW_DrawFontPlayerInfo);
+/* from ovl/sento/work/q0092/SNTALLW_DrawFontPlayerInfo.c */
+/* Prints one party member's line of the all-units window: MS and pilot names, HP (coloured by how low it is), TP, EN and the pilot and MS status effects. */
+void SNTALLW_DrawFontPlayerInfo(s32 id, f32 x, f32 y)
+{
+    s8 status[0x10];
+    MikataData data;
+    u32 param[8];
+    s32 value;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00578AD8);
+    ComonNaibu_GetMsParam(GLB_DATA->unkB90[GLB_DATA->unkB89[id]].unk0, (s32 *)param, 0);
+    FSF_SetFont(1);
+    FSF_MoveFocus(1, x + 1.0f, y + 2.0f);
+    RpgNaibu_GetMikataData(id, (void **)&data);
+    FSF_Print("%s", data.msRec);
+    FSF_MoveFocus(1, x + 1.0f, y + 22.0f);
+    FSF_Print("%s", data.charRec);
+    if (param[0] == 0) {
+        FSF_SetFontColor(0x80, 0x80, 0x80, 0xFF);
+    } else if (param[0] <= param[1] / 3) {
+        FSF_SetFontColor(0xFF, 0x80, 0, 0xFF);
+    } else {
+        FSF_SetFontColor(0xFF, 0xFF, 0xFF, 0xFF);
+    }
+    FSF_MoveFocus(1, x + 125.0f, y + 2.0f);
+    FSF_Print("HP");
+    FSF_SetRegion(0x93, 0x20, 1);
+    FSF_MoveFocus(1, x + 147.0f, y + 2.0f);
+    FSF_PrintNum(param[0], 0x4000);
+    FSF_SetRegion(0, 0, 0);
+    FSF_MoveFocus(1, x + 184.0f, y + 2.0f);
+    FSF_Print("/");
+    FSF_SetRegion(0xC6, 0x20, 1);
+    FSF_MoveFocus(1, x + 198.0f, y + 2.0f);
+    FSF_PrintNum(param[1], 0x4000);
+    FSF_SetRegion(0, 0, 0);
+    FSF_SetFontColor(0xFF, 0xFF, 0xFF, 0xFF);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00578D28);
+    FSF_MoveFocus(1, x + 125.0f, y + 22.0f);
+    FSF_Print("TP");
+    value = Naibu_GetNowTp(id);
+    FSF_SetRegion(0x93, 0x20, 1);
+    FSF_MoveFocus(1, x + 155.0f, y + 22.0f);
+    FSF_PrintNum(value, 0x4000);
+    FSF_SetRegion(0, 0, 0);
+    FSF_MoveFocus(1, x + 184.0f, y + 22.0f);
+    FSF_Print("/");
+    value = Naibu_GetMaxTp(id);
+    FSF_SetRegion(0xC6, 0x20, 1);
+    FSF_MoveFocus(1, x + 206.0f, y + 22.0f);
+    FSF_PrintNum(value, 0x4000);
+    FSF_SetRegion(0, 0, 0);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00578F20);
+    value = SentoNaibu_GetNowCharge(id);
+    FSF_MoveFocus(1, x + 466.0f, y + 2.0f);
+    FSF_Print("EN");
+    FSF_SetRegion(0x1D2, 0x10, 1);
+    FSF_MoveFocus(1, x + 466.0f, y + 22.0f);
+    FSF_PrintNum(value, 0x4000);
+    FSF_SetRegion(0, 0, 0);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00579560);
+    WINCMN_GetCharaStatus(id, status);
+    FSF_MoveFocus(1, x + 238.0f, y + 22.0f);
+    for (i = 0; i < 4; i++) {
+        if (status[i] == -1) {
+            break;
+        }
+        FSF_Print("%s", sntwin_chStatusStr[status[i]]);
+    }
+    WINCMN_GetMSStatus(id, status);
+    FSF_MoveFocus(1, x + 238.0f, y + 2.0f);
+    for (i = 0; i < 6; i++) {
+        if (status[i] == -1) {
+            break;
+        }
+        FSF_Print("%s", sntwin_msStatusStr[status[i]]);
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005795A0);
+/* from ovl/sento/work/q0092/func_00578AD8.c */
+/* Creates the 2D prims of the all-units window: one 24-part panel sized for the front-line units, then one for the rear units. */
+void func_00578AD8(void)
+{
+    SntanalysewWork *work;
+    s32 oldCamera;
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    s32 ft4Count;
+    s32 f4Count;
+    WincmnLinkFT4 *ft4;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTANALYSEW_SetEnemyInfo);
+    id = 0x267;
+    typeNo = 0;
+    f4Count = 0;
+    ft4Count = 0;
+    oldCamera = win_camH;
+    work = (SntanalysewWork *)D_00601700->state;
+    win_camH = work->unk14;
+    for (i = 0; i < 24; i++) {
+        switch (D_005C6D58[typeNo]) {
+        case 0:
+            WINCMN_drawLinkF4(&D_005C6A00[f4Count++], id, -0xF8, -(work->zeneiNum * 42 + 18) / 2);
+            break;
+        case 2:
+            ft4 = &D_005C6D18[ft4Count++];
+            WINCMN_drawLinkFT4(&D_005C69E0[ft4->unk4], ft4, id, -0xF8, -(work->zeneiNum * 42 + 18) / 2);
+            break;
+        }
+        typeNo++;
+        id++;
+    }
+    for (i = 0; i < 24; i++) {
+        switch (D_005C6D58[typeNo]) {
+        case 0:
+            WINCMN_drawLinkF4(&D_005C6A00[f4Count++], id, -0xF8, -(work->koeiNum * 42 + 18) / 2);
+            break;
+        case 2:
+            ft4 = &D_005C6D18[ft4Count++];
+            WINCMN_drawLinkFT4(&D_005C69E0[ft4->unk4], ft4, id, -0xF8, -(work->koeiNum * 42 + 18) / 2);
+            break;
+        }
+        typeNo++;
+        id++;
+    }
+    win_camH = oldCamera;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTANALYSEW_SetEnemyHP);
+/* from ovl/sento/work/q0092/func_00578D28.c */
+/* Task of the all-units window: opens it, waits for confirm/cancel, animates slide and fade per elapsed frame, and closes it after fading out. */
+void func_00578D28(Task *task)
+{
+    SntanalysewWork *work = (SntanalysewWork *)task->state;
+    s32 i;
+    s32 frames;
+    u32 rest;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTANALYSEW_SetEnemyEN);
+    switch (work->state) {
+    case 0:
+        func_00578AD8();
+        work->lastVsync = SYS_GetVsyncCnt();
+        work->state = 1;
+        break;
+    case 1:
+        if (sys_padTrig[0] & 0x10) {
+            work->unk10 = 3;
+            work->state = 2;
+        } else if (sys_padTrig[0] & 0x20) {
+            work->state = work->unk10 = 2;
+        }
+        break;
+    case 2:
+        break;
+    }
+    frames = func_005795A0(work);
+    for (i = 0; i < frames; i++) {
+        if (work->unk4 == 1) {
+            if (work->unk8 > 0) {
+                work->unk8--;
+            }
+        } else if (work->unk8 < 4) {
+            work->unk8++;
+        }
+        if (work->state < 2) {
+            if (work->unkA < 8) {
+                work->unkA++;
+            }
+        } else if (work->state == 3) {
+            if (work->unkA > 0) {
+                work->unkA--;
+            }
+            if (work->unkA == 0) {
+                work->state = 4;
+            }
+        }
+        if (work->state == 4) {
+            break;
+        }
+    }
+    /* Both arms are the same in the original (probably a wrap-around macro); the compare survives as dead code. */
+    rest = SYS_GetVsyncCnt() < work->lastVsync
+        ? (SYS_GetVsyncCnt() - work->lastVsync) % SYS_GetVsyncVal()
+        : (SYS_GetVsyncCnt() - work->lastVsync) % SYS_GetVsyncVal();
+    if (rest == 0) {
+        work->lastVsync = SYS_GetVsyncCnt();
+    } else {
+        work->lastVsync = SYS_GetVsyncCnt() - rest;
+    }
+    if (work->state == 4) {
+        func_00579560();
+        SYS_DelTask(task);
+    } else {
+        func_00578F20(work);
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTANALYSEW_SetMSStatus);
+/* from ovl/sento/work/q0093/func_00578F20.c */
+/* Draws the all-units window: the front-line panel, then the rear panel (if any), hiding unused rows, then the unit texts. */
+void func_00578F20(SntanalysewWork *work)
+{
+    WincmnF4Param f4;
+    WincmnFT4Param ft4;
+    s32 bright;
+    s32 alpha;
+    s32 id;
+    s32 i;
+    s32 j;
+    s32 typeNo;
+    s32 f4Count;
+    s32 ft4Count;
+    s32 oldCamera;
+    s32 y;
+    B3d2DDrawPrim *prim;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTANALYSEW_SetCharaStatus);
+    bright = work->unk8 * 127 / 4 + 0x80;
+    y = work->zeneiNum * 21 + 0x38;
+    alpha = work->unkA * 255 / 8;
+    f4.bright = ft4.bright = bright;
+    ft4.unk1C = 1.0f;
+    f4.alpha = ft4.alpha = alpha;
+    ft4.x = 0x100;
+    f4.unk1C = 1.0f;
+    ft4.y = y;
+    f4.x = 0x100;
+    f4.y = y;
+    ft4.prio = 0x9E;
+    f4.prio = 0x9E;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTANALYSEW_Init);
+    id = 0x267;
+    typeNo = 0;
+    f4Count = 0;
+    ft4Count = 0;
+    for (i = 0; i < 24; i++) {
+        switch (D_005C6D58[typeNo]) {
+        case 0:
+            f4.data = (WincmnF4Data *)&D_005C6A00[f4Count++];
+            f4.primId = id;
+            WINCMN_DrawF4(&f4);
+            break;
+        case 2:
+            ft4.data = (WincmnFT4Data *)&D_005C6D18[ft4Count++];
+            ft4.primId = id;
+            WINCMN_DrawFT4(&ft4);
+            break;
+        }
+        typeNo++;
+        id++;
+    }
+    id = 0x26D;
+    for (i = 0; i < 3 - work->zeneiNum; i++) {
+        prim = B3D_Get2DDrawPrim(id--);
+        prim->unk8 &= ~1;
+    }
+    id = 0x27E;
+    for (i = 0; i < 3 - work->zeneiNum; i++) {
+        for (j = 0; j < 5; j++) {
+            prim = B3D_Get2DDrawPrim(id--);
+        prim->unk8 &= ~1;
+        }
+    }
+    B3D_Get2DDrawPrim(0x267)->unk30 = work->zeneiNum * 42 + 18;
+    id = 0x268;
+    for (i = 0; i < 2; i++) {
+        B3D_Get2DDrawPrim(id++)->unk30 = work->zeneiNum * 42 + 2;
+    }
+
+    if (work->koeiNum != 0) {
+        f4.x = ft4.x = 0x100;
+        f4.y = ft4.y = work->koeiNum * 21 + 0xC8;
+        id = 0x27F;
+        typeNo = 24;
+        f4Count = 22;
+        ft4Count = 2;
+        for (i = 0; i < 24; i++) {
+            switch (D_005C6D58[typeNo]) {
+            case 0:
+                f4.data = (WincmnF4Data *)&D_005C6A00[f4Count++];
+                f4.primId = id;
+                WINCMN_DrawF4(&f4);
+                break;
+            case 2:
+                ft4.data = (WincmnFT4Data *)&D_005C6D18[ft4Count++];
+                ft4.primId = id;
+                WINCMN_DrawFT4(&ft4);
+                break;
+            }
+            typeNo++;
+            id++;
+        }
+        for (i = 0; i < 24; i++) {
+            switch (D_005C6D58[typeNo]) {
+            case 0:
+                f4.data = (WincmnF4Data *)&D_005C6A00[f4Count++];
+                f4.primId = id;
+                WINCMN_DrawF4(&f4);
+                break;
+            case 2:
+                ft4.data = (WincmnFT4Data *)&D_005C6D18[ft4Count++];
+                ft4.primId = id;
+                WINCMN_DrawFT4(&ft4);
+                break;
+            }
+            typeNo++;
+            id++;
+        }
+        id = 0x285;
+        for (i = 0; i < 3 - work->koeiNum; i++) {
+            prim = B3D_Get2DDrawPrim(id--);
+        prim->unk8 &= ~1;
+        }
+        id = 0x296;
+        for (i = 0; i < 3 - work->koeiNum; i++) {
+            for (j = 0; j < 5; j++) {
+                prim = B3D_Get2DDrawPrim(id--);
+        prim->unk8 &= ~1;
+            }
+        }
+        B3D_Get2DDrawPrim(0x27F)->unk30 = work->koeiNum * 42 + 18;
+        id = 0x280;
+        for (i = 0; i < 2; i++) {
+            B3D_Get2DDrawPrim(id++)->unk30 = work->koeiNum * 42 + 2;
+        }
+    }
+
+    FSF_SetDispArea(8, 0x2F, 0x1F0, work->zeneiNum * 42 + 18, 0);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0xA0);
+    FSF_SetFontColor(bright, bright, bright, alpha);
+    oldCamera = FSF_ChangeCamera(work->unk14);
+    for (i = 0; i < work->zeneiNum; i++) {
+        SNTALLW_DrawFontPlayerInfo(i, 2.0f, i * 42 + 16);
+    }
+    FSF_ChangeCamera(oldCamera);
+
+    FSF_SetDispArea(8, 0xBF, 0x1F0, work->koeiNum * 42 + 18, 0);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetScale(0xF8, work->koeiNum * 21 + 9, f4.unk1C);
+    FSF_SetPriority(0xA0);
+    FSF_SetFontColor(bright, bright, bright, alpha);
+    oldCamera = FSF_ChangeCamera(work->unk14);
+    for (i = 0; i < work->koeiNum; i++) {
+        SNTALLW_DrawFontPlayerInfo(i + 3, 2.0f, i * 42 + 16);
+    }
+    FSF_ChangeCamera(oldCamera);
+}
+
+/* from ovl/sento/work/q0093/func_00579560.c */
+/* Unlinks the analyse window's 2D prims (0x267-0x296) and clears its open flag. */
+void func_00579560(void)
+{
+    s32 i;
+
+    for (i = 0x267; i < 0x297; i++) {
+        B3D_UnLink2DDrawPrim(i);
+    }
+    D_00601700 = NULL;
+}
+
+/* from ovl/sento/work/q0093/func_005795A0.c */
+/* Returns the number of frames that passed since work->lastVsync (analyse window). */
+s32 func_005795A0(SntanalysewWork *work)
+{
+    if ((u32)SYS_GetVsyncCnt() >= work->lastVsync) {
+        return (SYS_GetVsyncCnt() - work->lastVsync) / SYS_GetVsyncVal();
+    }
+    return (s32)(SYS_GetVsyncCnt() - work->lastVsync) / SYS_GetVsyncVal();
+}
+
+/* from ovl/sento/work/q0093/SNTANALYSEW_SetEnemyInfo.c */
+/* Fills the analyse window's table (HP, EN, MS and pilot status) for every enemy unit present. */
+void SNTANALYSEW_SetEnemyInfo(void)
+{
+    s32 i;
+    s32 j;
+    u8 unit;
+    void *teki;
+
+    for (i = 0; i < 5; i++) {
+        if (GLB_DATA->unk12F60[i].unk0 != 0xFFFF) {
+            for (j = 5; j >= 0; j--) {
+                D_00601708[i].msStatus[j] = -1;
+            }
+            for (j = 3; j >= 0; j--) {
+                D_00601708[i].charaStatus[j] = -1;
+            }
+            unit = i + 6;
+            D_00601708[i].hp = Naibu_GetNowHp(unit);
+            D_00601708[i].en = SentoNaibu_GetNowCharge(unit);
+            WINCMN_GetMSStatus(unit, D_00601708[i].msStatus);
+            WINCMN_GetCharaStatus(unit, D_00601708[i].charaStatus);
+            RpgNaibu_GetTekiData(unit, &teki);
+        }
+    }
+}
+
+/* from ovl/sento/work/q0093/SNTANALYSEW_SetEnemyHP.c */
+/* Stores the HP shown for enemy unit id (units 6-10) in the analyse window. */
+void SNTANALYSEW_SetEnemyHP(u8 id, s32 hp)
+{
+    D_00601708[id - 6].hp = hp;
+}
+
+/* from ovl/sento/work/q0093/SNTANALYSEW_SetEnemyEN.c */
+/* Stores the EN shown for enemy unit id (units 6-10) in the analyse window. */
+void SNTANALYSEW_SetEnemyEN(u8 id, s8 en)
+{
+    D_00601708[id - 6].en = en;
+}
+
+/* from ovl/sento/work/q0093/SNTANALYSEW_SetMSStatus.c */
+/* Updates the MS status slots of enemy unit id (units 6-10) from list. */
+void SNTANALYSEW_SetMSStatus(s32 id, s8 *list)
+{
+    WINCMN_SetMSStatus(D_00601708[(u8)id - 6].msStatus, list);
+}
+
+/* from ovl/sento/work/q0093/SNTANALYSEW_SetCharaStatus.c */
+/* Updates the pilot status slots of enemy unit id (units 6-10) from list. */
+void SNTANALYSEW_SetCharaStatus(s32 id, s8 *list)
+{
+    WINCMN_SetCharaStatus(D_00601708[(u8)id - 6].charaStatus, list);
+}
+
+/* from ovl/sento/work/q0094/SNTANALYSEW_Init.c */
+/* Clears the analyse window task and collects the enemy info shown in it. */
+void SNTANALYSEW_Init(void)
+{
+    D_00601750 = NULL;
+    SNTANALYSEW_SetEnemyInfo();
+}
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTANALYSE_Start);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTANALYSEW_Open);
+/* from ovl/sento/work/q0094/SNTANALYSEW_Open.c */
+/* Starts the analyse camera on a unit and opens the analyse window task (or reopens the existing one). */
+void SNTANALYSEW_Open(s32 unit, s32 padMask)
+{
+    Sub6A2358Work *work;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTANALYSEW_Updata);
+    SEC_StartEnshutsuCamera(0xF, 0, unit, 0, 0);
+    if (D_00601750 != NULL) {
+        work = (Sub6A2358Work *)D_00601750->state;
+        work->state = 1;
+        work->padData = -1;
+        SES_SetModelStatusPosition(unit);
+    } else {
+        D_00601750 = SYS_RgstTask(func_00579B38, 0x18, 0xFE);
+        work = (Sub6A2358Work *)D_00601750->state;
+        work->unit = unit;
+        work->state = 0;
+        work->padData = -1;
+        work->padMask = padMask;
+        work->camera = 3;
+        work->fade = 0;
+        work->active = 1;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTANALYSEW_GetPaddata);
+/* from ovl/sento/work/q0094/SNTANALYSEW_Updata.c */
+/* Switches the analyse window to another unit. */
+void SNTANALYSEW_Updata(s32 unit)
+{
+    ((Sub6A2358Work *)D_00601750->state)->unit = unit;
+    SES_SetModelStatusPosition(unit);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTANALYSEW_Close);
+/* from ovl/sento/work/q0094/SNTANALYSEW_GetPaddata.c */
+/* Returns the button result of the analyse window (-1 while it is open). */
+s32 SNTANALYSEW_GetPaddata(void)
+{
+    return ((Sub6A2358Work *)D_00601750->state)->padData;
+}
+
+/* from ovl/sento/work/q0094/SNTANALYSEW_Close.c */
+/* Starts closing the analyse window and clears the info message. */
+void SNTANALYSEW_Close(void)
+{
+    Sub6A2358Work *work;
+
+    if (D_00601750 != NULL) {
+        work = (Sub6A2358Work *)D_00601750->state;
+        work->state = 2;
+        work->active = 0;
+        INFOW_ChangeMessage(-1, NULL);
+    }
+}
 
 /* from ovl/sento/work/port/SNTANALYSEW_Reset.c */
 /* Removes the info window task and its draw prims. */
@@ -31576,13 +35172,288 @@ s32 SNTANALYSEW_IsEnd(void)
     return D_00601750 == 0;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00579A40);
+/* from ovl/sento/work/q0094/func_00579A40.c */
+/* Sets up the frame and contents panels of the analyse window. */
+void func_00579A40(void)
+{
+    WinDrawInitParam init;
+    Sub6A2358Work *work = (Sub6A2358Work *)D_00601750->state;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00579B38);
+    init.unk0 = work->camera;
+    init.unk4 = 0x297;
+    init.unk8 = 0x1F0;
+    init.unkC = 0x3C;
+    init.unk10 = 0xC;
+    init.unk14 = D_005C7010;
+    init.unk18 = (s32)D_005C6E00;
+    init.unk1C = D_005C6E18;
+    init.unk20 = 0;
+    init.unk24 = (s32)D_005C6FF0;
+    init.unk28 = 0;
+    WIN_DrawInit(&init);
+    init.unk0 = work->camera;
+    init.unk4 = 0x2A3;
+    init.unk8 = 0xF6;
+    init.unkC = 0xD3;
+    init.unk10 = 0x10;
+    init.unk14 = D_005C7010 + 0xC;
+    init.unk18 = (s32)D_005C6E00;
+    init.unk1C = D_005C6E18 + 0xB4;
+    init.unk20 = 0;
+    init.unk24 = 0;
+    init.unk28 = 0;
+    WIN_DrawInit(&init);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00579D08);
+/* from ovl/sento/work/q0094/func_00579B38.c */
+/* Task of the analyse window: sets it up, waits for a button of padMask, fades it in and out and deletes itself. */
+void func_00579B38(Task *task)
+{
+    Sub6A2358Work *work = (Sub6A2358Work *)D_00601750->state;
+    s32 i;
+    s32 frames;
+    u32 rest;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057A6B8);
+    switch (work->state) {
+    case 0:
+        func_00579A40();
+        work->lastVsync = SYS_GetVsyncCnt();
+        work->state = 1;
+        break;
+    case 1:
+        if (work->padMask & sys_padTrig[0]) {
+            work->state = work->padData = 2;
+            SNDDRV_StartSound(0xFE);
+        }
+        break;
+    case 2:
+        break;
+    }
+    frames = func_0057A6F0(work);
+    for (i = 0; i < frames; i++) {
+        if (work->state < 2) {
+            if (work->fade < 8) {
+                work->fade++;
+            }
+        } else if (work->state == 2) {
+            if (work->fade > 0) {
+                work->fade--;
+            }
+            if (work->fade == 0) {
+                work->state = 3;
+            }
+        }
+        if (work->state == 3) {
+            break;
+        }
+    }
+    rest = SYS_GetVsyncCnt() < work->lastVsync
+        ? (SYS_GetVsyncCnt() - work->lastVsync) % SYS_GetVsyncVal()
+        : (SYS_GetVsyncCnt() - work->lastVsync) % SYS_GetVsyncVal();
+    if (rest == 0) {
+        work->lastVsync = SYS_GetVsyncCnt();
+    } else {
+        work->lastVsync = SYS_GetVsyncCnt() - rest;
+    }
+    if (work->state == 3) {
+        SYS_DelTask(task);
+        func_0057A6B8();
+        D_00601750 = NULL;
+    } else {
+        func_00579D08(work);
+    }
+}
+
+/* from ovl/sento/work/q0095/func_00579D08.c */
+/* Draws the analyse window: frame, unit header and the enemy's melee/ranged weapons, beast and technique lists. */
+void func_00579D08(Sub6A2358Work *work)
+{
+    WinDrawParam param;
+    TekiData data;
+    u16 items[8];
+    u16 kinds[8];
+    s16 slideX[8] = { 0x0, 0x41, 0x79, 0xA7, 0xCA, 0xE3, 0xF2, 0xF8 };
+    s32 ids[32];
+    s32 keys[32];
+    s32 sorted[32];
+    s32 bright;
+    s32 alpha;
+    s32 oldCamera;
+    s32 count;
+    s32 n;
+    s32 i;
+    s32 y;
+    s32 flag;
+    u16 id;
+    u8 kind;
+    f32 fy;
+
+    bright = 0xFF;
+    alpha = work->fade * 255 / 8;
+    param.unk0 = 0x297;
+    param.unk4 = 0xC;
+    param.unk8 = 8;
+    param.unkC = 0x33;
+    param.unk10 = 0x1F0;
+    param.unk14 = 0x3C;
+    param.unk18 = bright;
+    param.unk1C = alpha;
+    param.unk20 = 0x94;
+    param.unk24 = D_005C6E18;
+    param.unk28 = 0;
+    param.unk2C = (s32)D_005C6FF0;
+    param.unk30 = 0;
+    param.unk34 = (s32)D_005C6E00;
+    param.unk38 = D_005C7010;
+    WIN_Draw(&param);
+
+    param.unk0 = 0x2A3;
+    param.unk4 = 0x10;
+    param.unk8 = work->active ? slideX[work->fade - 1] - 0xF0 : 8;
+    param.unkC = 0x72;
+    param.unk10 = 0xF6;
+    param.unk14 = 0xD3;
+    param.unk18 = bright;
+    param.unk1C = alpha;
+    param.unk20 = 0x94;
+    param.unk24 = D_005C6ECC;
+    param.unk28 = 0;
+    param.unk2C = 0;
+    param.unk30 = 0;
+    param.unk34 = (s32)D_005C6E00;
+    param.unk38 = D_005C701C;
+    WIN_Draw(&param);
+
+    FSF_SetDispArea(8, 0x33, 0x1F0, 0x3C, 0);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0x96);
+    FSF_SetFontColor(bright, bright, bright, alpha);
+    oldCamera = FSF_ChangeCamera(work->camera);
+    func_0057A780(work->unit, 2.0f, 16.0f);
+    FSF_ChangeCamera(oldCamera);
+
+    FSF_SetDispArea(work->active ? slideX[work->fade - 1] - 0xF0 : 8, 0x72, 0xF6, 0xD3, 0);
+    y = 8;
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0x96);
+    FSF_SetFontColor(bright, bright, bright, alpha);
+    oldCamera = FSF_ChangeCamera(work->camera);
+    RpgNaibu_GetTekiData(work->unit, (void **)&data);
+    count = SentoNaibu_GetSobiBuki(work->unit, items, kinds);
+    for (i = 0; i < 3; i++) {
+        flag = Naibu_GetMsTokushu(i, 0x1B);
+        if (flag == 1) {
+            break;
+        }
+    }
+
+    if (GLB_DATA->unk22463[GLB_DATA->unk12FB0[data.teki->unk0].unk2] == 1 || flag == 1) {
+        if (GLB_DATA->unk12FB0[data.teki->unk0].unk0 >= 8) {
+            FSF_MoveFocus(1, 6.0f, y);
+            FSF_Print("Combat Abilities: \201H\201H\201H\201H"); /* "Combat Abilities: ？？？？" */
+        } else {
+            /* melee weapons */
+            for (i = 0; i < count; i++) {
+                u8 type = GLB_DATA->unkBFA8[GLB_DATA->unk22FC[items[i]].unk20].unkF;
+                if (type < 5 || type == 0x23) {
+                    fy = y;
+                    y += 20;
+                    FSF_MoveFocus(1, 6.0f, fy);
+                    FSF_Print("MEL");
+                    FSF_MoveFocus(1, 38.0f, fy);
+                    FSF_Print("%s", (char *)&GLB_DATA->unk22FC[items[i]]);
+                    FSF_SetRegion(0xD6, 0x15, 1);
+                    FSF_MoveFocus(1, 214.0f, fy);
+                    FSF_PrintNum(GLB_DATA->unkBFA8[GLB_DATA->unk22FC[items[i]].unk20].unk0, 0x4000);
+                    FSF_SetRegion(0, 0, 0);
+                }
+            }
+
+            /* ranged weapons, sorted */
+            n = 0;
+            for (i = 0; i < count; i++) {
+                kind = GLB_DATA->unkBFA8[GLB_DATA->unk22FC[data.ms->unk22[i].part].unk20].unkF;
+                if ((kind >= 5 && kind <= 0x1A) || (kind >= 0x1F && kind <= 0x22) || kind == 0x24) {
+                    ids[n] = data.ms->unk22[i].part;
+                    keys[n] = GLB_DATA->unkBFA8[GLB_DATA->unk22FC[data.ms->unk22[i].part].unk20].unk0;
+                    n++;
+                }
+            }
+            func_0057AD90(ids, keys, sorted, n);
+            for (i = 0; i < n; i++) {
+                fy = y;
+                y += 20;
+                FSF_MoveFocus(1, 6.0f, fy);
+                FSF_Print("RNG");
+                FSF_MoveFocus(1, 38.0f, fy);
+                FSF_Print("%s", (char *)&GLB_DATA->unk22FC[sorted[i]]);
+                FSF_SetRegion(0xD6, 0x15, 1);
+                FSF_MoveFocus(1, 214.0f, fy);
+                FSF_PrintNum(GLB_DATA->unkBFA8[GLB_DATA->unk22FC[sorted[i]].unk20].unk0, 0x4000);
+                FSF_SetRegion(0, 0, 0);
+            }
+
+            /* beast skills, sorted */
+            n = 0;
+            for (i = 0; i < 14 && (id = data.kind->unk54[i]) != 0xFFFF; i++) {
+                ids[n] = id;
+                keys[n] = GLB_DATA->unk12024[id].unk18;
+                n++;
+            }
+            func_0057AD90(ids, keys, sorted, n);
+            for (i = 0; i < n; i++) {
+                fy = y;
+                y += 20;
+                FSF_MoveFocus(1, 6.0f, fy);
+                FSF_Print("BST");
+                FSF_MoveFocus(1, 38.0f, fy);
+                FSF_Print("%s", (char *)&GLB_DATA->unk12024[sorted[i]]);
+                FSF_SetRegion(0xD6, 0x15, 1);
+                FSF_MoveFocus(1, 214.0f, fy);
+                FSF_PrintNum(GLB_DATA->unk12024[sorted[i]].unk18, 0x4000);
+                FSF_SetRegion(0, 0, 0);
+            }
+
+            /* techniques, sorted */
+            n = 0;
+            for (i = 0; i < 28 && (id = data.kind->unk1C[i]) != 0xFFFF; i++) {
+                ids[n] = id;
+                keys[n] = GLB_DATA->unk116D8[id].unk18;
+                n++;
+            }
+            func_0057AD90(ids, keys, sorted, n);
+            for (i = 0; i < n; i++) {
+                fy = y;
+                y += 20;
+                FSF_MoveFocus(1, 6.0f, fy);
+                FSF_Print("TEC");
+                FSF_MoveFocus(1, 38.0f, fy);
+                FSF_Print("%s", (char *)&GLB_DATA->unk116D8[sorted[i]]);
+                FSF_SetRegion(0xD6, 0x15, 1);
+                FSF_MoveFocus(1, 214.0f, fy);
+                FSF_PrintNum(GLB_DATA->unk116D8[sorted[i]].unk18, 0x4000);
+                FSF_SetRegion(0, 0, 0);
+            }
+        }
+    } else {
+        FSF_MoveFocus(1, 6.0f, y);
+        FSF_Print("Combat Abilities");
+    }
+    FSF_ChangeCamera(oldCamera);
+}
+
+/* from ovl/sento/work/q0095/func_0057A6B8.c */
+/* Unlinks the enemy-info window's 2D draw primitives (ids 0x297..0x2B2). */
+void func_0057A6B8(void)
+{
+    s32 id;
+
+    for (id = 0x297; id < 0x2B3; id++) {
+        B3D_UnLink2DDrawPrim(id);
+    }
+}
 
 /* from ovl/sento/work/port/func_0057A6F0.c */
 /* Returns the number of frames that passed since work->lastVsync. */
@@ -31594,7 +35465,90 @@ s32 func_0057A6F0(Sub6A2358Work *work)
     return (s32)(SYS_GetVsyncCnt() - work->lastVsync) / SYS_GetVsyncVal();
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057A780);
+/* from ovl/sento/work/q0096/func_0057A780.c */
+/* Prints one enemy's line of the analyse window: MS name, HP (hidden until analysed), EN, status effects and special abilities. */
+void func_0057A780(s32 id, f32 x, f32 y)
+{
+    void *data[3];
+    s32 i;
+    s32 analyse;
+    s32 maxHp;
+
+    FSF_SetFont(1);
+    FSF_MoveFocus(1, x + 1.0f + 5.0f, y + 2.0f);
+    RpgNaibu_GetTekiData(id, data);
+    FSF_Print("%s", data[2]);
+    FSF_MoveFocus(1, x + 125.0f, y + 2.0f);
+    FSF_Print("HP");
+    for (i = 0; i < 3; i++) {
+        analyse = Naibu_GetMsTokushu(i, 0x1B);
+        if (analyse == 1) {
+            break;
+        }
+    }
+    if (GLB_DATA->unk22463[GLB_DATA->unk12FB0[((GlbRec12F60 *)data[0])->unk0].unk2] == 1 || analyse == 1) {
+        if (GLB_DATA->unk12FB0[((GlbRec12F60 *)data[0])->unk0].unk0 >= 8) {
+            FSF_SetRegion(0x93, 0x20, 1);
+            FSF_MoveFocus(1, x + 147.0f, y + 2.0f);
+            FSF_Print("????");
+            FSF_SetRegion(0, 0, 0);
+            FSF_SetRegion(0xC6, 0x20, 1);
+            FSF_MoveFocus(1, x + 198.0f, y + 2.0f);
+            FSF_Print("????");
+            FSF_SetRegion(0, 0, 0);
+        } else {
+            FSF_SetRegion(0x93, 0x20, 1);
+            FSF_MoveFocus(1, x + 147.0f, y + 2.0f);
+            FSF_PrintNum(D_00601708[id - 6].hp, 0x4000);
+            FSF_SetRegion(0, 0, 0);
+            maxHp = Naibu_GetMaxHp(id);
+            FSF_SetRegion(0xC6, 0x20, 1);
+            FSF_MoveFocus(1, x + 198.0f, y + 2.0f);
+            FSF_PrintNum(maxHp, 0x4000);
+            FSF_SetRegion(0, 0, 0);
+        }
+        FSF_MoveFocus(1, x + 184.0f, y + 2.0f);
+        FSF_Print("/");
+    } else {
+        FSF_SetRegion(0x93, 0x20, 1);
+        FSF_MoveFocus(1, x + 147.0f, y + 2.0f);
+        FSF_Print("???");
+        FSF_SetRegion(0, 0, 0);
+    }
+    FSF_MoveFocus(1, x + 466.0f, y + 2.0f);
+    FSF_Print("EN");
+    FSF_SetRegion(0x1D2, 0x10, 1);
+    FSF_MoveFocus(1, x + 466.0f, y + 22.0f);
+    FSF_PrintNum(D_00601708[id - 6].en, 0x4000);
+    FSF_SetRegion(0, 0, 0);
+    FSF_MoveFocus(1, x + 238.0f, y + 22.0f);
+    for (i = 0; i < 4 && D_00601708[id - 6].charaStatus[i] != -1; i++) {
+        FSF_Print("%s", sntwin_chStatusStr[D_00601708[id - 6].charaStatus[i]]);
+    }
+    FSF_MoveFocus(1, x + 238.0f, y + 2.0f);
+    for (i = 0; i < 6 && D_00601708[id - 6].msStatus[i] != -1; i++) {
+        FSF_Print("%s", sntwin_msStatusStr[D_00601708[id - 6].msStatus[i]]);
+    }
+    FSF_MoveFocus(1, x + 6.0f, y + 22.0f);
+    FSF_Print("SP");
+    FSF_MoveFocus(1, x + 53.0f, y + 22.0f);
+    if (GLB_DATA->unk22463[GLB_DATA->unk12FB0[((GlbRec12F60 *)data[0])->unk0].unk2] == 1 || analyse == 1) {
+        if (((GlbRec1BAE8 *)data[2])->unk60 & 0x10) {
+            FSF_Print("BeamPrf ");
+        }
+        if (((GlbRec1BAE8 *)data[2])->unk60 & 0x20) {
+            FSF_Print("BltPrf ");
+        }
+        if (((GlbRec1BAE8 *)data[2])->unk60 & 0x40) {
+            FSF_Print("MelPrf ");
+        }
+        if (((GlbRec1BAE8 *)data[2])->unk60 & 0x1C00) {
+            FSF_Print("Slf-Rcvr");
+        }
+    } else {
+        FSF_Print("???");
+    }
+}
 
 /* from ovl/sento/work/port/func_0057AD90.c */
 /* Insertion-sorts the ids by ascending key (both arrays in place) and copies the sorted ids to out. */
@@ -31626,7 +35580,27 @@ void GAMEOVER_Init(void)
     win_pTask = NULL;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", GAMEOVER_Start);
+/* from ovl/sento/work/q0096/GAMEOVER_Start.c */
+/* Registers the game-over task and initialises its work (camera, letter offsets). */
+void GAMEOVER_Start(void)
+{
+    GameoverWork *work;
+    Task *task;
+    s32 i;
+
+    task = SYS_RgstTask(func_0057AFE8, 0x60, 0xFE);
+    work = (GameoverWork *)task->state;
+    win_pTask = task;
+    work->camera = 3;
+    work->step = 0;
+    work->unk2 = 0;
+    work->readId = -1;
+    work->texture = -1;
+    for (i = 0; i < 8; i++) {
+        work->letter[i].unk0 = 0;
+        work->letter[i].unk2 = i * 8;
+    }
+}
 
 /* from ovl/sento/work/port/GAMEOVER_IsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -31642,23 +35616,302 @@ void GAMEOVER_End(void)
     FADE_Reset();
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057AF20);
+/* from ovl/sento/work/q0096/func_0057AF20.c */
+/* Creates the game-over window prims and sets the loaded texture on the 16 letter prims. */
+void func_0057AF20(void)
+{
+    WinDrawInitParam param;
+    GameoverWork *work;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057AFE8);
+    work = (GameoverWork *)win_pTask->state;
+    param.unk0 = work->camera;
+    param.unk4 = 0x2B3;
+    param.unk8 = 0x200;
+    param.unkC = 0x1C0;
+    param.unk10 = 0x11;
+    param.unk14 = D_005C7250;
+    param.unk18 = (s32)D_005C7030;
+    param.unk1C = D_005C7078;
+    param.unk28 = (s32)D_005C7090;
+    param.unk20 = 0;
+    param.unk24 = 0;
+    WIN_DrawInit(&param);
+    for (i = 0; i < 8; i++) {
+        ((WinQuadPrim *)B3D_Get2DDrawPrim(i + 0x2B4))->unk98 = work->texture;
+        ((WinQuadPrim *)B3D_Get2DDrawPrim(i + 0x2BC))->unk98 = work->texture;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057B180);
+/* from ovl/sento/work/q0096/func_0057AFE8.c */
+/* Game-over task: loads the game-over texture, opens the window, waits for a button, fades out and ends. */
+void func_0057AFE8(Task *task)
+{
+    GameoverWork *work = (GameoverWork *)task->state;
+    s32 handle;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057B760);
+    switch (work->step) {
+    case 0:
+        work->readId = _DISC_RegistReadFile(0x2A3, 4, 0xFFFFFFFF);
+        if (work->readId != -1) {
+            work->step = 1;
+        }
+        break;
+    case 1:
+        if (DISC_ReadEndChk(work->readId) == 1) {
+            handle = FIFO_GetHandle(DISC_GetFifoId(0x2A3));
+            FIFO_LockMemory(handle);
+            work->texture = B3D_SetImageTexture(FIFO_GetAddress(handle), 1, 0, -1, win_texHTop + 0x4F);
+            FIFO_UnLockMemory(handle);
+            FIFO_OpenMemory(handle);
+            work->readId = -1;
+            work->step = 2;
+        }
+        break;
+    case 2:
+        func_0057AF20();
+        work->unk1 = 6;
+        work->step = 3;
+        break;
+    case 3:
+        if (func_0057B180(work) == 1) {
+            work->step = 4;
+        }
+        break;
+    case 4:
+        if (sys_padTrig[0] & 0x60) {
+            FADEOUT_Start(6);
+            work->step = 5;
+        }
+        break;
+    case 5:
+        if (FADEOUT_IsEnd() != 0) {
+            work->step = 6;
+        }
+        break;
+    case 6:
+        func_0057B818();
+        SYS_DelTask(task);
+        win_pTask = NULL;
+        break;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057B790);
+/* from ovl/sento/work/q0097/func_0057B180.c */
+/* Animates the game-over letters (wait, zoom in, flash, zoom out) and fades in the backdrop; returns 1 when done. */
+s32 func_0057B180(GameoverWork *work)
+{
+    WincmnF4Param f4;
+    s16 baseX[8] = { 81, 128, 180, 228, 291, 336, 378, 420 };
+    s16 offX[8] = { -18, -20, -25, -15, -19, -21, -15, -19 };
+    GameoverLetter *letter;
+    GameoverLetterDef *def;
+    WinQuadPrim *prim;
+    f32 scale;
+    f32 inX;
+    f32 outX;
+    f32 inY;
+    f32 outY;
+    s32 inFade;
+    s32 flash;
+    s32 outFade;
+    s32 alpha;
+    s32 level;
+    s32 outLevel;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057B7C8);
+    if (work->letter[7].unk0 == 5) {
+        return 1;
+    }
+    if (work->letter[7].unk0 == 3) {
+        for (i = 0; i < 8; i++) {
+            work->letter[i].unk0 = 4;
+        }
+    }
+    for (i = 0; i < 8; i++) {
+        letter = &work->letter[i];
+        switch (letter->unk0) {
+        case 0:
+            if (letter->unk2 > 0) {
+                letter->unk2--;
+            }
+            if (letter->unk2 == 0) {
+                letter->frame = 0;
+                letter->unk0 = 1;
+            }
+            break;
+        case 1:
+            scale = func_0057B760(letter->frame);
+            inFade = func_0057B7C8(letter->frame);
+            def = &D_005C7090[i];
+            prim = (WinQuadPrim *)B3D_Get2DDrawPrim(i + 0x2B4);
+            prim->unk8 |= 1;
+            alpha = def->color.a * inFade / 255;
+            prim->color[0].a = alpha;
+            prim->color[1].a = alpha;
+            prim->color[2].a = alpha;
+            prim->color[3].a = alpha;
+            inX = (f32)(def->x - 256) * scale + 256.0f;
+            prim->x[0] = inX;
+            inY = (f32)(def->y - 224) * scale + 224.0f;
+            prim->y[0] = inY;
+            prim->z[0] = 65535.0f;
+            prim->x[2] = prim->x[1] = inX + (f32)D_005C7030[def->uvwh].w;
+            prim->y[1] = inY;
+            prim->z[1] = 65535.0f;
+            prim->y[3] = prim->y[2] = inY + (f32)D_005C7030[def->uvwh].h * scale;
+            prim->x[3] = inX;
+            prim->z[2] = 65535.0f;
+            prim->z[3] = 65535.0f;
+            prim->unkE = -def->prio - 0x58;
+            letter->frame++;
+            if (letter->frame == 16) {
+                letter->frame = 0;
+                letter->unk0 = 2;
+            }
+            break;
+        case 2:
+            flash = func_0057B7D8(letter->frame);
+            def = &D_005C7090[i];
+            prim = (WinQuadPrim *)B3D_Get2DDrawPrim(i + 0x2B4);
+            level = def->color.r * flash / 255;
+            prim->color[0].r = level;
+            prim->color[1].r = level;
+            prim->color[2].r = level;
+            prim->color[3].r = level;
+            level = def->color.g * flash / 255;
+            prim->color[0].g = level;
+            prim->color[1].g = level;
+            prim->color[2].g = level;
+            prim->color[3].g = level;
+            level = def->color.b * flash / 255;
+            prim->color[0].b = level;
+            prim->color[1].b = level;
+            prim->color[2].b = level;
+            prim->color[3].b = level;
+            letter->frame++;
+            if (letter->frame == 16) {
+                letter->frame = 0;
+                letter->unk0 = 3;
+            }
+            break;
+        case 3:
+        case 5:
+            break;
+        case 4:
+            outFade = func_0057B800(letter->frame);
+            scale = func_0057B790(letter->frame);
+            def = &D_005C7170[i];
+            prim = (WinQuadPrim *)B3D_Get2DDrawPrim(i + 0x2BC);
+            prim->unk8 |= 1;
+            outLevel = def->color.r * outFade / 255;
+            prim->color[0].r = outLevel;
+            prim->color[1].r = outLevel;
+            prim->color[2].r = outLevel;
+            prim->color[3].r = outLevel;
+            outLevel = def->color.g * outFade / 255;
+            prim->color[0].g = outLevel;
+            prim->color[1].g = outLevel;
+            prim->color[2].g = outLevel;
+            prim->color[3].g = outLevel;
+            outLevel = def->color.b * outFade / 255;
+            prim->color[0].b = outLevel;
+            prim->color[1].b = outLevel;
+            prim->color[2].b = outLevel;
+            prim->color[3].b = outLevel;
+            outX = (f32)offX[i] * scale + (f32)baseX[i];
+            outY = scale * -37.0f + 201.0f;
+            prim->x[0] = outX;
+            prim->y[0] = outY;
+            prim->z[0] = 65535.0f;
+            prim->x[2] = prim->x[1] = outX + (f32)D_005C7030[def->uvwh].w * scale;
+            prim->y[1] = outY;
+            prim->z[1] = 65535.0f;
+            prim->y[3] = prim->y[2] = outY + (f32)D_005C7030[def->uvwh].h * scale;
+            prim->x[3] = outX;
+            prim->z[2] = 65535.0f;
+            prim->z[3] = 65535.0f;
+            prim->unkE = -def->prio - 0x58;
+            letter->frame++;
+            if (letter->frame == 16) {
+                letter->frame = 0;
+                letter->unk0 = 5;
+            }
+            break;
+        }
+    }
+    if (work->unk2 < 0x80) {
+        f4.bright = 0xFF;
+        f4.unk1C = 1.0f;
+        f4.alpha = work->unk2 * 240 / 127;
+        f4.x = 0x100;
+        f4.y = 0xE0;
+        f4.prio = 0xA8;
+        f4.data = D_005C7078;
+        f4.primId = 0x2B3;
+        WINCMN_DrawF4(&f4);
+        work->unk2++;
+    }
+    return 0;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057B7D8);
+/* from ovl/sento/work/q0097/func_0057B760.c */
+/* Scale factor that shrinks from 3.0 as the frame counter grows (3 - 2t/15). */
+f32 func_0057B760(s32 frame)
+{
+    return 3.0f - (2.0f * (f32)frame) / 15.0f;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057B800);
+/* from ovl/sento/work/q0097/func_0057B790.c */
+/* Scale factor that grows from 1.0 with the frame counter (1 + 3t/15). */
+f32 func_0057B790(s32 frame)
+{
+    return ((f32)frame * 3.0f) / 15.0f + 1.0f;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057B818);
+/* from ovl/sento/work/q0097/func_0057B7C8.c */
+/* Fade-in alpha for frame 0..15 (frame * 17). */
+u8 func_0057B7C8(s32 frame)
+{
+    return frame * 17;
+}
+
+/* from ovl/sento/work/q0097/func_0057B7D8.c */
+/* Alpha that rises from 0x7F over 15 frames. */
+u8 func_0057B7D8(s32 frame)
+{
+    return (frame << 7) / 15 + 0x7F;
+}
+
+/* from ovl/sento/work/q0097/func_0057B800.c */
+/* Fade-out alpha for frame 0..15 (255 - frame * 17). */
+u8 func_0057B800(s32 frame)
+{
+    return ~(frame * 17);
+}
+
+/* from ovl/sento/work/q0097/func_0057B818.c */
+/* Cancels a pending game-over file read and frees the texture and the window prims. */
+void func_0057B818(void)
+{
+    GameoverWork *work;
+    s32 i;
+
+    if (win_pTask != NULL) {
+        work = (GameoverWork *)win_pTask->state;
+        if (work->readId != -1) {
+            DISC_ReadCancel(work->readId);
+            work->readId = -1;
+        }
+        if (work->texture != -1) {
+            B3D_DelTexture(work->texture);
+            work->texture = -1;
+            for (i = 0; i < 17; i++) {
+                B3D_UnLink2DDrawPrim(i + 0x2B3);
+            }
+        }
+    }
+}
 
 /* from ovl/sento/work/port/INFOW_Init.c */
 /* Clears the info window task pointer. */
@@ -31864,7 +36117,12 @@ void INFOW_SuspendOFF(void)
     ((InfowWork *)D_00601B58->state)->suspend = 0;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", INFOW_Close);
+/* from ovl/sento/work/q0097/INFOW_Close.c */
+/* Makes the info window close (state 2). */
+void INFOW_Close(void)
+{
+    ((InfowWork *)D_00601B58->state)->state = 2;
+}
 
 /* from ovl/sento/work/port/INFOW_IsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -32021,13 +36279,70 @@ void SNTKOEIW_Init(void)
     D_00601B60 = NULL;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEIW_Open);
+/* from ovl/sento/work/q0098/SNTKOEIW_Open.c */
+/* Opens the rear-guard (koei) status window: registers its task and fills one panel per rear-guard member. */
+void SNTKOEIW_Open(void)
+{
+    SntKoeiWinWork *work;
+    SntKoeiWinChara *chara;
+    Task *task;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEIW_SuspendON);
+    if (D_00601B60 != NULL) {
+        work = (SntKoeiWinWork *)D_00601B60->state;
+        work->state = 1;
+        return;
+    }
+    task = SYS_RgstTask(func_0057CD10, sizeof(SntKoeiWinWork), 0xFE);
+    work = (SntKoeiWinWork *)task->state;
+    D_00601B60 = task;
+    work->state = 0;
+    work->num = WINCMN_GetKoeiNum();
+    work->unk4 = 4;
+    work->unk78 = 3;
+    work->suspend = 0;
+    for (i = work->num - 1; i >= 0; i--) {
+        chara = &work->chara[i];
+        chara->y = 417.0f;
+        chara->state = 1;
+        chara->selected = 0;
+        chara->unk14 = 0;
+        chara->x = 0x36 + i * 0x94;
+        chara->charaNo = i + 3;
+        chara->nowCharge = SentoNaibu_GetNowCharge(i + 3);
+        chara->maxCharge = SentoNaibu_GetMaxCharge(i + 3);
+        chara->prim = 0x2C8 + i * 3;
+        chara->chargeDiff = 0;
+        WINCMN_GetCharaName(chara->charaNo, chara->name);
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEIW_SuspendOFF);
+/* from ovl/sento/work/q0098/SNTKOEIW_SuspendON.c */
+/* Suspends the rear-guard window (dims it while another window is active). */
+void SNTKOEIW_SuspendON(void)
+{
+    ((SntKoeiWinWork *)D_00601B60->state)->suspend = 1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEIW_Close);
+/* from ovl/sento/work/q0098/SNTKOEIW_SuspendOFF.c */
+/* Resumes the rear-guard window after a suspend. */
+void SNTKOEIW_SuspendOFF(void)
+{
+    ((SntKoeiWinWork *)D_00601B60->state)->suspend = 0;
+}
+
+/* from ovl/sento/work/q0098/SNTKOEIW_Close.c */
+/* Starts closing the rear-guard window and all of its member panels. */
+void SNTKOEIW_Close(void)
+{
+    SntKoeiWinWork *work = (SntKoeiWinWork *)D_00601B60->state;
+    s32 i;
+
+    work->state = 2;
+    for (i = 0; i < work->num; i++) {
+        work->chara[i].state = 2;
+    }
+}
 
 /* from ovl/sento/work/port/SNTKOEIW_IsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -32036,21 +36351,335 @@ s32 SNTKOEIW_IsEnd(void)
     return D_00601B60 == 0;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEIW_SetSelectMark);
+/* from ovl/sento/work/q0098/SNTKOEIW_SetSelectMark.c */
+/* Marks the rear-guard members whose numbers are in the -1 terminated list as selected. */
+void SNTKOEIW_SetSelectMark(s8 *list)
+{
+    SntKoeiWinWork *work = (SntKoeiWinWork *)D_00601B60->state;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEIW_ChangeCharge);
+    for (i = work->num - 1; i >= 0; i--) {
+        work->chara[i].selected = 0;
+    }
+    for (i = 0; i < work->num && list[i] != -1; i++) {
+        work->chara[list[i] - 3].selected = 1;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEIW_IsEndChangeParam);
+/* from ovl/sento/work/q0098/SNTKOEIW_ChangeCharge.c */
+/* Starts animating a rear-guard member's charge gauge towards a new value. */
+void SNTKOEIW_ChangeCharge(s32 id, s16 charge)
+{
+    SntKoeiWinChara *chara = &((SntKoeiWinWork *)D_00601B60->state)->chara[id - 3];
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEIW_UpdateCharaData);
+    chara->chargeDiff = charge - chara->nowCharge;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057C920);
+/* from ovl/sento/work/q0098/SNTKOEIW_IsEndChangeParam.c */
+/* Returns 1 once a rear-guard member's charge gauge animation has finished. */
+s32 SNTKOEIW_IsEndChangeParam(s32 id)
+{
+    SntKoeiWinChara *chara = &((SntKoeiWinWork *)D_00601B60->state)->chara[id - 3];
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057CD10);
+    return chara->chargeDiff == 0;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057CE28);
+/* from ovl/sento/work/q0098/SNTKOEIW_UpdateCharaData.c */
+/* Reloads a rear-guard member's charge and name into its panel. */
+void SNTKOEIW_UpdateCharaData(u8 charaNo)
+{
+    SntKoeiWinChara *chara = &((SntKoeiWinWork *)D_00601B60->state)->chara[charaNo - 3];
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057D360);
+    chara->nowCharge = SentoNaibu_GetNowCharge(charaNo);
+    chara->maxCharge = SentoNaibu_GetMaxCharge(charaNo);
+    chara->chargeDiff = 0;
+    WINCMN_GetCharaName(charaNo, chara->name);
+}
+
+/* from ovl/sento/work/q0099/func_0057C920.c */
+/* Creates the 2D prims of the escort (koei) party panel: the window frame and three parts per member slot. */
+void func_0057C920(void)
+{
+    WinDrawInitParam param;
+    KoeiwWork *work;
+    s32 slot;
+    s32 id;
+    s32 typeNo;
+    s32 g4Count;
+    s32 ft4Count;
+    s32 n;
+    s16 baseX;
+    s32 offsetX;
+    s32 offsetY;
+    WincmnLinkG4 *g4;
+    WincmnLinkFT4 *ft4;
+    WincmnTexRect *tex;
+    WinQuadPrim *quad;
+    B3d2DDrawPrim *prim;
+    s16 width;
+    f32 pos;
+    s32 *rowY;
+    f32 top;
+    f32 right;
+    f32 bottom;
+
+    id = 0x2C8;
+    offsetX = -0x48;
+    offsetY = -4;
+    work = (KoeiwWork *)D_00601B60->state;
+    param.unk0 = work->camera;
+    param.unk4 = 0x2C4;
+    param.unk8 = 0x200;
+    param.unkC = 0x70;
+    param.unk10 = 4;
+    param.unk14 = D_005C74C0;
+    param.unk18 = (s32)D_005C7330;
+    param.unk1C = D_005C73A0;
+    param.unk20 = (s32)D_005C73B8;
+    param.unk24 = (s32)D_005C7450;
+    param.unk28 = 0;
+    WIN_DrawInit(&param);
+    rowY = D_005CDF88;
+    for (slot = 0; slot < 3; slot++) {
+        typeNo = 4;
+        g4Count = 2;
+        ft4Count = 1;
+        baseX = slot * 0x94 + 0x7E;
+        for (n = 0; n < 3; n++) {
+            switch (D_005C74C0[typeNo++]) {
+            case 1:
+                g4 = &D_005C73B8[g4Count++];
+                quad = (WinQuadPrim *)B3D_Get2DDrawPrim(id);
+                quad->unk8 = g4->unk1A;
+                quad->unkC = work->camera;
+                quad->unk98 = -1;
+                quad->color[0].r = g4->color[0].r;
+                quad->color[1].r = g4->color[3].r;
+                quad->color[2].r = g4->color[2].r;
+                quad->color[3].r = g4->color[1].r;
+                quad->color[0].g = g4->color[0].g;
+                quad->color[1].g = g4->color[3].g;
+                quad->color[2].g = g4->color[2].g;
+                quad->color[3].g = g4->color[1].g;
+                quad->color[0].b = g4->color[0].b;
+                quad->color[1].b = g4->color[3].b;
+                quad->color[2].b = g4->color[2].b;
+                quad->color[3].b = g4->color[1].b;
+                quad->color[0].a = g4->color[0].a;
+                quad->color[1].a = g4->color[3].a;
+                quad->color[2].a = g4->color[2].a;
+                quad->color[3].a = g4->color[1].a;
+                quad->x[0] = pos = g4->x + (baseX + offsetX);
+                quad->y[0] = top = g4->y + 0x1A1;
+                quad->z[0] = 65535.0f;
+                width = g4->w;
+                quad->y[1] = top;
+                quad->z[1] = 65535.0f;
+                quad->x[2] = quad->x[1] = right = pos + width;
+                quad->y[3] = quad->y[2] = bottom = top + (s16)g4->h;
+                quad->z[2] = 65535.0f;
+                quad->x[3] = pos;
+                quad->z[3] = 65535.0f;
+                quad->unkE = -g4->unk18 - 0x80;
+                quad->unkF = g4->unk1D;
+                quad->unkD = g4->unk1C;
+                break;
+            case 2:
+                ft4 = &D_005C7450[ft4Count++];
+                tex = &D_005C7330[ft4->unk4];
+                prim = B3D_Get2DDrawPrim(id);
+                prim->unk8 = ft4->unkC;
+                pos = *rowY;
+                prim->unkC = win_camH;
+                prim->unk28 = D_005167F0[tex->texNo].texture;
+                prim->unk2A = tex->u;
+                prim->unk2C = tex->v;
+                prim->unk2E = tex->w;
+                prim->unk30 = tex->h;
+                prim->unk32 = -(ft4->x + offsetX);
+                prim->unk34 = -(ft4->y + offsetY);
+                prim->unk38 = 1.0f;
+                prim->x = baseX;
+                prim->y = pos;
+                prim->unk3C = 0;
+                prim->color.r = 0xFF;
+                prim->color.g = 0xFF;
+                prim->color.b = 0xFF;
+                prim->color.a = 0xFF;
+                prim->unk48 = 65535.0f;
+                prim->unkE = -ft4->unkA - 0x80;
+                prim->unkF = ft4->unkF;
+                prim->unkD = ft4->unkE;
+                break;
+            }
+            B3D_Link2DDrawPrim(id);
+            id++;
+        }
+    }
+}
+
+/* from ovl/sento/work/q0099/func_0057CD10.c */
+/* Escort (koei) party panel task: builds the prims on the first frame, runs the suspend slide, draws, and ends once every member slot has closed. */
+void func_0057CD10(Task *task)
+{
+    KoeiwWork *work = (KoeiwWork *)D_00601B60->state;
+    s32 i;
+
+    if (work->state == 0) {
+        func_0057C920();
+        work->state = 1;
+    }
+    if (work->suspend == 1) {
+        if (work->slide > 0) {
+            work->slide--;
+        }
+    } else if (work->slide < 4) {
+        work->slide++;
+    }
+    if (work->count != 0) {
+        for (i = work->count - 1; i >= 0 && work->chara[i].state == 3; i--) {
+        }
+        if (i == -1) {
+            func_0057D360();
+            SYS_DelTask(task);
+            return;
+        }
+    } else if (work->state == 2) {
+        func_0057D360();
+        SYS_DelTask(task);
+        return;
+    }
+    func_0057CE28(work);
+}
+
+/* from ovl/sento/work/q0099/func_0057CE28.c */
+/* Draws the escort (koei) party panel: window, then per member slot the open fade, the charge counter animation, its bar colour, the name and the charge digits. */
+void func_0057CE28(KoeiwWork *work)
+{
+    WinDrawParam param;
+    KoeiwChara *chara;
+    WincmnLinkG4 *g4;
+    WinQuadPrim *quad;
+    B3d2DDrawPrim *prim;
+    s32 bright;
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    s32 g4Count;
+    s32 n;
+    s32 oldCamera;
+    u8 state;
+
+    bright = work->slide * 127 / 4 + 0x80;
+    id = 0x2C8;
+    param.unk0 = 0x2C4;
+    param.unk4 = 4;
+    param.unk8 = 0;
+    param.unkC = 0x150;
+    param.unk10 = 0x200;
+    param.unk14 = 0x70;
+    param.unk18 = bright;
+    param.unk1C = 0xFF;
+    param.unk20 = 0x80;
+    param.unk24 = D_005C73A0;
+    param.unk28 = (s32)D_005C73B8;
+    param.unk2C = (s32)D_005C7450;
+    param.unk38 = D_005C74C0;
+    param.unk30 = 0;
+    param.unk34 = (s32)D_005C7330;
+    WIN_Draw(&param);
+    for (i = 0; i < work->count; i++) {
+        chara = &work->chara[i];
+        if (chara->state == 0) {
+            if (chara->unk14 < 0) {
+                chara->unk14++;
+            } else {
+                chara->state = 1;
+            }
+        }
+        state = chara->state;
+        if (state == 0 || state == 3) {
+            continue;
+        }
+        if (state < 2) {
+            if (chara->unk14 < 8) {
+                chara->unk14++;
+            }
+        } else if (state == 2) {
+            chara->state = 3;
+            chara->unk14 = 0;
+        }
+        if (chara->state == 3) {
+            continue;
+        }
+        if (chara->unk3 > 0) {
+            chara->unk3--;
+            if (chara->nowCharge < chara->maxCharge) {
+                chara->nowCharge++;
+            }
+        } else if (chara->unk3 < 0) {
+            chara->unk3++;
+            if (chara->nowCharge > 0) {
+                chara->nowCharge--;
+            }
+        }
+        typeNo = 4;
+        g4Count = 2;
+        for (n = 0; n < 3; n++) {
+            switch (D_005C74C0[typeNo++]) {
+            case 1:
+                g4 = &D_005C73B8[g4Count++];
+                quad = (WinQuadPrim *)B3D_Get2DDrawPrim(id);
+                quad->unk8 |= 1;
+                quad->color[0].r = g4->color[0].r * bright / 255;
+                quad->color[1].r = g4->color[3].r * bright / 255;
+                quad->color[2].r = g4->color[2].r * bright / 255;
+                quad->color[3].r = g4->color[1].r * bright / 255;
+                quad->color[0].g = g4->color[0].g * bright / 255;
+                quad->color[1].g = g4->color[3].g * bright / 255;
+                quad->color[2].g = g4->color[2].g * bright / 255;
+                quad->color[3].g = g4->color[1].g * bright / 255;
+                quad->color[0].b = g4->color[0].b * bright / 255;
+                quad->color[1].b = g4->color[3].b * bright / 255;
+                quad->color[2].b = g4->color[2].b * bright / 255;
+                quad->color[3].b = g4->color[1].b * bright / 255;
+                break;
+            case 2:
+                prim = B3D_Get2DDrawPrim(id);
+                prim->unk8 |= 1;
+                prim->color.r = sntwin_numberR[chara->nowCharge] * bright / 255;
+                prim->color.g = sntwin_numberG[chara->nowCharge] * bright / 255;
+                prim->color.b = sntwin_numberB[chara->nowCharge] * bright / 255;
+                break;
+            }
+            id++;
+        }
+        WINCMN_SetUVWH_NO((WinNoUvwh *)&D_005C7330[1], chara->prim + 1, chara->nowCharge, 2);
+        FSF_SetDispArea(chara->x, chara->y, 0x90, 0x14, 0);
+        oldCamera = FSF_ChangeCamera(work->camera);
+        FSF_SetFont(1);
+        FSF_SetCanning(-1);
+        FSF_SetPriority(0x83);
+        FSF_SetFontColor(bright, bright, bright, 0xFF);
+        FSF_MoveFocus(0, chara->x + 4.0f, chara->y + 1.0f);
+        FSF_Print(chara->name);
+        FSF_MoveFocus(0, chara->x + 104.0f, chara->y + 1.0f);
+        FSF_Print(D_005CDF90);
+        FSF_ChangeCamera(oldCamera);
+    }
+}
+
+/* from ovl/sento/work/q0099/func_0057D360.c */
+/* Unlinks the 13 2D draw prims of the escort (koei) party panel and clears its task pointer. */
+void func_0057D360(void)
+{
+    s32 id;
+
+    for (id = 0x2C4; id < 0x2D1; id++) {
+        B3D_UnLink2DDrawPrim(id);
+    }
+    D_00601B60 = NULL;
+}
 
 /* from ovl/sento/work/port/SNTKOEISELW_Init.c */
 /* Clears the info window task pointer. */
@@ -32059,15 +36688,86 @@ void SNTKOEISELW_Init(void)
     D_00601B64 = NULL;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEISELW_Open);
+/* from ovl/sento/work/q0100/SNTKOEISELW_Open.c */
+/* Opens the escort (koei) select window: creates its task and frame and lists the escort units' records; reopens it if it already exists. */
+void SNTKOEISELW_Open(void)
+{
+    KoeiSelWinWork *work;
+    WinDrawInitParam param;
+    s32 i;
+    u8 no;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEISELW_SuspendON);
+    if (D_00601B64 != NULL) {
+        work = (KoeiSelWinWork *)D_00601B64->state;
+        work->state = 1;
+        work->unk10 = -1;
+        return;
+    }
+    D_00601B64 = SYS_RgstTask(func_0057D5C0, sizeof(KoeiSelWinWork), 0xFD);
+    work = (KoeiSelWinWork *)D_00601B64->state;
+    work->state = 0;
+    work->unk1 = WINCMN_GetKoeiNum();
+    work->unk10 = -1;
+    work->unk2 = 0;
+    work->slide = 4;
+    work->suspend = 0;
+    work->fade = 0;
+    work->blink = 0;
+    work->camera = 3;
+    param.unk0 = 3;
+    param.unk4 = 0x2D1;
+    param.unk8 = 0x1F0;
+    param.unkC = work->unk1 * 42 + 18;
+    param.unk10 = 0x19;
+    param.unk14 = D_005C76B8;
+    param.unk18 = (s32)D_005C74D0;
+    param.unk1C = D_005C74E8;
+    param.unk20 = (s32)D_005C7678;
+    param.unk24 = (s32)D_005C7698;
+    param.unk28 = 0;
+    WIN_DrawInit(&param);
+    for (i = 0; i < work->unk1; i++) {
+        no = GLB_DATA->unkB89[i + 3];
+        if (no == 0xFF) {
+            break;
+        }
+        work->members[i] = GLB_DATA->unkB90[no].unk0;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEISELW_SuspendOFF);
+/* from ovl/sento/work/q0100/SNTKOEISELW_SuspendON.c */
+/* Suspends the escort (koei) select window: it stops taking input and dims. */
+void SNTKOEISELW_SuspendON(void)
+{
+    ((KoeiSelWinWork *)D_00601B64->state)->suspend = 1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEISELW_Close);
+/* from ovl/sento/work/q0100/SNTKOEISELW_SuspendOFF.c */
+/* Resumes the escort (koei) select window and clears its result. */
+void SNTKOEISELW_SuspendOFF(void)
+{
+    KoeiSelWinWork *work = (KoeiSelWinWork *)D_00601B64->state;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTKOEISELW_GetInfo);
+    work->unk10 = -1;
+    work->suspend = 0;
+}
+
+/* from ovl/sento/work/q0100/SNTKOEISELW_Close.c */
+/* Starts closing the escort (koei) select window (fade-out state). */
+void SNTKOEISELW_Close(void)
+{
+    ((KoeiSelWinWork *)D_00601B64->state)->state = 3;
+}
+
+/* from ovl/sento/work/q0100/SNTKOEISELW_GetInfo.c */
+/* Reports the escort select window's result and the selected unit number (cursor + 3). */
+void SNTKOEISELW_GetInfo(s32 *info)
+{
+    KoeiSelWinWork *work = (KoeiSelWinWork *)D_00601B64->state;
+
+    info[0] = work->unk10;
+    info[1] = work->unk2 + 3;
+}
 
 /* from ovl/sento/work/port/SNTKOEISELW_IsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -32076,101 +36776,1202 @@ s32 SNTKOEISELW_IsEnd(void)
     return D_00601B64 == 0;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057D5C0);
+/* from ovl/sento/work/q0100/func_0057D5C0.c */
+/* Escort (koei) select window task: moves the cursor, takes decide/cancel, runs the fade and suspend slide, then draws or deletes the window. */
+void func_0057D5C0(Task *task)
+{
+    KoeiSelWinWork *work = (KoeiSelWinWork *)D_00601B64->state;
+    s32 i;
+    s32 prim;
+    s32 frames;
+    u32 rest;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057D910);
+    switch (work->state) {
+    case 0:
+        work->lastVsync = SYS_GetVsyncCnt();
+        work->state = 1;
+        break;
+    case 1:
+        if (D_003C98A0 & 0x1000) {
+            if ((work->unk2 != 0 || (D_003C98C0 & 0x1000)) && work->unk1 >= 2) {
+                work->unk2 = (work->unk2 + work->unk1 - 1) % work->unk1;
+                SNDDRV_StartSound(0xFC);
+            }
+        } else if (D_003C98A0 & 0x4000) {
+            if ((work->unk2 != work->unk1 - 1 || (D_003C98C0 & 0x4000)) && work->unk1 >= 2) {
+                work->unk2 = (work->unk2 + 1) % work->unk1;
+                SNDDRV_StartSound(0xFC);
+            }
+        }
+        if (D_003C98C0 & 0x20) {
+            work->unk10 = 2;
+            work->state = 2;
+            SNDDRV_StartSound(0xFE);
+        } else if (D_003C98C0 & 0x40) {
+            if (Naibu_MsJyotaiChk(work->unk2 + 3, 6) != 1) {
+                work->unk10 = 1;
+                work->state = 2;
+                SNDDRV_StartSound(0xFD);
+            } else {
+                SNDDRV_StartSound(0xFF);
+            }
+        }
+        break;
+    case 2:
+        /* waiting for the caller to read the result */
+        break;
+    }
+    frames = func_0057E170(work);
+    for (i = 0; i < frames; i++) {
+        if (work->suspend == 1) {
+            if (work->slide > 0) {
+                work->slide--;
+            }
+            work->blink = 0x20;
+        } else {
+            if (work->slide < 4) {
+                work->slide++;
+            }
+            work->blink = (work->blink + 1) % 64;
+        }
+        if (work->state < 3) {
+            if (work->fade < 8) {
+                work->fade++;
+            }
+        } else if (work->state == 3) {
+            if (work->fade > 0) {
+                work->fade--;
+            }
+            if (work->fade == 0) {
+                work->state = 4;
+            }
+        }
+        if (work->state == 4) {
+            break;
+        }
+    }
+    /* Both arms are the same in the original (a wrap-around macro); the compare survives as dead code. */
+    rest = SYS_GetVsyncCnt() < work->lastVsync
+        ? (SYS_GetVsyncCnt() - work->lastVsync) % SYS_GetVsyncVal()
+        : (SYS_GetVsyncCnt() - work->lastVsync) % SYS_GetVsyncVal();
+    if (rest == 0) {
+        work->lastVsync = SYS_GetVsyncCnt();
+    } else {
+        work->lastVsync = SYS_GetVsyncCnt() - rest;
+    }
+    if (work->state == 4) {
+        for (prim = 0x2D1; prim < 0x2EA; prim++) {
+            B3D_UnLink2DDrawPrim(prim);
+        }
+        SYS_DelTask(task);
+        D_00601B64 = NULL;
+    } else {
+        func_0057D910(work);
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057E170);
+/* from ovl/sento/work/q0101/func_0057D910.c */
+/* Draws the escort select window: frame, unused rows hidden, the pulsing cursor on the selected row and the unit lines. */
+void func_0057D910(KoeiSelWinWork *work)
+{
+    WinDrawParam param;
+    WinG4Def *def;
+    B3d2DDrawQuad *quad;
+    B3d2DDrawPrim *prim;
+    s32 bright;
+    s32 alpha;
+    s32 id;
+    s32 i;
+    s32 j;
+    s32 slot;
+    s32 oldCamera;
+    f32 top;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_Init);
+    bright = work->slide * 127 / 4 + 0x80;
+    alpha = work->fade * 255 / 8;
+    param.unk0 = 0x2D1;
+    param.unk4 = 0x19;
+    param.unk8 = 8;
+    param.unkC = 0xA5;
+    param.unk10 = 0x1F0;
+    param.unk14 = work->unk1 * 42 + 18;
+    param.unk18 = bright;
+    param.unk1C = alpha;
+    param.unk20 = 0x94;
+    param.unk24 = D_005C74E8;
+    param.unk28 = (s32)D_005C7678;
+    param.unk2C = (s32)D_005C7698;
+    param.unk30 = 0;
+    param.unk38 = D_005C76B8;
+    param.unk34 = (s32)D_005C74D0;
+    WIN_Draw(&param);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_BukiOpen);
+    id = 0x2D7;
+    for (i = 0; i < 3 - work->unk1; i++) {
+        prim = B3D_Get2DDrawPrim(id--);
+        prim->unk8 &= ~1;
+    }
+    id = 0x2E8;
+    for (i = 0; i < 3 - work->unk1; i++) {
+        for (j = 0; j < 5; j++) {
+            prim = B3D_Get2DDrawPrim(id--);
+            prim->unk8 &= ~1;
+        }
+    }
+    B3D_Get2DDrawPrim(0x2D1)->unk30 = work->unk1 * 42 + 18;
+    id = 0x2D2;
+    for (i = 0; i < 2; i++) {
+        B3D_Get2DDrawPrim(id++)->unk30 = work->unk1 * 42 + 2;
+    }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_BukiSuspendON);
+    quad = (B3d2DDrawQuad *)B3D_Get2DDrawPrim(0x2E9);
+    def = D_005C7678;
+    if (work->blink < 0x20) {
+        quad->colors[0].r = def->colors[0].r * work->blink / 32 * bright / 255;
+        quad->colors[1].r = def->colors[3].r * work->blink / 32 * bright / 255;
+        quad->colors[2].r = def->colors[2].r * work->blink / 32 * bright / 255;
+        quad->colors[3].r = def->colors[1].r * work->blink / 32 * bright / 255;
+        quad->colors[0].g = def->colors[0].g * work->blink / 32 * bright / 255;
+        quad->colors[1].g = def->colors[3].g * work->blink / 32 * bright / 255;
+        quad->colors[2].g = def->colors[2].g * work->blink / 32 * bright / 255;
+        quad->colors[3].g = def->colors[1].g * work->blink / 32 * bright / 255;
+        quad->colors[0].b = def->colors[0].b * work->blink / 32 * bright / 255;
+        quad->colors[1].b = def->colors[3].b * work->blink / 32 * bright / 255;
+        quad->colors[2].b = def->colors[2].b * work->blink / 32 * bright / 255;
+        quad->colors[3].b = def->colors[1].b * work->blink / 32 * bright / 255;
+    } else {
+        quad->colors[0].r = def->colors[0].r * (0x40 - work->blink) / 32 * bright / 255;
+        quad->colors[1].r = def->colors[3].r * (0x40 - work->blink) / 32 * bright / 255;
+        quad->colors[2].r = def->colors[2].r * (0x40 - work->blink) / 32 * bright / 255;
+        quad->colors[3].r = def->colors[1].r * (0x40 - work->blink) / 32 * bright / 255;
+        quad->colors[0].g = def->colors[0].g * (0x40 - work->blink) / 32 * bright / 255;
+        quad->colors[1].g = def->colors[3].g * (0x40 - work->blink) / 32 * bright / 255;
+        quad->colors[2].g = def->colors[2].g * (0x40 - work->blink) / 32 * bright / 255;
+        quad->colors[3].g = def->colors[1].g * (0x40 - work->blink) / 32 * bright / 255;
+        quad->colors[0].b = def->colors[0].b * (0x40 - work->blink) / 32 * bright / 255;
+        quad->colors[1].b = def->colors[3].b * (0x40 - work->blink) / 32 * bright / 255;
+        quad->colors[2].b = def->colors[2].b * (0x40 - work->blink) / 32 * bright / 255;
+        quad->colors[3].b = def->colors[1].b * (0x40 - work->blink) / 32 * bright / 255;
+    }
+    top = def->y + 0xA5 + work->unk2 * 42;
+    quad->y[0] = top;
+    quad->y[1] = top;
+    quad->y[3] = quad->y[2] = top + def->h;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_BukiSuspendOFF);
+    FSF_SetDispArea(8, 0xA5, 0x1F0, work->unk1 * 42 + 18, 0);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0x96);
+    FSF_SetFontColor(bright, bright, bright, alpha);
+    oldCamera = FSF_ChangeCamera(work->camera);
+    for (i = 0; i < work->unk1; i++) {
+        /* find the party slot of the i-th escort */
+        for (slot = 0; slot < 6 && (GLB_DATA->unkB89[slot] == 0xFF || GLB_DATA->unkB90[GLB_DATA->unkB89[slot]].unk0 != work->members[i]); slot++) {
+        }
+        SNTALLW_DrawFontPlayerInfo(slot, 2.0f, i * 42 + 16);
+    }
+    FSF_ChangeCamera(oldCamera);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_BukiClose);
+/* from ovl/sento/work/q0101/func_0057E170.c */
+/* Returns the number of frames that passed since work->lastVsync. */
+s32 func_0057E170(KoeiSelWinWork *work)
+{
+    if ((u32)SYS_GetVsyncCnt() >= work->lastVsync) {
+        return (SYS_GetVsyncCnt() - work->lastVsync) / SYS_GetVsyncVal();
+    }
+    return (s32)(SYS_GetVsyncCnt() - work->lastVsync) / SYS_GetVsyncVal();
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_BukiDispON);
+/* from ovl/sento/work/q0101/SELLIST_Init.c */
+/* Clears the four selection-list task slots. */
+void SELLIST_Init(void)
+{
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_BukiDispOFF);
+    for (i = 3; i >= 0; i--) {
+        D_00601B68[i] = 0;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_BukiIsEnd);
+/* from ovl/sento/work/q0101/SELLIST_BukiOpen.c */
+/* Opens the weapon selection list of unit `unit` (mode 1: charge weapons usable with `charge`). */
+void SELLIST_BukiOpen(u8 unit, u8 mode, u16 charge)
+{
+    SellistWork *work;
+    s32 bukiNum;
+    s32 i;
+    u16 bukiNo;
+    GlbData *glb;
+
+    if (D_00601B68[0] != 0) {
+        work = (SellistWork *)D_00601B68[0]->state;
+        if (work->unit == unit) {
+            work->state = 1;
+            work->result = -1;
+            return;
+        }
+        func_005818B0(0);
+    }
+    D_00601B68[0] = SYS_RgstTask(func_0057E5D0, 0x44, 0xFD);
+    work = (SellistWork *)D_00601B68[0]->state;
+    work->id = 0;
+    bukiNum = SentoNaibu_GetSobiBuki(unit, D_006023A8[0], D_006027C0[0]);
+    for (i = 0; i < 7; i++) {
+        D_00601B78[work->id][i] = 0;
+    }
+    work->num = 0;
+    for (i = 0; i < bukiNum; i++) {
+        if (mode == 1) {
+            glb = GLB_DATA;
+            bukiNo = D_006023A8[work->id][i];
+            if (glb->unkBFA8[glb->unk22FC[bukiNo].unk20].unkF < 5) {
+                work->num++;
+            } else {
+                D_00601B78[work->id][work->num++] = SentoNaibu_ChargeBukiChk(unit, bukiNo, charge) + 1;
+            }
+        } else {
+            D_00601B78[work->id][work->num++] = SentoNaibu_BukiShiyoChk(unit, D_006023A8[work->id][i]) + 1;
+        }
+    }
+    if (work->num == 0) {
+        work->count = 1;
+        work->total = 1;
+    } else {
+        work->total = work->num;
+        if (work->num >= 8) {
+            work->count = 7;
+        } else {
+            work->count = work->num;
+        }
+    }
+    work->unit = unit;
+    func_00580BC0(work, 0, unit);
+    func_00580F08(0);
+}
+
+/* from ovl/sento/work/q0101/SELLIST_BukiSuspendON.c */
+/* Suspends the weapon selection list (list slot 0). */
+void SELLIST_BukiSuspendON(void)
+{
+    func_00581670(0);
+}
+
+/* from ovl/sento/work/q0102/SELLIST_BukiSuspendOFF.c */
+/* Resumes the weapon selection list (list slot 0). */
+void SELLIST_BukiSuspendOFF(void)
+{
+    func_00581698(0);
+}
+
+/* from ovl/sento/work/q0102/SELLIST_BukiClose.c */
+/* Closes the weapon selection list (list slot 0). */
+void SELLIST_BukiClose(void)
+{
+    func_00581738(0);
+}
+
+/* from ovl/sento/work/q0102/SELLIST_BukiDispON.c */
+/* Shows the weapon selection list (list slot 0). */
+void SELLIST_BukiDispON(void)
+{
+    func_005816D0(0);
+}
+
+/* from ovl/sento/work/q0102/SELLIST_BukiDispOFF.c */
+/* Hides the weapon selection list (list slot 0). */
+void SELLIST_BukiDispOFF(void)
+{
+    func_00581710(0);
+}
+
+/* from ovl/sento/work/q0102/SELLIST_BukiIsEnd.c */
+/* Returns nonzero once the weapon selection list (list slot 0) has finished. */
+s32 SELLIST_BukiIsEnd(void)
+{
+    return func_00581890(0);
+}
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_BukiGetInfo);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057E5D0);
+/* from ovl/sento/work/q0102/func_0057E5D0.c */
+/* Task of the weapon selection list: steps its state, then draws it or deletes it when finished. */
+void func_0057E5D0(Task *task)
+{
+    SellistWork *work = (SellistWork *)task->state;
+
+    switch (work->state) {
+    case 0:
+        work->state = 1;
+        work->startVsync = SYS_GetVsyncCnt();
+        break;
+    case 1:
+        func_00580938(work);
+        break;
+    case 2:
+    case 3:
+        break;
+    }
+    func_00581CD0(work);
+    if (work->state == 4) {
+        func_005818B0(work->id);
+    } else {
+        func_0057E658(work);
+    }
+}
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057E658);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ItemOpen);
+/* from ovl/sento/work/q0103/SELLIST_ItemOpen.c */
+/* Opens the battle item selection list (list 1) for unit `unit`, listing every usable item it carries (two per row). */
+void SELLIST_ItemOpen(u8 unit, u8 *itemCnt)
+{
+    SellistWork *work;
+    s32 i;
+    u16 itemNo;
+    u8 kind;
+    s32 pages;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ItemSuspendON);
+    if (D_00601B68[1] != 0) {
+        work = (SellistWork *)D_00601B68[1]->state;
+        if (work->unit == unit) {
+            work->state = 1;
+            work->result = -1;
+            return;
+        }
+        func_005818B0(1);
+    }
+    D_00601B68[1] = SYS_RgstTask(func_0057F248, 0x44, 0xFD);
+    work = (SellistWork *)D_00601B68[1]->state;
+    work->id = 1;
+    work->num = 0;
+    for (i = 0; i < 0x3D7; i++) {
+        itemNo = GLB_DATA->unk4[i];
+        if (itemNo == 0xFFFF) {
+            continue;
+        }
+        if (GLB_DATA->unk22FC[itemNo].unk1F != 0) {
+            continue;
+        }
+        kind = GLB_DATA->unkBC94[GLB_DATA->unk22FC[itemNo].unk20].unk0;
+        if (kind != 0 && kind != 2) {
+            continue;
+        }
+        if (((s8 *)itemCnt)[itemNo] != 0) {
+            D_006023A8[work->id][work->num] = itemNo;
+            D_00601B78[work->id][work->num] = SentoNaibu_ItemShiyoChk(unit, itemNo) + 1;
+            D_006027D0[work->num] = itemCnt[itemNo];
+            work->num++;
+        }
+    }
+    for (i = work->num; i < 0x83; i++) {
+        D_006023A8[work->id][i] = 0xFFFF;
+        D_00601B78[work->id][i] = 0;
+    }
+    if (work->num == 0) {
+        work->count = 1;
+        work->total = 1;
+    } else {
+        pages = (work->num + 1) / 2;
+        if (pages > 8) {
+            work->total = pages;
+            work->count = 8;
+        } else {
+            work->count = pages;
+            work->total = pages;
+        }
+    }
+    func_00580BC0(work, 1, unit);
+    func_00580F08(1);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ItemSuspendOFF);
+/* from ovl/sento/work/q0103/SELLIST_ItemSuspendON.c */
+/* Suspends the battle item selection list (list 1). */
+void SELLIST_ItemSuspendON(void)
+{
+    func_00581670(1);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ItemClose);
+/* from ovl/sento/work/q0103/SELLIST_ItemSuspendOFF.c */
+/* Resumes the suspended battle item selection list (list 1). */
+void SELLIST_ItemSuspendOFF(void)
+{
+    func_00581698(1);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ItemDispON);
+/* from ovl/sento/work/q0103/SELLIST_ItemClose.c */
+/* Closes the battle item selection list (list 1). */
+void SELLIST_ItemClose(void)
+{
+    func_00581738(1);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ItemDispOFF);
+/* from ovl/sento/work/q0103/SELLIST_ItemDispON.c */
+/* Shows the battle item selection list (list 1). */
+void SELLIST_ItemDispON(void)
+{
+    func_005816D0(1);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ItemIsEnd);
+/* from ovl/sento/work/q0103/SELLIST_ItemDispOFF.c */
+/* Hides the battle item selection list (list 1). */
+void SELLIST_ItemDispOFF(void)
+{
+    func_00581710(1);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ItemGetInfo);
+/* from ovl/sento/work/q0103/SELLIST_ItemIsEnd.c */
+/* Returns nonzero once the battle item selection list (list 1) is closed. */
+s32 SELLIST_ItemIsEnd(void)
+{
+    return func_00581890(1);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057F248);
+/* from ovl/sento/work/q0103/SELLIST_ItemGetInfo.c */
+/* Copies the current cursor position and selected item of the battle item list (list 1) into info. */
+void SELLIST_ItemGetInfo(s32 *info)
+{
+    func_00581938(1, info);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057F2D0);
+/* from ovl/sento/work/q0104/func_0057F248.c */
+/* Task of the item selection list: steps its state, then draws it or deletes it when finished. */
+void func_0057F248(Task *task)
+{
+    SellistWork *work = (SellistWork *)task->state;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_TechnicOpen);
+    switch (work->state) {
+    case 0:
+        work->state = 1;
+        work->startVsync = SYS_GetVsyncCnt();
+        break;
+    case 1:
+        func_00580538(work);
+        break;
+    case 2:
+    case 3:
+        break;
+    }
+    func_00581CD0(work);
+    if (work->state == 4) {
+        func_005818B0(work->id);
+    } else {
+        func_0057F2D0(work);
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_TechnicSuspendON);
+/* from ovl/sento/work/q0104/func_0057F2D0.c */
+/* Draws the item selection list: header, then two columns of item icons, names and counts. */
+void func_0057F2D0(SellistWork *work)
+{
+    u8 colTbl[2];
+    WincmnFT4Param param;
+    u8 bright;
+    u8 alpha;
+    s32 line;
+    s32 last;
+    s32 slot;
+    s32 oldCamera;
+    s32 i;
+    s32 top;
+    s32 prim;
+    s32 right;
+    f32 x;
+    f32 y;
+    B3d2DDrawPrim *p;
+    SellistLayout *layout;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_TechnicSuspendOFF);
+    func_00581168(work);
+    top = work->top;
+    last = top + (work->count * 2 - 1);
+    prim = D_005C7FE8[work->id] + 0xE;
+    if (work->unk8 == 0) {
+        for (i = top; i <= last; i++) {
+            p = B3D_Get2DDrawPrim(prim++);
+            p->unk8 &= 0xFFFE;
+        }
+        return;
+    }
+    alpha = work->unkD * 255 / 8;
+    param.x = work->x + (s16)work->w / 2;
+    param.y = work->y + (s16)work->h / 2;
+    bright = work->unkE * 127 / 4 - 0x80;
+    param.unk1C = 1.0f;
+    slot = 2;
+    colTbl[1] = bright;
+    layout = D_005C76D8;
+    colTbl[0] = colTbl[1] / 2;
+    line = 0;
+    param.alpha = alpha;
+    param.prio = layout[work->id].prio;
+    /* the original called it with the width and height unconverted */
+    ((s32 (*)(s32, s32, s32, s32, s32))FSF_SetDispArea)(work->x, work->y, work->w, work->h, 0);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(layout[work->id].prio + 3);
+    FSF_SetScale((s16)work->w / 2, (s16)work->h / 2, 1.0f);
+    oldCamera = FSF_ChangeCamera(work->camera);
+    FSF_SetFontColor(bright, bright, bright, alpha);
+    FSF_MoveFocus(1, 31.0f, 9.0f);
+    FSF_Print("Item");
+    for (i = top; i <= last; i++) {
+        if (D_006023A8[work->id][i] == 0xFFFF) {
+            slot++;
+            p = B3D_Get2DDrawPrim(prim++);
+            line += i & 1;
+            p->unk8 &= 0xFFFE;
+            continue;
+        }
+        if (D_00601B78[work->id][i] != 0) {
+            param.bright = bright;
+        } else {
+            param.bright = bright >> 1;
+        }
+        param.primId = prim;
+        param.data = &D_005C7B30[work->id][slot];
+        slot++;
+        p = B3D_Get2DDrawPrim(prim++);
+        right = i & 1;
+        p->unk28 = win_texHList[GLB_DATA->unk22FC[D_006023A8[work->id][i]].unk1E + 0xC];
+        WINCMN_DrawFT4(&param);
+        FSF_SetFontColor(colTbl[D_00601B78[work->id][i]], colTbl[D_00601B78[work->id][i]], colTbl[D_00601B78[work->id][i]], alpha);
+        x = 31.0f;
+        if (right) {
+            x = 271.0f;
+        }
+        y = line * 0x18 + 0x2A;
+        FSF_MoveFocus(1, x, y);
+        FSF_Print("%s", &GLB_DATA->unk22FC[D_006023A8[work->id][i]]);
+        FSF_SetRegion(right ? 0x1BE : 0xCE, 0x20, 1);
+        x = 206.0f;
+        if (right) {
+            x = 446.0f;
+        }
+        line += right;
+        FSF_MoveFocus(1, x, y);
+        FSF_PrintNum(D_006027D0[i], 0x4000);
+        FSF_SetRegion(0, 0, 0);
+    }
+    FSF_ChangeCamera(oldCamera);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_TechnicClose);
+/* from ovl/sento/work/q0104/SELLIST_TechnicOpen.c */
+/* Opens the technic selection list (list 2) of unit `unit`, listing its learned technics sorted. */
+void SELLIST_TechnicOpen(u8 unit)
+{
+    SellistWork *work;
+    s32 i;
+    s32 pages;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_TechnicDispON);
+    if (D_00601B68[2] != 0) {
+        work = (SellistWork *)D_00601B68[2]->state;
+        if (work->unit == unit) {
+            work->state = 1;
+            work->result = -1;
+            return;
+        }
+        func_005818B0(2);
+    }
+    D_00601B68[2] = SYS_RgstTask(func_0057FB18, 0x44, 0xFD);
+    work = (SellistWork *)D_00601B68[2]->state;
+    work->id = 2;
+    for (i = 0; i < 0x1C; i++) {
+        D_006023A8[work->id][i] = 0xFFFF;
+        D_00601B78[work->id][i] = 0;
+    }
+    work->num = SentoNaibu_GetShutokuTech(unit, D_006023A8[work->id]);
+    WINCMN_GetTechnicSortList(D_006023A8[work->id], work->num);
+    for (i = 0; i < work->num; i++) {
+        if (SentoNaibu_TechShiyoChk(unit, D_006023A8[work->id][i]) == 0) {
+            D_00601B78[work->id][i] = 1;
+        } else {
+            D_00601B78[work->id][i] = 0;
+        }
+    }
+    if (work->num == 0) {
+        work->count = 1;
+        work->total = 1;
+    } else {
+        pages = (work->num + 1) / 2;
+        if (pages > 8) {
+            work->total = pages;
+            work->count = 8;
+        } else {
+            work->count = pages;
+            work->total = pages;
+        }
+    }
+    func_00580BC0(work, 2, unit);
+    func_00580F08(2);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_TechnicDispOFF);
+/* from ovl/sento/work/q0104/SELLIST_TechnicSuspendON.c */
+/* Suspends the technic selection list (list slot 2). */
+void SELLIST_TechnicSuspendON(void)
+{
+    func_00581670(2);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_TechnicIsEnd);
+/* from ovl/sento/work/q0104/SELLIST_TechnicSuspendOFF.c */
+/* Resumes the technic selection list (list slot 2). */
+void SELLIST_TechnicSuspendOFF(void)
+{
+    func_00581698(2);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_TechnicGetInfo);
+/* from ovl/sento/work/q0104/SELLIST_TechnicClose.c */
+/* Closes the technic selection list (list slot 2). */
+void SELLIST_TechnicClose(void)
+{
+    func_00581738(2);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057FB18);
+/* from ovl/sento/work/q0104/SELLIST_TechnicDispON.c */
+/* Shows the technic selection list (list slot 2). */
+void SELLIST_TechnicDispON(void)
+{
+    func_005816D0(2);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057FBA0);
+/* from ovl/sento/work/q0104/SELLIST_TechnicDispOFF.c */
+/* Hides the technic selection list (list slot 2). */
+void SELLIST_TechnicDispOFF(void)
+{
+    func_00581710(2);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ChargeOpen);
+/* from ovl/sento/work/q0105/SELLIST_TechnicIsEnd.c */
+/* Returns nonzero once the technique selection list (list slot 2) has finished. */
+s32 SELLIST_TechnicIsEnd(void)
+{
+    return func_00581890(2);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ChargeSuspendON);
+/* from ovl/sento/work/q0105/SELLIST_TechnicGetInfo.c */
+/* Copies the technique selection list's (list slot 2) result into info. */
+void SELLIST_TechnicGetInfo(s32 *info)
+{
+    func_00581938(2, info);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ChargeSuspendOFF);
+/* from ovl/sento/work/q0105/func_0057FB18.c */
+/* Task of the technique selection list: steps its state, then draws it or deletes it when finished. */
+void func_0057FB18(Task *task)
+{
+    SellistWork *work = (SellistWork *)task->state;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ChargeClose);
+    switch (work->state) {
+    case 0:
+        work->state = 1;
+        work->startVsync = SYS_GetVsyncCnt();
+        break;
+    case 1:
+        func_00580538(work);
+        break;
+    case 2:
+    case 3:
+        break;
+    }
+    func_00581CD0(work);
+    if (work->state == 4) {
+        func_005818B0(work->id);
+    } else {
+        func_0057FBA0(work);
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ChargeDispON);
+/* from ovl/sento/work/q0105/func_0057FBA0.c */
+/* Draws the technique selection list: header, then two columns of technique names with their TP cost. */
+void func_0057FBA0(SellistWork *work)
+{
+    u8 colTbl[2];
+    s32 i;
+    s32 last;
+    s32 line;
+    s32 right;
+    u8 alpha;
+    s32 oldCamera;
+    u8 bright;
+    f32 x;
+    f32 y;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ChargeDispOFF);
+    func_00581168(work);
+    if (work->unk8 != 0) {
+        alpha = work->unkD * 255 / 8;
+        bright = work->unkE * 127 / 4 - 0x80;
+        line = 0;
+        /* the original called it with the width and height unconverted */
+        ((s32 (*)(s32, s32, s32, s32, s32))FSF_SetDispArea)(work->x, work->y, work->w, work->h, 0);
+        FSF_SetFont(1);
+        FSF_SetCanning(-1);
+        FSF_SetPriority((D_005C76D8 + work->id)->prio + 3);
+        FSF_SetScale((s16)work->w / 2, (s16)work->h / 2, 1.0f);
+        oldCamera = FSF_ChangeCamera(work->camera);
+        colTbl[1] = bright; /* normal entries */
+        i = work->top;
+        /* last = (top - 1) + count * 2, kept in that order */
+        last = 1;
+        last = i - last + work->count * 2;
+        colTbl[0] = colTbl[1] / 2; /* dimmed entries */
+        FSF_SetFontColor(bright, bright, bright, alpha);
+        FSF_MoveFocus(1, 31.0f, 9.0f);
+        FSF_Print("Technique");
+        for (; i <= last; i++) {
+            if (D_006023A8[work->id][i] == 0xFFFF) {
+                line += i & 1;
+                continue;
+            }
+            right = i & 1;
+            FSF_SetFontColor(colTbl[D_00601B78[work->id][i]], colTbl[D_00601B78[work->id][i]], colTbl[D_00601B78[work->id][i]], alpha);
+            x = 31.0f;
+            if (right) {
+                x = 271.0f;
+            }
+            y = line * 0x18 + 0x2A;
+            FSF_MoveFocus(1, x, y);
+            FSF_Print("%s", &GLB_DATA->unk116D8[D_006023A8[work->id][i]]);
+            FSF_SetRegion(right ? 0x1BE : 0xCE, 0x20, 1);
+            x = 206.0f;
+            if (right) {
+                x = 446.0f;
+            }
+            FSF_MoveFocus(1, x, y);
+            line += right;
+            FSF_PrintNum(GLB_DATA->unk116D8[D_006023A8[work->id][i]].unk18, 0x4000);
+            FSF_SetRegion(0, 0, 0);
+        }
+        FSF_ChangeCamera(oldCamera);
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ChargeIsEnd);
+/* from ovl/sento/work/q0105/SELLIST_ChargeOpen.c */
+/* Opens the charge skill selection list (list slot 3) of unit `unit`, listing its learned charge skills. */
+void SELLIST_ChargeOpen(u8 unit)
+{
+    SellistWork *work;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_ChargeGetInfo);
+    if (D_00601B68[3] != 0) {
+        work = (SellistWork *)D_00601B68[3]->state;
+        if (work->unit == unit) {
+            work->state = 1;
+            work->result = -1;
+            return;
+        }
+        func_005818B0(3);
+    }
+    D_00601B68[3] = SYS_RgstTask(func_005801C0, 0x44, 0xFD);
+    work = (SellistWork *)D_00601B68[3]->state;
+    work->id = 3;
+    for (i = 0; i < 14; i++) {
+        D_006023A8[work->id][i] = 0xFFFF;
+        D_00601B78[work->id][i] = 0;
+    }
+    work->num = SentoNaibu_GetShutokuCharge(unit, D_006023A8[work->id]);
+    WINCMN_GetBstSortList(D_006023A8[work->id], work->num);
+    for (i = 0; i < work->num; i++) {
+        D_00601B78[work->id][i] = SentoNaibu_ChargeShiyoChk(unit, D_006023A8[work->id][i]) + 1;
+    }
+    if (work->num == 0) {
+        work->count = 1;
+        work->total = 1;
+    } else {
+        work->total = work->num;
+        if (work->num >= 10) {
+            work->count = 9;
+        } else {
+            work->count = work->num;
+        }
+    }
+    func_00580BC0(work, 3, unit);
+    func_00580F08(3);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005801C0);
+/* from ovl/sento/work/q0105/SELLIST_ChargeSuspendON.c */
+/* Suspends the charge selection list (list slot 3). */
+void SELLIST_ChargeSuspendON(void)
+{
+    func_00581670(3);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00580248);
+/* from ovl/sento/work/q0105/SELLIST_ChargeSuspendOFF.c */
+/* Resumes the charge selection list (list slot 3). */
+void SELLIST_ChargeSuspendOFF(void)
+{
+    func_00581698(3);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00580538);
+/* from ovl/sento/work/q0105/SELLIST_ChargeClose.c */
+/* Closes the charge selection list (list slot 3). */
+void SELLIST_ChargeClose(void)
+{
+    func_00581738(3);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00580938);
+/* from ovl/sento/work/q0106/SELLIST_ChargeDispON.c */
+/* Shows the charge selection list (list slot 3). */
+void SELLIST_ChargeDispON(void)
+{
+    func_005816D0(3);
+}
+
+/* from ovl/sento/work/q0106/SELLIST_ChargeDispOFF.c */
+/* Hides the charge selection list (list slot 3). */
+void SELLIST_ChargeDispOFF(void)
+{
+    func_00581710(3);
+}
+
+/* from ovl/sento/work/q0106/SELLIST_ChargeIsEnd.c */
+/* Returns nonzero once the charge selection list (list slot 3) has finished. */
+s32 SELLIST_ChargeIsEnd(void)
+{
+    return func_00581890(3);
+}
+
+/* from ovl/sento/work/q0106/SELLIST_ChargeGetInfo.c */
+/* Copies the charge selection list's (list slot 3) result into info. */
+void SELLIST_ChargeGetInfo(s32 *info)
+{
+    func_00581938(3, info);
+}
+
+/* from ovl/sento/work/q0106/func_005801C0.c */
+/* Task of the charge selection list: steps its state, then draws it or deletes it when finished. */
+void func_005801C0(Task *task)
+{
+    SellistWork *work = (SellistWork *)task->state;
+
+    switch (work->state) {
+    case 0:
+        work->state = 1;
+        work->startVsync = SYS_GetVsyncCnt();
+        break;
+    case 1:
+        func_00580938(work);
+        break;
+    case 2:
+    case 3:
+        break;
+    }
+    func_00581CD0(work);
+    if (work->state == 4) {
+        func_005818B0(work->id);
+    } else {
+        func_00580248(work);
+    }
+}
+
+/* from ovl/sento/work/q0106/func_00580248.c */
+/* Draws the charge (boost attack) selection list: header, then one column of skill names with their cost. */
+void func_00580248(SellistWork *work)
+{
+    u8 colTbl[2];
+    s32 i;
+    s32 last;
+    s32 line;
+    s32 oldCamera;
+    u8 alpha;
+    u8 bright;
+    f32 y;
+
+    func_00581168(work);
+    if (work->unk8 != 0) {
+        alpha = work->unkD * 255 / 8;
+        bright = work->unkE * 127 / 4 - 0x80;
+        colTbl[1] = bright;
+        colTbl[0] = colTbl[1] / 2;
+        line = 0;
+        /* the original called it with the width and height unconverted */
+        ((s32 (*)(s32, s32, s32, s32, s32))FSF_SetDispArea)(work->x, work->y, work->w, work->h, 0);
+        FSF_SetFont(1);
+        FSF_SetCanning(-1);
+        FSF_SetPriority((D_005C76D8 + work->id)->prio + 3);
+        oldCamera = FSF_ChangeCamera(work->camera);
+        FSF_SetFontColor(bright, bright, bright, alpha);
+        FSF_MoveFocus(1, 31.0f, 9.0f);
+        FSF_Print("Boost Attack");
+        FSF_MoveFocus(1, 221.0f, 9.0f);
+        FSF_Print("EN");
+        last = work->top + work->count - 1;
+        for (i = work->top; i <= last; i++) {
+            if (D_006023A8[work->id][i] == 0xFFFF) {
+                line++;
+                continue;
+            }
+            FSF_SetFontColor(colTbl[D_00601B78[work->id][i]], colTbl[D_00601B78[work->id][i]], colTbl[D_00601B78[work->id][i]], alpha);
+            y = line++ * 0x18 + 0x2A;
+            FSF_MoveFocus(1, 21.0f, y);
+            FSF_Print("%s", &GLB_DATA->unk12024[D_006023A8[work->id][i]]);
+            FSF_SetRegion(0xCE, 0x20, 1);
+            FSF_MoveFocus(1, 206.0f, y);
+            FSF_PrintNum(GLB_DATA->unk12024[D_006023A8[work->id][i]].unk18, 0x4000);
+            FSF_SetRegion(0, 0, 0);
+        }
+        FSF_ChangeCamera(oldCamera);
+    }
+}
+
+/* from ovl/sento/work/q0106/func_00580538.c */
+/* Input of the technique selection list: moves the cursor through the two-column list and scrolls it, takes decide/cancel. */
+void func_00580538(SellistWork *work)
+{
+    s32 entry;
+
+    if (D_003C98A0 & 0x1000) {
+        if (work->cursor == 2 || work->cursor == 3) {
+            if (work->top == 0) {
+                work->cursor -= 2;
+            } else {
+                work->top -= 2;
+            }
+        } else if (work->cursor < 2) {
+            if (work->top == 0) {
+                if (D_003C98C0 & 0x1000) {
+                    work->top = (work->total - work->count) * 2;
+                    work->cursor = (work->cursor + work->count * 2 - 2) % (work->count * 2);
+                }
+            } else {
+                work->top -= 2;
+            }
+        } else {
+            work->cursor -= 2;
+        }
+    } else if (D_003C98A0 & 0x4000) {
+        if ((work->count - 2) * 2 == work->cursor || (work->count - 2) * 2 + 1 == work->cursor) {
+            if ((work->total - work->count) * 2 == work->top) {
+                work->cursor += 2;
+            } else {
+                work->top += 2;
+            }
+        } else if ((work->count - 1) * 2 == work->cursor || (work->count - 1) * 2 + 1 == work->cursor) {
+            if ((work->total - work->count) * 2 == work->top) {
+                if (D_003C98C0 & 0x4000) {
+                    work->top = 0;
+                    work->cursor = work->cursor & 1;
+                }
+            } else {
+                work->top += 2;
+            }
+        } else {
+            work->cursor += 2;
+        }
+    } else if (D_003C98A0 & 0x8000) {
+        if (work->cursor == 0) {
+            if (work->top == 0) {
+                if (D_003C98C0 & 0x8000) {
+                    work->cursor = work->count * 2 - 1;
+                    work->top = (work->total - work->count) * 2;
+                }
+            } else {
+                work->cursor = 1;
+                work->top -= 2;
+            }
+        } else if (work->cursor == 2) {
+            if (work->top == 0) {
+                work->cursor = 1;
+            } else {
+                work->top -= 2;
+                work->cursor = 3;
+            }
+        } else {
+            work->cursor--;
+        }
+    } else if (D_003C98A0 & 0x2000) {
+        if (work->count * 2 - 1 == work->cursor) {
+            if ((work->total - work->count) * 2 == work->top) {
+                if (D_003C98C0 & 0x2000) {
+                    work->top = 0;
+                    work->cursor = 0;
+                }
+            } else {
+                work->top += 2;
+                work->cursor = work->count * 2 - 2;
+            }
+        } else if (work->count * 2 - 3 == work->cursor) {
+            if ((work->total - work->count) * 2 == work->top) {
+                work->cursor = work->count * 2 - 2;
+            } else {
+                work->top += 2;
+                work->cursor = work->count * 2 - 4;
+            }
+        } else {
+            work->cursor++;
+        }
+    } else if (D_003C98C0 & 0x1) {
+        if (work->total >= work->count) {
+            if (work->top == 0) {
+                work->cursor = 0;
+            } else {
+                work->top -= work->count * 2;
+                if (work->top < 0) {
+                    work->top = 0;
+                }
+            }
+        }
+    } else if (D_003C98C0 & 0x2) {
+        if (work->total >= work->count) {
+            if (work->top == (work->total - work->count) * 2) {
+                work->cursor = work->count * 2 - 1;
+            } else {
+                work->top += work->count * 2;
+                if (work->top > (work->total - work->count) * 2) {
+                    work->top = (work->total - work->count) * 2;
+                }
+            }
+        }
+    } else if (D_003C98C0 & 0x20) {
+        work->state = work->result = 2;
+        SNDDRV_StartSound(0xFE);
+    } else if (D_003C98C0 & 0x40) {
+        entry = D_00601B78[work->id][work->top + work->cursor];
+        if (entry == 1) {
+            work->result = entry;
+            work->state = 2;
+            SNDDRV_StartSound(0xFD);
+        } else {
+            SNDDRV_StartSound(0xFF);
+        }
+    }
+    if (work->oldCursor != work->cursor || work->oldTop != work->top) {
+        SNDDRV_StartSound(0xFC);
+    }
+    work->oldCursor = work->cursor;
+    work->oldTop = work->top;
+}
+
+/* from ovl/sento/work/q0106/func_00580938.c */
+/* Input of the charge selection list: moves the cursor and scrolls the one-column list, takes decide/cancel. */
+void func_00580938(SellistWork *work)
+{
+    s32 entry;
+
+    if (D_003C98A0 & 0x1000) {
+        if (work->cursor == 1) {
+            if (work->top != 0) {
+                work->top--;
+            } else {
+                work->cursor = 0;
+            }
+        } else if (work->cursor == 0) {
+            if (work->top != 0) {
+                work->top--;
+            } else if (D_003C98C0 & 0x1000) {
+                work->cursor = work->count - 1;
+                work->top = work->total - work->count;
+            }
+        } else {
+            work->cursor--;
+        }
+    } else if (D_003C98A0 & 0x4000) {
+        if (work->count - 2 == work->cursor) {
+            if (work->total - work->count == work->top) {
+                work->cursor = work->count - 1;
+            } else {
+                work->top++;
+            }
+        } else if (work->count - 1 == work->cursor) {
+            if (work->total - work->count == work->top) {
+                if (D_003C98C0 & 0x4000) {
+                    work->cursor = 0;
+                    work->top = 0;
+                }
+            } else {
+                work->top++;
+            }
+        } else {
+            work->cursor++;
+        }
+    } else if (D_003C98C0 & 0x1) {
+        if (work->total >= work->count) {
+            if (work->top == 0) {
+                work->cursor = 0;
+            } else {
+                work->top -= work->count;
+                if (work->top < 0) {
+                    work->top = 0;
+                }
+            }
+        }
+    } else if (D_003C98C0 & 0x2) {
+        if (work->total >= work->count) {
+            if (work->top == work->total - work->count) {
+                work->cursor = work->count - 1;
+            } else {
+                work->top += work->count;
+                if (work->top > work->total - work->count) {
+                    work->top = work->total - work->count;
+                }
+            }
+        }
+    }
+    if (D_003C98C0 & 0x20) {
+        work->state = work->result = 2;
+        SNDDRV_StartSound(0xFE);
+    } else if (D_003C98C0 & 0x40) {
+        entry = D_00601B78[work->id][work->top + work->cursor];
+        if (entry == 1) {
+            work->result = entry;
+            work->state = 2;
+            SNDDRV_StartSound(0xFD);
+        } else {
+            SNDDRV_StartSound(0xFF);
+        }
+    }
+    if (work->oldCursor != work->cursor || work->oldTop != work->top) {
+        SNDDRV_StartSound(0xFC);
+    }
+    work->oldCursor = work->cursor;
+    work->oldTop = work->top;
+}
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00580BC0);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00580F08);
+/* from ovl/sento/work/q0107/func_00580F08.c */
+/* Draws the window frame of selection list `id`, sized to the list's current height. */
+void func_00580F08(u8 id)
+{
+    SellistWork *work;
+    WincmnLinkFT4 *ft4;
+    s32 f4No;
+    s32 g4No;
+    s32 savedCam;
+    s32 primId;
+    s32 i;
+    s32 n;
+    s32 ft4No;
+
+    n = 0;
+    work = (SellistWork *)D_00601B68[id]->state;
+    ft4No = 0;
+    g4No = 0;
+    f4No = 0;
+    savedCam = win_camH;
+    win_camH = work->camera;
+    D_005C7710[id][0].h = work->h;
+    D_005C7710[id][1].h = work->h - 4;
+    D_005C7710[id][2].h = work->h - 4;
+    primId = D_005C7FE8[id];
+    D_005C7710[id][4].y = work->h - 2;
+    D_005C7950[id][2].y = work->h - 10;
+    for (i = 0; i < 30; i++) {
+        switch (D_005C7FC8[n]) {
+        case 0:
+            WINCMN_drawLinkF4(&D_005C7710[id][f4No++], primId, -(s16)work->w / 2, -(s16)work->h / 2);
+            break;
+        case 1:
+            WINCMN_drawLinkG4(&D_005C7950[id][g4No++], primId);
+            break;
+        case 2:
+            ft4 = &((WincmnLinkFT4 *)D_005C7B30[id])[ft4No++];
+            WINCMN_drawLinkFT4(&D_005C7FB0[ft4->unk4], ft4, primId, -(s16)work->w / 2, -(s16)work->h / 2);
+            break;
+        }
+        n++;
+        primId++;
+    }
+    win_camH = savedCam;
+}
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581168);
 
@@ -32180,15 +37981,88 @@ INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581698);
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005816D0);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581710);
+/* from ovl/sento/work/q0107/func_00581710.c */
+/* Hides selection list `id`. */
+void func_00581710(u8 id)
+{
+    ((SellistWork *)D_00601B68[id]->state)->unk8 = 0;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581738);
+/* from ovl/sento/work/q0108/func_00581738.c */
+/* Starts closing selection list `id` and, when remembering is on, saves its scroll top and cursor for the unit's slot. */
+void func_00581738(u8 id)
+{
+    SellistWork *work = (SellistWork *)D_00601B68[id]->state;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581890);
+    work->state = 3;
+    if (work->unk8 == 0) {
+        work->unkD = 0;
+    }
+    if (*(u8 *)0x01FFF577 == 0) {
+        return;
+    }
+    switch (id) {
+    case 0: {
+        u8 *party = (u8 *)0x01FDDB89;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005818B0);
+        ((u16 *)0x01FFFC8C)[party[work->unit] * 2] = work->top;
+        ((u16 *)0x01FFFC8E)[party[work->unit] * 2] = work->cursor;
+        break;
+    }
+    case 1: {
+        u8 *party = (u8 *)0x01FDDB89;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581938);
+        ((u16 *)0x01FFFCD4)[party[work->unit] * 2] = work->top;
+        ((u16 *)0x01FFFCD6)[party[work->unit] * 2] = work->cursor;
+        break;
+    }
+    case 2: {
+        u8 *party = (u8 *)0x01FDDB89;
+
+        ((u16 *)0x01FFFCA4)[party[work->unit] * 2] = work->top;
+        ((u16 *)0x01FFFCA6)[party[work->unit] * 2] = work->cursor;
+        break;
+    }
+    case 3: {
+        u8 *party = (u8 *)0x01FDDB89;
+
+        ((u16 *)0x01FFFCBC)[party[work->unit] * 2] = work->top;
+        ((u16 *)0x01FFFCBE)[party[work->unit] * 2] = work->cursor;
+        break;
+    }
+    }
+}
+
+/* from ovl/sento/work/q0108/func_00581890.c */
+/* Returns whether selection list `id` has finished (its task is gone). */
+s32 func_00581890(u8 id)
+{
+    return D_00601B68[id] == 0;
+}
+
+/* from ovl/sento/work/q0108/func_005818B0.c */
+/* Frees the 30 draw prims of selection list `id` and deletes its task. */
+void func_005818B0(u8 id)
+{
+    s32 i;
+    s32 prim = D_005C7FE8[id];
+
+    for (i = 0; i < 30; i++) {
+        B3D_UnLink2DDrawPrim(prim++);
+    }
+    SYS_DelTask(D_00601B68[id]);
+    D_00601B68[id] = 0;
+}
+
+/* from ovl/sento/work/q0108/func_00581938.c */
+/* Gets selection list `id`'s result and the entry value under the cursor. */
+void func_00581938(u8 id, s32 *info)
+{
+    SellistWork *work = (SellistWork *)D_00601B68[id]->state;
+
+    info[0] = work->result;
+    info[1] = D_006023A8[id][work->top + work->cursor];
+}
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581990);
 
@@ -32196,7 +38070,15 @@ INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581AE0);
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581CD0);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581E48);
+/* from ovl/sento/work/q0108/func_00581E48.c */
+/* Returns the number of frames that passed since the selection list's last update. */
+s32 func_00581E48(SellistWork *work)
+{
+    if ((u32)SYS_GetVsyncCnt() >= (u32)work->startVsync) {
+        return (u32)(SYS_GetVsyncCnt() - work->startVsync) / SYS_GetVsyncVal();
+    }
+    return (s32)(SYS_GetVsyncCnt() - work->startVsync) / SYS_GetVsyncVal();
+}
 
 /* from ovl/sento/work/port/SNTEND_LoadStart.c */
 void SNTEND_LoadStart(void)
@@ -32385,39 +38267,377 @@ void SMENU_LoadReset(void)
     }
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTCMD_Init);
+/* from ovl/sento/work/q0109/SNTCMD_Init.c */
+/* Clears the command menu task slots of the three party units. */
+void SNTCMD_Init(void)
+{
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTCMD_Open);
+    for (i = 2; i >= 0; i--) {
+        D_00602858[i] = NULL;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTCMD_GetInfo);
+/* from ovl/sento/work/q0109/SNTCMD_Open.c */
+/* Opens (or reopens) the battle command menu task of a party unit and fills its command availability. */
+void SNTCMD_Open(s32 id)
+{
+    Task **slot = &D_00602858[id];
+    Task *task;
+    SntCmdWork *work;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTCMD_SuspendON);
+    if (*slot != NULL) {
+        work = (SntCmdWork *)(*slot)->state;
+        work->state = 1;
+        work->result = -1;
+        return;
+    }
+    task = SYS_RgstTask(func_00582918, 0x44, 0xFE);
+    *slot = task;
+    work = (SntCmdWork *)task->state;
+    work->state = 0;
+    if (GLB_DATA->unk22577 == 0) {
+        work->unk2 = 0;
+        work->unk3 = 0;
+    } else {
+        work->unk2 = GLB_DATA->unk22C7F[GLB_DATA->unkB89[id]][0];
+        work->unk3 = GLB_DATA->unk22C7F[GLB_DATA->unkB89[id]][1];
+    }
+    work->id = id;
+    work->unk5 = work->unk2 * 7;
+    work->unk6 = 0;
+    work->unk8 = 0;
+    work->unk7 = 4;
+    work->disp = 1;
+    work->result = -1;
+    work->suspend = 0;
+    work->unk9 = 0;
+    work->unk34 = id * 25 + 0x362;
+    work->cmdOk[0] = SentoNaibu_KogekiCmdChk(id);
+    work->cmdOk[1] = SentoNaibu_ChargeCmdChk(id);
+    work->cmdOk[2] = SentoNaibu_TechCmdChk(id);
+    work->cmdOk[3] = SentoNaibu_ItemCmdChk(id);
+    work->cmdOk[4] = SentoNaibu_BogyoCmdChk(id);
+    work->cmdOk[5] = SentoNaibu_TameruCmdChk(id);
+    work->cmdOk[6] = SentoNaibu_KotaiCmdChk(id);
+    work->cmdOk[7] = ((s32 (*)(u8))SentoNaibu_NigeruCmdChk)(id);
+    work->unk3C = 3;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTCMD_SuspendOFF);
+/* from ovl/sento/work/q0109/SNTCMD_GetInfo.c */
+/* Reports a unit's command menu result and selected entry. */
+void SNTCMD_GetInfo(s32 id, s32 *info)
+{
+    SntCmdWork *work = (SntCmdWork *)D_00602858[id]->state;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTCMD_DispON);
+    info[0] = work->result;
+    info[1] = work->unk4;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTCMD_DispOFF);
+/* from ovl/sento/work/q0109/SNTCMD_SuspendON.c */
+/* Suspends a unit's command menu. */
+void SNTCMD_SuspendON(s32 id)
+{
+    ((SntCmdWork *)D_00602858[id]->state)->suspend = 1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTCMD_Close);
+/* from ovl/sento/work/q0109/SNTCMD_SuspendOFF.c */
+/* Resumes a unit's command menu and restarts its input. */
+void SNTCMD_SuspendOFF(s32 id)
+{
+    SntCmdWork *work = (SntCmdWork *)D_00602858[id]->state;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTCMD_IsEnd);
+    work->state = 1;
+    work->suspend = 0;
+    work->result = -1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00582890);
+/* from ovl/sento/work/q0109/SNTCMD_DispON.c */
+/* Shows a unit's command menu. */
+void SNTCMD_DispON(s32 id)
+{
+    ((SntCmdWork *)D_00602858[id]->state)->disp = 1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00582918);
+/* from ovl/sento/work/q0109/SNTCMD_DispOFF.c */
+/* Hides a unit's command menu. */
+void SNTCMD_DispOFF(s32 id)
+{
+    ((SntCmdWork *)D_00602858[id]->state)->disp = 0;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00582D40);
+/* from ovl/sento/work/q0109/SNTCMD_Close.c */
+/* Closes a unit's command menu and saves its cursor positions to the game data. */
+void SNTCMD_Close(s32 id)
+{
+    SntCmdWork *work = (SntCmdWork *)D_00602858[id]->state;
+
+    work->state = 3;
+    if (GLB_DATA->unk22577 != 0) {
+        GLB_DATA->unk22C7F[GLB_DATA->unkB89[id]][0] = work->unk2;
+        GLB_DATA->unk22C7F[GLB_DATA->unkB89[id]][1] = work->unk3;
+    }
+}
+
+/* from ovl/sento/work/q0110/SNTCMD_IsEnd.c */
+/* Returns whether the battle command menu task of a party unit has finished. */
+s32 SNTCMD_IsEnd(s32 id)
+{
+    return D_00602858[id] == NULL;
+}
+
+/* from ovl/sento/work/q0110/func_00582890.c */
+/* Creates the window frame prims of the battle command menu. */
+void func_00582890(SntCmdWork *work)
+{
+    WinDrawInitParam param;
+
+    param.unk0 = work->unk3C;
+    param.unk4 = work->unk34;
+    param.unk8 = 0x57;
+    param.unkC = 0x79;
+    param.unk10 = 0x19;
+    param.unk14 = D_005C8340;
+    param.unk18 = (s32)D_005C80E0;
+    param.unk1C = D_005C8108;
+    param.unk20 = (s32)D_005C81B0;
+    param.unk24 = (s32)D_005C82E0;
+    param.unk28 = 0;
+    WIN_DrawInit(&param);
+}
+
+/* from ovl/sento/work/q0110/func_00582918.c */
+/* Battle command menu task: cursor and shortcut input, animation steps, draw and frame pacing. */
+void func_00582918(Task *task)
+{
+    SntCmdWork *work;
+    u8 cmdTbl[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+    s8 keyTbl[4] = { -1, 4, 5, 6 };
+    u16 pad;
+    u8 key;
+    s32 cmd;
+    s32 steps;
+    s32 i;
+    u32 rest;
+
+    work = (SntCmdWork *)task->state;
+    switch (work->state) {
+    case 0:
+        func_00582890(work);
+        work->state = 1;
+        work->unk40 = SYS_GetVsyncCnt();
+        break;
+    case 1:
+        if (work->disp == 0) {
+            break;
+        }
+        if (sys_padRepeat[0] & 0x1000) {
+            if (work->unk3 != 0 || (sys_padTrig[0] & 0x1000)) {
+                work->unk3 = (work->unk3 + 3) % 4;
+                SNDDRV_StartSound(0xFC);
+            }
+        } else if (sys_padRepeat[0] & 0x4000) {
+            if (work->unk3 != 3 || (sys_padTrig[0] & 0x4000)) {
+                work->unk3 = (work->unk3 + 1) % 4;
+                SNDDRV_StartSound(0xFC);
+            }
+        } else {
+            pad = sys_padTrig[0];
+            if (pad & 0x8000) {
+                if (work->unk9 != -1) {
+                    work->unk9 = -1;
+                    work->unk2 = 1 - work->unk2;
+                    SNDDRV_StartSound(0xFC);
+                }
+            } else if (pad & 0x2000) {
+                if (work->unk9 != 1) {
+                    work->unk9 = 1;
+                    work->unk2 = 1 - work->unk2;
+                    SNDDRV_StartSound(0xFC);
+                }
+            } else if (pad & 0x80) {
+                key = GLB_DATA->unk22574;
+                if (key != 0) {
+                    if (work->cmdOk[keyTbl[key]] == 0) {
+                        work->unk4 = keyTbl[key];
+                        work->result = 1;
+                        work->state = 2;
+                        SNDDRV_StartSound(0xFD);
+                    } else {
+                        SNDDRV_StartSound(0xFF);
+                    }
+                }
+            } else if (pad & 0x4) {
+                key = GLB_DATA->unk22575;
+                if (key != 0) {
+                    if (work->cmdOk[keyTbl[key]] == 0) {
+                        work->unk4 = keyTbl[key];
+                        work->result = 1;
+                        work->state = 2;
+                        SNDDRV_StartSound(0xFD);
+                    } else {
+                        SNDDRV_StartSound(0xFF);
+                    }
+                }
+            } else if (pad & 0x8) {
+                key = GLB_DATA->unk22576;
+                if (key != 0) {
+                    if (work->cmdOk[keyTbl[key]] == 0) {
+                        work->unk4 = keyTbl[key];
+                        work->result = 1;
+                        work->state = 2;
+                        SNDDRV_StartSound(0xFD);
+                    } else {
+                        SNDDRV_StartSound(0xFF);
+                    }
+                }
+            } else if (pad & 0x10) {
+                work->result = 3;
+                work->state = 2;
+                SNDDRV_StartSound(0xFD);
+            } else if (pad & 0x20) {
+                work->state = work->result = 2;
+                SNDDRV_StartSound(0xFE);
+            } else if (pad & 0x40) {
+                cmd = work->unk2 * 4 + work->unk3;
+                if (work->cmdOk[cmd] == 0) {
+                    work->unk4 = cmd;
+                    work->result = 1;
+                    work->state = 2;
+                    SNDDRV_StartSound(0xFD);
+                } else {
+                    SNDDRV_StartSound(0xFF);
+                }
+            }
+        }
+        break;
+    case 2:
+        break;
+    }
+    if (work->result == -1) {
+        work->unk4 = cmdTbl[work->unk2 * 4 + work->unk3];
+    }
+    if (work->state != 4) {
+        steps = func_00583908(work);
+        for (i = 0; i < steps; i++) {
+            func_00582D40(work);
+            if (work->state == 4) {
+                break;
+            }
+        }
+        if (work->state != 4) {
+            func_00582E60(work);
+        } else {
+            func_005838C0(work);
+            SYS_DelTask(task);
+            D_00602858[work->id] = NULL;
+        }
+    }
+    /* keep the frame start on a multiple of the vsync interval (the counter may wrap) */
+    if ((u32)SYS_GetVsyncCnt() < work->unk40) {
+        rest = ((u32)SYS_GetVsyncCnt() + (0xFFFFFFFF - work->unk40) + 1) % SYS_GetVsyncVal();
+    } else {
+        rest = ((u32)SYS_GetVsyncCnt() - work->unk40) % SYS_GetVsyncVal();
+    }
+    if (rest == 0) {
+        work->unk40 = SYS_GetVsyncCnt();
+    } else {
+        work->unk40 = SYS_GetVsyncCnt() - rest;
+    }
+}
+
+/* from ovl/sento/work/q0110/func_00582D40.c */
+/* Advances the battle command menu animation counters (slide, blink, page scroll, open/close). */
+void func_00582D40(SntCmdWork *work)
+{
+    if (work->suspend == 0) {
+        if (work->unk7 < 4) {
+            work->unk7++;
+        }
+        work->unk8 = (work->unk8 + 1) % 64;
+    } else {
+        if (work->unk7 > 0) {
+            work->unk7--;
+        }
+        work->unk8 = 0x20;
+    }
+    if (work->unk9 > 0) {
+        work->unk5 = (work->unk5 + 1) % 14;
+    } else if (work->unk9 < 0) {
+        work->unk5 = (work->unk5 + 13) % 14;
+    }
+    if (work->unk5 == 0 || work->unk5 == 7) {
+        work->unk9 = 0;
+    }
+    if (work->state < 3) {
+        if (work->unk6 < 8) {
+            work->unk6++;
+        }
+    } else if (work->state == 3) {
+        if (--work->unk6 == 0) {
+            work->state = 4;
+        }
+    }
+}
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00582E60);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00583670);
+/* from ovl/sento/work/q0111/func_00583670.c */
+/* Computes the slide-in position of the battle command menu for an open step (0..8, ease-out curve). */
+void func_00583670(s32 step, s16 *x, s16 *y)
+{
+    s32 left = 8 - step;
+    f32 range = 64.0f;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005836D0);
+    *x = (1.0f - (f32)(left * left) / range) * 94.0f + -87.0f;
+    *y = 0xB2;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005838C0);
+/* from ovl/sento/work/q0111/func_005836D0.c */
+/* Looks up the screen placement (x, y, priority, scale, alpha) of a battle command menu wheel slot. */
+void func_005836D0(s32 side, s32 page, s16 *x, s16 *y, s16 *pri, f32 *scale, s32 *alpha)
+{
+    f32 posTbl[14] = {
+        -0.35370716f, 0.087155744f, 0.5107573f, 0.8331972f, 0.99061203f, 0.95182395f, 0.7245154f,
+        0.35370764f, -0.087156266f, -0.5107578f, -0.8331975f, -0.9906121f, -0.9518238f, -0.724515f,
+    };
+    u8 slotTbl[2][14] = {
+        { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 },
+        { 7, 8, 9, 10, 11, 12, 13, 0, 1, 2, 3, 4, 5, 6 },
+    };
+    u8 alphaTbl[14] = { 255, 227, 200, 173, 145, 118, 91, 64, 91, 118, 145, 173, 200, 227 };
+    u8 priTbl[14] = { 10, 10, 10, 10, 0, 0, 0, 0, 0, 0, 0, 10, 10, 10 };
+    u8 yTbl[14] = { 0, 1, 3, 5, 7, 8, 10, 12, 10, 8, 7, 5, 3, 1 };
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00583908);
+    *x = (posTbl[slotTbl[side][page]] - posTbl[0]) * 30.0f;
+    *y = yTbl[slotTbl[side][page]];
+    *pri = priTbl[slotTbl[side][page]] + 0x80;
+    *scale = 1.0f;
+    *alpha = alphaTbl[slotTbl[side][page]];
+}
+
+/* from ovl/sento/work/q0111/func_005838C0.c */
+/* Unlinks the 25 2D prims of the battle command menu window. */
+void func_005838C0(SntCmdWork *work)
+{
+    s32 i;
+    s32 prim = work->unk34;
+
+    for (i = 24; i >= 0; i--) {
+        B3D_UnLink2DDrawPrim(prim);
+        prim++;
+    }
+}
+
+/* from ovl/sento/work/q0111/func_00583908.c */
+/* Returns the number of frames that passed since work->unk40 (the menu's start vsync count). */
+s32 func_00583908(SntCmdWork *work)
+{
+    if ((u32)SYS_GetVsyncCnt() >= work->unk40) {
+        return (SYS_GetVsyncCnt() - work->unk40) / SYS_GetVsyncVal();
+    }
+    return (s32)(SYS_GetVsyncCnt() - work->unk40) / SYS_GetVsyncVal();
+}
 
 /* from ovl/sento/work/port/SNTEND_Init.c */
 /* Clears the info window task pointer. */
@@ -32426,7 +38646,63 @@ void SNTEND_Init(void)
     D_00602868 = NULL;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTEND_Start);
+/* from ovl/sento/work/q0112/SNTEND_Start.c */
+/* Starts the battle result task: snapshots party levels/exp and the result data. */
+void SNTEND_Start(u16 *data)
+{
+    Task *task;
+    SntResultWork *work;
+    s32 i;
+    s32 digits;
+
+    task = SYS_RgstTask(func_00583F10, 0xC8, 0xFE);
+    work = (SntResultWork *)task->state;
+    D_00602868 = task;
+    work->step = 0;
+    work->unk1 = WINCMN_GetZeneiNum();
+    work->unk2 = WINCMN_GetKoeiNum();
+    for (i = 0; i < 6; i++) {
+        work->mark[i].levelUp = 0;
+        work->member[i].unk0 = 0xFF;
+        work->member[i].level = 0xFF;
+        work->member[i].state = 0;
+        work->member[i].expNext = 0;
+        work->member[i].levelUp = 0;
+    }
+    for (i = 0; i < work->unk1 + work->unk2; i++) {
+        work->member[i].unk0 = work->member[i].level =
+            GLB_DATA->unk1880[GLB_DATA->unkB90[GLB_DATA->unkB89[i]].unk0].unkE;
+        if (work->member[i].unk0 != 50) {
+            work->member[i].expNext =
+                glb_nextLvlExp[GLB_DATA->unk1880[GLB_DATA->unkB90[GLB_DATA->unkB89[i]].unk0].unkE + 1] -
+                GLB_DATA->unk1880[GLB_DATA->unkB90[GLB_DATA->unkB89[i]].unk0].unk10;
+        } else {
+            work->member[i].expNext = 0;
+        }
+        if (Naibu_MsJyotaiChk(i, 6) != 0) {
+            work->member[i].state = 1;
+        }
+    }
+    work->totalMoney = GLB_DATA->unk0;
+    work->unkC = data[6];
+    work->money = data[6];
+    work->unk8 = data[7];
+    work->exp = data[7];
+    work->items[0] = data[0];
+    work->items[1] = data[2];
+    work->items[2] = data[4];
+    work->itemKind[0] = data[1];
+    work->itemKind[1] = data[3];
+    work->itemKind[2] = data[5];
+    work->camera = 3;
+    digits = func_00585220(work->money);
+    work->moneyCount = digits;
+    work->moneyFrames = digits;
+    work->moneyRem = (u32)work->money % digits;
+    work->moneyQuot = (u32)work->money / digits;
+    work->moneyAcc = 0;
+    work->expRecalc = 1;
+}
 
 /* from ovl/sento/work/port/SNTEND_IsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -32435,27 +38711,513 @@ s32 SNTEND_IsEnd(void)
     return D_00602868 == 0;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00583C38);
+/* from ovl/sento/work/q0112/func_00583C38.c */
+/* Creates the battle result window and sets up the party member panels. */
+void func_00583C38(void)
+{
+    WinDrawParam param;
+    WinDrawInitParam init;
+    SntResultWork *work;
+    B3d2DDrawPrim *prim;
+    s32 i;
+    s32 j;
+    u8 chara;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00583F10);
+    work = (SntResultWork *)D_00602868->state;
+    init.unk0 = work->camera;
+    init.unk4 = 0x3AD;
+    init.unk8 = 0x200;
+    init.unkC = 0x1C0;
+    init.unk10 = 0x4E;
+    init.unk14 = D_005C8A20;
+    init.unk18 = (s32)D_005C8380;
+    init.unk1C = D_005C83E0;
+    init.unk20 = (s32)D_005C84B8;
+    init.unk24 = (s32)D_005C8770;
+    init.unk28 = 0;
+    WIN_DrawInit(&init);
+    param.unk0 = 0x3AD;
+    param.unk4 = 0x4E;
+    param.unk8 = 0;
+    param.unkC = 0;
+    param.unk10 = 0x200;
+    param.unk14 = 0x1C0;
+    param.unk18 = 0xFF;
+    param.unk1C = 0xFF;
+    param.unk20 = 0x80;
+    param.unk24 = D_005C83E0;
+    param.unk28 = (s32)D_005C84B8;
+    param.unk2C = (s32)D_005C8770;
+    param.unk30 = 0;
+    param.unk34 = (s32)D_005C8380;
+    param.unk38 = D_005C8A20;
+    WIN_Draw(&param);
+    for (i = 0; i < 6; i++) {
+        if (work->member[i].state == 1) {
+            prim = B3D_Get2DDrawPrim(i * 9 + 0x3C8);
+            prim->unk8 &= 0xFFFE;
+            prim = B3D_Get2DDrawPrim(i * 9 + 0x3C5);
+            chara = GLB_DATA->unkB89[i];
+            if (chara != 0xFF) {
+                prim->unk28 = win_texHList[chara + 6];
+            } else {
+                prim->unk28 = -1;
+            }
+        } else {
+            B3D_Get2DDrawPrim(i * 9 + 0x3C5)->unk28 = win_texHList[GLB_DATA->unkB89[i]];
+        }
+        for (j = 0; j < 5; j++) {
+            prim = B3D_Get2DDrawPrim(i * 9 + (j + 0x3C9));
+            prim->unk8 &= 0xFFFE;
+        }
+        for (j = 0; j < 2; j++) {
+            prim = B3D_Get2DDrawPrim(i * 9 + (j + 0x3C6));
+            prim->unk8 &= 0xFFFE;
+        }
+    }
+    for (i = work->unk1 + work->unk2; i < 6; i++) {
+        prim = B3D_Get2DDrawPrim(i * 9 + 0x3C5);
+        prim->unk8 &= 0xFFFE;
+        prim = B3D_Get2DDrawPrim(i * 9 + 0x3C8);
+        prim->unk8 &= 0xFFFE;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005843E8);
+/* from ovl/sento/work/q0112/func_00583F10.c */
+/* Battle result task: counts exp/money up, announces learned skills, then fades out. */
+void func_00583F10(Task *task)
+{
+    SntResultWork *work = (SntResultWork *)task->state;
+    SntResultMember *member;
+    s32 i;
+    s32 lv;
+    s32 found;
+    s16 skill;
+    s16 value;
+    u8 memberNo;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005845C0);
+    switch (work->step) {
+    case 0:
+        SNTEND_LoadStart();
+        FADEIN_Start(6);
+        FADE_SetFlag(0);
+        INFOW_Open(0x27, NULL);
+        work->step = 1;
+        /* fall through */
+    case 1:
+        if (SNTEND_IsEndLoad() != 1) {
+            return;
+        }
+        work->step = 2;
+        /* fall through */
+    case 2:
+        func_00583C38();
+        FADE_SetFlag(1);
+        work->step = 3;
+        break;
+    case 3:
+        if (FADEIN_IsEnd() != 0) {
+            work->step = 4;
+            FADE_Reset();
+        }
+        break;
+    case 4:
+        if (D_003C98C0 & 0x40) {
+            INFOW_ChangeMessage(0x28, NULL);
+            func_005845C0(work);
+            func_00584760(work);
+            work->step = 5;
+        } else {
+            func_005843E8(work);
+            func_005846D0(work);
+            if (work->money == 0 && work->exp == 0) {
+                INFOW_ChangeMessage(0x28, NULL);
+                work->step = 5;
+            }
+        }
+        break;
+    case 5:
+        work->skillMsgCount = 0;
+        work->skillCount = 0;
+        for (i = 0; i < 6; i++) {
+            member = &work->member[i];
+            if (member->level != 0xFF && member->level != member->unk0 && member->state != 1) {
+                for (lv = member->unk0 + 1; lv <= member->level; lv++) {
+                    if (glb_lvSkTbl[GLB_DATA->unk1880[GLB_DATA->unkB90[GLB_DATA->unkB89[i]].unk0].unk75][lv - 2] != -1) {
+                        work->skillCount++;
+                    }
+                }
+            }
+        }
+        if (work->skillCount != 0) {
+            work->skillMember = 0;
+            for (i = 0; i < 6; i++) {
+                /* empty in the original (left-over loop) */
+            }
+            EVMF_SetWndPos(7);
+            EVMF_SetPriority(0xF0);
+            work->step = 6;
+        } else {
+            work->step = 8;
+        }
+        break;
+    case 6:
+        while (work->skillMember < 6) {
+            member = &work->member[work->skillMember];
+            if (member->level == 0xFF || member->level == member->unk0 || member->state == 1) {
+                work->skillMember++;
+                continue;
+            }
+            found = 0;
+            member->unk0++;
+            for (lv = member->unk0; lv <= member->level; lv++) {
+                value = glb_lvSkTbl[GLB_DATA->unk1880[GLB_DATA->unkB90[GLB_DATA->unkB89[work->skillMember]].unk0].unk75][lv - 2];
+                if (value != -1) {
+                    memberNo = work->skillMember;
+                    skill = value;
+                    member->unk0 = lv;
+                    found = 1;
+                    break;
+                }
+            }
+            if (found) {
+                break;
+            }
+            work->skillMember++;
+        }
+        EVMF_SetInsWord(memberNo, 0);
+        if ((u16)skill < 0x6F) {
+            EVMF_SetInsWord(skill, 1);
+            work->skillMsgNo = 0x127E;
+        } else {
+            EVMF_SetInsWord(skill - 0x6F, 1);
+            work->skillMsgNo = 0x127D;
+        }
+        work->step = 7;
+        work->skillMsgCount++;
+        /* fall through */
+    case 7:
+        if (EVMF_SetMsg(work->skillMsgNo) == 0) {
+            if (work->skillCount == work->skillMsgCount) {
+                work->step = 8;
+            } else {
+                work->step = 6;
+            }
+        }
+        break;
+    case 8:
+        if (D_003C98C0 & 0x40) {
+            FADEOUT_Start(6);
+            work->step = 9;
+        }
+        break;
+    case 9:
+        if (FADEOUT_IsEnd() != 0) {
+            INFOW_Close();
+            func_005851E8();
+            work->step = 10;
+        }
+        break;
+    case 10:
+        if (INFOW_IsEnd() != 0) {
+            FADE_Reset();
+            SYS_DelTask(task);
+            D_00602868 = NULL;
+        }
+        break;
+    }
+    if (work->step < 10) {
+        func_00584798(work);
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005846D0);
+/* from ovl/sento/work/q0113/func_005843E8.c */
+/* Counts the battle experience down by one step and hands it to the living party members, levelling them up. */
+void func_005843E8(SntResultWork *work)
+{
+    SntResultMember *m;
+    s32 i;
+    s32 least;
+    s32 frames;
+    s32 step;
+    s32 left;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00584760);
+    if (work->exp == 0) {
+        return;
+    }
+    if (work->expRecalc != 0) {
+        least = work->exp;
+        for (i = 0; i < 6; i++) {
+            m = &work->member[i];
+            if (m->level != 50 && m->level != 0xFF && m->state != 1) {
+                if (m->expNext < least) {
+                    least = m->expNext;
+                }
+            }
+        }
+        frames = func_00585220(least);
+        work->expFrames = work->expCount = frames;
+        work->expRem = least % frames;
+        work->expQuot = least / frames;
+        work->expAcc = 0;
+        work->expRecalc = 0;
+    }
+    if (work->expCount > 0) {
+        work->expAcc += work->expRem;
+        if (work->expAcc >= work->expFrames) {
+            work->expAcc -= work->expFrames;
+            step = work->expQuot + 1;
+        } else {
+            step = work->expQuot;
+        }
+        work->expCount--;
+    }
+    work->exp -= step;
+    for (i = 0; i < 6; i++) {
+        m = &work->member[i];
+        if (m->level != 50 && m->level != 0xFF && m->state != 1) {
+            left = m->expNext -= step;
+            if (left <= 0) {
+                m->level++;
+                m->levelUp++;
+                if (m->level == 50) {
+                    m->expNext = 0;
+                } else {
+                    m->expNext = glb_nextLvlExp[m->level + 1] - glb_nextLvlExp[m->level] + left;
+                }
+                work->expRecalc = 1;
+            }
+        }
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00584798);
+/* from ovl/sento/work/q0113/esc_alloc/func_005845C0.c */
+/* Hands all remaining battle experience to the living party members at once, levelling them up as far as it goes. */
+void func_005845C0(SntResultWork *work)
+{
+    SntResultMember *m;
+    s32 i;
+    u8 levelUp;
+
+    if (work->exp == 0) {
+        return;
+    }
+    for (i = 0; i < 6; i++) {
+        m = &work->member[i];
+        if (m->level != 50 && m->level != 0xFF && m->state != 1) {
+            m->expNext -= work->exp;
+            if (m->expNext <= 0) {
+                while (m->level < 50) {
+                    m->level++;
+                    if (m->level == 50) {
+                        m->expNext = 0;
+                    } else {
+                        m->expNext = glb_nextLvlExp[m->level + 1] - glb_nextLvlExp[m->level] + m->expNext;
+                    }
+                    if (m->expNext > 0) {
+                        break;
+                    }
+                }
+                /* The flag is cleared and then set: with two sets the hoisted 1 keeps a register of its
+                 * own instead of sharing the one used for the state test. */
+                levelUp = 0;
+                levelUp = 1;
+                m->levelUp = levelUp;
+            }
+        }
+    }
+    work->exp = 0;
+}
+
+/* from ovl/sento/work/q0113/func_005846D0.c */
+/* Counts the battle money down by one step into the party's total, capped at 999999. */
+void func_005846D0(SntResultWork *work)
+{
+    s32 step;
+
+    if (work->money == 0) {
+        return;
+    }
+    if (work->moneyCount > 0) {
+        work->moneyAcc += work->moneyRem;
+        if (work->moneyAcc >= work->moneyFrames) {
+            work->moneyAcc -= work->moneyFrames;
+            step = work->moneyQuot + 1;
+        } else {
+            step = work->moneyQuot;
+        }
+        work->moneyCount--;
+    }
+    work->money -= step;
+    work->totalMoney += step;
+    if (work->totalMoney > 999999) {
+        work->totalMoney = 999999;
+    }
+}
+
+/* from ovl/sento/work/q0113/func_00584760.c */
+/* Adds all remaining battle money to the party's total at once, capped at 999999. */
+void func_00584760(SntResultWork *work)
+{
+    if (work->money != 0) {
+        work->totalMoney += work->money;
+        if (work->totalMoney > 999999) {
+            work->totalMoney = 999999;
+        }
+        work->money = 0;
+    }
+}
+
+/* from ovl/sento/work/q0113/func_00584798.c */
+/* Draws the battle result window: experience, credits, salvaged items and the party's experience gauges. */
+void func_00584798(SntResultWork *work)
+{
+    SntResultMember *m;
+    s32 camera;
+    s32 i;
+
+    FSF_SetDispArea(0x10, 0x3F, 0x1DA, 0x72, 0);
+    FSF_SetFont(1);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0x82);
+    FSF_SetFontColor(0xFF, 0xFF, 0xFF, 0xFF);
+    camera = FSF_ChangeCamera(work->camera);
+    FSF_MoveFocus(1, 15.0f, 5.0f);
+    FSF_SetFontColor(0xF7, 0xE8, 0x11, 0xFF);
+    FSF_Print("Experience");
+    FSF_SetFontColor(0xFF, 0xFF, 0xFF, 0xFF);
+    FSF_FlagOn(0x8000);
+    FSF_SetRegion(0x16, 0x60, 1);
+    FSF_MoveFocus(1, 22.0f, 34.0f);
+    FSF_PrintNum(work->unk8, 0x4000);
+    FSF_SetRegion(0, 0, 0);
+    FSF_FlagOff(0x8000);
+    FSF_MoveFocus(1, 126.0f, 34.0f);
+    FSF_Print("EXP");
+    FSF_MoveFocus(1, 15.0f, 63.0f);
+    FSF_SetFontColor(0xF7, 0xE8, 0x11, 0xFF);
+    FSF_Print("Credit");
+    FSF_SetFontColor(0xFF, 0xFF, 0xFF, 0xFF);
+    FSF_FlagOn(0x8000);
+    FSF_SetRegion(0x16, 0x60, 1);
+    FSF_MoveFocus(1, 22.0f, 92.0f);
+    FSF_PrintNum(work->unkC, 0x4000);
+    FSF_SetRegion(0, 0, 0);
+    FSF_FlagOff(0x8000);
+    FSF_MoveFocus(1, 126.0f, 92.0f);
+    FSF_Print("Ct");
+    FSF_MoveFocus(1, 186.0f, 5.0f);
+    FSF_SetFontColor(0xF7, 0xE8, 0x11, 0xFF);
+    FSF_Print("Salvage");
+    FSF_SetFontColor(0xFF, 0xFF, 0xFF, 0xFF);
+    for (i = 0; i < 3 && work->items[i] != 0xFFFF; i++) {
+        FSF_MoveFocus(1, 179.0f, (f32)(30 + i * 24));
+        if (work->itemKind[i] >= 2) {
+            /* "%s x %d" with a Shift-JIS multiplication sign */
+            FSF_Print("<CL=$efda55>%s</CL> \201~ <CL=$efda55>%d</CL>", (char *)0x1FDF2FC + work->items[i] * 0x28, work->itemKind[i]);
+        } else if (work->itemKind[i] == 1) {
+            FSF_Print("<CL=$efda55>%s</CL>", (char *)0x1FDF2FC + work->items[i] * 0x28);
+        } else {
+            FSF_Print("<CL=$efda55>%s</CL>: maximum carried!", (char *)0x1FDF2FC + work->items[i] * 0x28);
+        }
+    }
+    for (i = 0; i < work->unk1 + work->unk2; i++) {
+        m = &work->member[i];
+        if (m->level != 0xFF) {
+            func_00584FE0(i, m->level, m->expNext, work->exp, m->state, 16.0f, (f32)(195 + i * 32));
+            if (m->levelUp != 0) {
+                work->mark[i].levelUp = 1;
+                m->levelUp = 0;
+            }
+        }
+    }
+    FSF_ChangeCamera(camera);
+    FSF_SetDispArea(0x10, 0xC3, 0x1E0, 0xE2, 0);
+    FSF_SetFont(0);
+    FSF_SetCanning(-1);
+    FSF_SetPriority(0x82);
+    FSF_SetFontColor(0xFF, 0xFF, 0xFF, 0xFF);
+    camera = FSF_ChangeCamera(work->camera);
+    FSF_MoveFocus(1, 304.0f, 198.0f);
+    FSF_SetFontColor(0xFF, 0xFA, 0x80, 0xFF);
+    FSF_Print("Credit");
+    FSF_SetFontColor(0xFF, 0xFF, 0xFF, 0xFF);
+    FSF_SetRegion(0x183, 0x30, 1);
+    FSF_MoveFocus(1, 387.0f, 198.0f);
+    FSF_PrintNum(work->totalMoney, 0x4000);
+    FSF_SetRegion(0, 0, 0);
+    FSF_MoveFocus(1, 439.0f, 198.0f);
+    FSF_Print("Ct");
+    func_00584CD8(work);
+    FSF_ChangeCamera(camera);
+}
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00584CD8);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00584FE0);
+/* from ovl/sento/work/q0114/esc_alloc/func_00584FE0.c */
+/* Prints one member line of the battle result window: name, level and the experience to the next level (or "Immobile"). */
+void func_00584FE0(s32 index, u8 level, s32 expNext, s32 exp, s32 state, f32 x, f32 y)
+{
+    char name[256];
+    u8 bright;
+    f32 textY;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005851E8);
+    FSF_SetDispArea(x, y, 0x1E0, 0x1E, 0);
+    FSF_SetPriority(0x84);
+    FSF_SetFont(0);
+    FSF_SetCanning(-1);
+    bright = (state == 0) ? 0xFF : 0x80;
+    FSF_SetFontColor(bright, bright, bright, 0xFF);
+    textY = 5.0f;
+    FSF_MoveFocus(1, 157.0f, textY);
+    WINCMN_GetCharaName(index, name);
+    FSF_Print("%s", name);
+    FSF_MoveFocus(1, 22.0f, textY);
+    FSF_Print("Lv");
+    FSF_SetRegion(0x28, 0x10, 1);
+    FSF_MoveFocus(1, 40.0f, textY);
+    textY = 4.0f;
+    textY = 5.0f;
+    FSF_PrintNum(level, 0x4000);
+    FSF_SetRegion(0, 0, 0);
+    if (state == 0) {
+        FSF_SetRegion(0x183, 0x30, 1);
+        FSF_MoveFocus(1, 387.0f, textY);
+        FSF_PrintNum(expNext, 0x4000);
+        FSF_SetRegion(0, 0, 0);
+        FSF_MoveFocus(1, 398.0f, textY);
+        FSF_SetRegion(0x1B2, 0x28, 1);
+        FSF_MoveFocus(1, 434.0f, 4.0f);
+        FSF_SetRegion(0, 0, 0);
+    } else {
+        FSF_MoveFocus(1, 347.0f, textY);
+        FSF_Print("Immobile\201\100"); /* "Immobile" + full-width space */
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00585220);
+/* from ovl/sento/work/q0114/func_005851E8.c */
+/* Unlinks the battle result window's 2D primitives (0x3AD..0x3FA). */
+void func_005851E8(void)
+{
+    s32 i;
+
+    for (i = 0x3AD; i < 0x3FB; i++) {
+        B3D_UnLink2DDrawPrim(i);
+    }
+}
+
+/* from ovl/sento/work/q0114/func_00585220.c */
+/* Maps a number to a table index from its digit count and last digit (never 0). */
+s32 func_00585220(s32 value)
+{
+    s32 digits = WINCMN_GetKetasu(value) - 1;
+    s32 width = digits * 9 + value % 10;
+
+    if (width == 0) {
+        width = 1;
+    }
+    return width;
+}
 
 /* from ovl/sento/work/port/SNTSTW_Init.c */
 /* Clears the info window task pointer. */
@@ -32464,9 +39226,37 @@ void SNTSTW_Init(void)
     sntstw_pTask = NULL;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTSTW_Open);
+/* from ovl/sento/work/q0114/SNTSTW_Open.c */
+/* Opens the front-line MS status window (or reopens it when it already exists). */
+void SNTSTW_Open(void)
+{
+    SntstwWork *work;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTSTW_SuspendON);
+    if (sntstw_pTask != NULL) {
+        work = (SntstwWork *)sntstw_pTask->state;
+        work->state = 1;
+        return;
+    }
+    sntstw_pTask = SYS_RgstTask(func_00585928, sizeof(SntstwWork), 0xFE);
+    work = (SntstwWork *)sntstw_pTask->state;
+    work->state = 0;
+    work->msNum = WINCMN_GetZeneiNum();
+    work->fade = 4;
+    work->camera = 3;
+    work->mode = 0;
+    work->alpha = 0;
+    for (i = 0; i < work->msNum; i++) {
+        WINCMN_GetMSStatus(i, work->msStatus[i]);
+    }
+}
+
+/* from ovl/sento/work/q0114/SNTSTW_SuspendON.c */
+/* Suspends the front-line MS status window. */
+void SNTSTW_SuspendON(void)
+{
+    ((SntstwWork *)sntstw_pTask->state)->mode = 1;
+}
 
 /* from ovl/sento/work/port/SNTSTW_SuspendOFF.c */
 /* Leaves the member-swap mode of the party panel. */
@@ -32475,7 +39265,12 @@ void SNTSTW_SuspendOFF(void)
     ((CharaPanelWork *)sntstw_pTask->state)->changeMode = 0;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTSTW_Close);
+/* from ovl/sento/work/q0114/SNTSTW_Close.c */
+/* Starts closing the front-line MS status window. */
+void SNTSTW_Close(void)
+{
+    ((SntstwWork *)sntstw_pTask->state)->state = 2;
+}
 
 /* from ovl/sento/work/port/SNTSTW_IsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -32484,31 +39279,590 @@ s32 SNTSTW_IsEnd(void)
     return sntstw_pTask == 0;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTSTW_SetMSStatus);
+/* from ovl/sento/work/q0114/SNTSTW_SetMSStatus.c */
+/* Replaces the status of front-line MS id and redraws its status icons. */
+void SNTSTW_SetMSStatus(s32 id, s8 *list)
+{
+    SntstwWork *work = (SntstwWork *)sntstw_pTask->state;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTSTW_UpdateStatus);
+    SNTSTW_HideStatus(id);
+    WINCMN_SetMSStatus(work->msStatus[id], list);
+    SNTSTW_ShowStatus(id);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTSTW_UpdateStatus2);
+/* from ovl/sento/work/q0115/SNTSTW_UpdateStatus.c */
+/* Reloads the status list of MS slot `id`, keeping entries already shown in their old order first. */
+void SNTSTW_UpdateStatus(s32 id)
+{
+    SntstwWork *work = (SntstwWork *)sntstw_pTask->state;
+    s8 current[6];
+    s8 sorted[6];
+    s32 n;
+    s32 i;
+    s32 k;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTSTW_HideStatus);
+    SNTSTW_HideStatus(id);
+    WINCMN_GetMSStatus(id, current);
+    for (i = 0; i < 6; i++) {
+        sorted[i] = -1;
+    }
+    n = 0;
+    for (i = 0; i < 6; i++) {
+        if (work->msStatus[id][i] != -1) {
+            for (k = 0; k < 6; k++) {
+                if (current[k] != -1 && work->msStatus[id][i] == current[k]) {
+                    sorted[n++] = current[k];
+                    current[k] = -1;
+                    break;
+                }
+            }
+        }
+    }
+    for (i = 0; i < 6; i++) {
+        if (current[i] != -1) {
+            sorted[n++] = current[i];
+        }
+    }
+    for (i = 0; i < 6; i++) {
+        work->msStatus[id][i] = sorted[i];
+    }
+    SNTSTW_ShowStatus(id);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTSTW_ShowStatus);
+/* from ovl/sento/work/q0115/SNTSTW_UpdateStatus2.c */
+/* Reloads the status list of MS slot `id` as it is and redraws its icons. */
+void SNTSTW_UpdateStatus2(s32 id)
+{
+    SntstwWork *work = (SntstwWork *)sntstw_pTask->state;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00585730);
+    SNTSTW_HideStatus(id);
+    WINCMN_GetMSStatus(id, work->msStatus[id]);
+    SNTSTW_ShowStatus(id);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00585928);
+/* from ovl/sento/work/q0115/SNTSTW_HideStatus.c */
+/* Hides the six status icon primitives of MS slot `id`. */
+void SNTSTW_HideStatus(s32 id)
+{
+    s32 primId;
+    s32 i;
+    B3d2DDrawPrim *prim;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00585A38);
+    primId = id * 6 + 0x3FB;
+    for (i = 5; i >= 0; i--) {
+        prim = B3D_Get2DDrawPrim(primId);
+        primId++;
+        prim->unk8 &= ~1;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00585B50);
+/* from ovl/sento/work/q0115/SNTSTW_ShowStatus.c */
+/* Shows one icon primitive per status entry of MS slot `id` (-1 = end, 6 = no icon). */
+void SNTSTW_ShowStatus(s32 id)
+{
+    SntstwWork *work = (SntstwWork *)sntstw_pTask->state;
+    s32 primId;
+    s32 i;
+    s32 st;
+    WincmnTexRect *tex;
+    B3d2DDrawPrim *prim;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTTGTSEL_Start);
+    primId = id * 6 + 0x3FB;
+    for (i = 0; i < 6; i++) {
+        st = work->msStatus[id][i];
+        if (st != -1 && st != 6) {
+            tex = &D_005C8A70[st];
+            prim = B3D_Get2DDrawPrim(primId);
+            primId++;
+            prim->unk28 = win_texHList[tex->texNo];
+            prim->unk2A = tex->u;
+            prim->unk2C = tex->v;
+            prim->unk2E = tex->w;
+            prim->unk30 = tex->h;
+            prim->unk8 |= 1;
+        }
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTTGTSEL_GetData);
+/* from ovl/sento/work/q0115/func_00585730.c */
+/* Creates and links the 3 x 6 status icon primitives of the status window. */
+void func_00585730(void)
+{
+    s32 savedCam;
+    s32 primId;
+    s32 i;
+    s32 j;
+    s16 x;
+    s32 y;
+    WincmnLinkFT4 *param;
+    WincmnTexRect *tex;
+    B3d2DDrawPrim *prim;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTTGTSEL_End);
+    primId = 0x3FB;
+    savedCam = win_camH;
+    win_camH = ((SntstwWork *)sntstw_pTask->state)->camera;
+    for (i = 0; i < 3; i++) {
+        x = i * 167 + 86;
+        y = 323;
+        for (j = 0; j < 6; j++) {
+            param = &D_005C8B38[j];
+            tex = &D_005C8A70[param->unk4];
+            prim = B3D_Get2DDrawPrim(primId);
+            prim->unk8 = param->unkC;
+            prim->unkC = win_camH;
+            prim->unk28 = win_texHList[tex->texNo];
+            prim->unk2A = tex->u;
+            prim->unk2C = tex->v;
+            prim->unk2E = tex->w;
+            prim->unk30 = tex->h;
+            prim->unk32 = -(param->x + -78);
+            prim->unk34 = -(param->y + -12);
+            prim->unk38 = 1.0f;
+            prim->x = x;
+            prim->y = y;
+            prim->unk48 = 65535.0f;
+            prim->unk3C = 0;
+            prim->color.r = 0xFF;
+            prim->color.g = 0xFF;
+            prim->color.b = 0xFF;
+            prim->color.a = 0xFF;
+            prim->unkE = -param->unkA - 128;
+            prim->unkF = param->unkF;
+            prim->unkD = param->unkE;
+            B3D_Link2DDrawPrim(primId);
+            primId++;
+        }
+    }
+    win_camH = savedCam;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005863D0);
+/* from ovl/sento/work/q0115/func_00585928.c */
+/* Status window task: sets up the icons, fades in/out and removes itself when closed. */
+void func_00585928(Task *task)
+{
+    SntstwWork *work = (SntstwWork *)task->state;
+    s32 i;
+
+    if (work->state == 0) {
+        func_00585730();
+        for (i = 0; i < work->msNum; i++) {
+            SNTSTW_UpdateStatus(i);
+        }
+        work->state = 1;
+    }
+    if (work->mode == 1) {
+        if (work->fade > 0) {
+            work->fade--;
+        }
+    } else if (work->fade < 4) {
+        work->fade++;
+    }
+    if (work->state < 2) {
+        work->alpha = 8;
+    } else if (work->state == 2) {
+        work->alpha = 0;
+        work->state = 3;
+    }
+    if (work->state == 3) {
+        func_00585B50();
+        SYS_DelTask(task);
+    } else {
+        func_00585A38(work);
+    }
+}
+
+/* from ovl/sento/work/q0115/func_00585A38.c */
+/* Applies the window's fade brightness and alpha to every visible status icon. */
+void func_00585A38(SntstwWork *work)
+{
+    s32 i;
+    s32 j;
+    s32 primId;
+    u8 bright;
+    u8 alpha;
+    B3d2DDrawPrim *prim;
+    f32 one = 1.0f;
+
+    alpha = work->alpha * 255 / 8;
+    bright = work->fade * 127 / 4 - 128;
+    for (i = 0; i < work->msNum; i++) {
+        primId = i * 6 + 0x3FB;
+        for (j = 5; j >= 0; j--) {
+            prim = B3D_Get2DDrawPrim(primId);
+            if (prim->unk8 & 1) {
+                prim->unk38 = one;
+                prim->color.b = bright;
+                prim->color.g = bright;
+                prim->color.r = bright;
+                prim->color.a = alpha;
+            }
+            primId++;
+        }
+    }
+}
+
+/* from ovl/sento/work/q0115/func_00585B50.c */
+/* Unlinks all status window primitives and forgets the window task. */
+void func_00585B50(void)
+{
+    s32 primId;
+
+    for (primId = 0x3FB; primId < 0x40D; primId++) {
+        B3D_UnLink2DDrawPrim(primId);
+    }
+    sntstw_pTask = NULL;
+}
+
+/* from ovl/sento/work/q0116/SNTTGTSEL_Start.c */
+/* Starts the target selection for a weapon (0), item (1), technique (2) or charge skill (3): marks which units can be targeted and places the cursor. */
+void SNTTGTSEL_Start(u8 id, s32 kind, s32 no)
+{
+    Task *task;
+    SnttgtselWork *work;
+    s32 zeneiNum;
+    s32 tekiNum;
+    s32 koeiNum;
+    s32 i;
+    s32 scope;
+
+    task = SYS_RgstTask(func_005863D0, 0x44, 0xFC);
+    work = (SnttgtselWork *)task->state;
+    D_0060286C = task;
+    work->unk0 = 0;
+    zeneiNum = WINCMN_GetZeneiNum();
+    tekiNum = WINCMN_GetTekiNum();
+    koeiNum = WINCMN_GetKoeiNum();
+    work->fixedTarget = 0xFF;
+    for (i = 0; i < 5; i++) {
+        work->invalid[0][i] = -1;
+        work->invalid[1][i] = -1;
+    }
+    for (i = 0; i < 3; i++) {
+        work->koeiInvalid[i] = -1;
+    }
+    switch (kind) {
+    case 0:
+        scope = 0;
+        for (i = 0; i < tekiNum; i++) {
+            work->invalid[1][i] = SentoNaibu_SelectBukiTaishoChk(id, tekiHenkanIdx[i], no);
+        }
+        break;
+    case 1:
+        scope = GLB_DATA->unkBC94[GLB_DATA->unk22FC[no].unk20].unk2;
+        if (scope == 10) {
+            scope = 1;
+        }
+        if (scope == 2) {
+            work->invalid[0][id] = SentoNaibu_SelectItemTaishoChk(id, no);
+        }
+        if (scope == 3 || scope == 4 || scope == 5) {
+            for (i = 0; i < zeneiNum; i++) {
+                work->invalid[0][i] = SentoNaibu_SelectItemTaishoChk(i, no);
+            }
+            for (i = 0; i < koeiNum; i++) {
+                work->koeiInvalid[i] = SentoNaibu_SelectItemTaishoChk(i + 3, no);
+            }
+        }
+        if (scope == 0 || scope == 1 || scope == 5) {
+            for (i = 0; i < tekiNum; i++) {
+                work->invalid[1][i] = SentoNaibu_SelectItemTaishoChk(tekiHenkanIdx[i], no);
+            }
+        }
+        break;
+    case 3:
+        if (no == 0x0F || no == 0x21 || no == 0x1D || no == 0x1F) {
+            scope = 1;
+            if (no == 0x0F) {
+                work->fixedTarget = id;
+            }
+        } else if (no == 0x24 || no == 0x27 || no == 0x23) {
+            scope = 4;
+        } else {
+            scope = GLB_DATA->unk12024[no].unk1B;
+        }
+        if (scope == 10) {
+            scope = 1;
+        }
+        if (scope == 2) {
+            work->invalid[0][id] = SentoNaibu_SelectChargeTaishoChk(id, id, no);
+        }
+        if (scope == 3 || scope == 4 || scope == 5) {
+            for (i = 0; i < zeneiNum; i++) {
+                work->invalid[0][i] = SentoNaibu_SelectChargeTaishoChk(id, i, no);
+            }
+            for (i = 0; i < koeiNum; i++) {
+                work->koeiInvalid[i] = SentoNaibu_SelectChargeTaishoChk(id, i + 3, no);
+            }
+        }
+        if (scope == 0 || scope == 1 || scope == 5) {
+            for (i = 0; i < tekiNum; i++) {
+                work->invalid[1][i] = SentoNaibu_SelectChargeTaishoChk(id, tekiHenkanIdx[i], no);
+            }
+        }
+        break;
+    case 2:
+        scope = GLB_DATA->unk116D8[no].unk1B;
+        if (scope == 10) {
+            scope = 1;
+        }
+        if (scope == 2) {
+            work->invalid[0][id] = SentoNaibu_SelectTechTaishoChk(id, id, no);
+        }
+        if (scope == 3 || scope == 4 || scope == 5) {
+            for (i = 0; i < zeneiNum; i++) {
+                work->invalid[0][i] = SentoNaibu_SelectTechTaishoChk(id, i, no);
+            }
+            for (i = 0; i < koeiNum; i++) {
+                work->koeiInvalid[i] = SentoNaibu_SelectTechTaishoChk(id, i + 3, no);
+            }
+        }
+        if (scope == 0 || scope == 1 || scope == 5) {
+            for (i = 0; i < tekiNum; i++) {
+                work->invalid[1][i] = SentoNaibu_SelectTechTaishoChk(id, tekiHenkanIdx[i], no);
+            }
+        }
+        break;
+    }
+    if (scope >= 2 && scope <= 5) {
+        work->side = 0;
+    } else {
+        work->side = 1;
+    }
+    work->cursor = 0;
+    if (scope == 3 || scope == 0) {
+        for (i = 0; i < 5 && work->invalid[work->side][work->cursor] != 0; i++) {
+            work->cursor = (work->cursor + 1) % 5;
+        }
+    } else if (scope == 2) {
+        work->cursor = id;
+    }
+    work->scope = scope;
+    work->result = -1;
+}
+
+/* from ovl/sento/work/q0116/SNTTGTSEL_GetData.c */
+/* Returns the selection result and the list of selected targets (terminated by 0xFF). */
+void SNTTGTSEL_GetData(s32 *result, u8 *target)
+{
+    SnttgtselWork *work = (SnttgtselWork *)D_0060286C->state;
+    s32 n;
+    s32 i;
+    u8 fixed;
+
+    *result = work->result;
+    fixed = work->fixedTarget;
+    if (fixed != 0xFF) {
+        target[0] = fixed;
+        target[1] = 0xFF;
+        return;
+    }
+    switch (work->scope) {
+    case 0:
+    case 2:
+    case 3:
+        if (work->side == 0) {
+            target[0] = work->cursor;
+        } else {
+            target[0] = tekiHenkanIdx[work->cursor];
+        }
+        target[1] = 0xFF;
+        return;
+    case 1:
+    case 4:
+        n = 0;
+        for (i = 0; i < 5; i++) {
+            if (work->invalid[work->side][i] == 0) {
+                if (work->side == 0) {
+                    target[n++] = i;
+                } else {
+                    target[n++] = tekiHenkanIdx[i];
+                }
+            }
+        }
+        if (work->side == 0) {
+            for (i = 0; i < 3; i++) {
+            }
+        }
+        target[n] = 0xFF;
+        break;
+    case 5:
+        n = 0;
+        for (i = 0; i < 5; i++) {
+            if (work->invalid[0][i] == 0) {
+                target[n++] = i;
+            }
+        }
+        for (i = 0; i < 3; i++) {
+        }
+        for (i = 0; i < 5; i++) {
+            if (work->invalid[1][i] == 0) {
+                target[n++] = tekiHenkanIdx[i];
+            }
+        }
+        target[n] = 0xFF;
+        break;
+    }
+}
+
+/* from ovl/sento/work/q0116/SNTTGTSEL_End.c */
+/* Closes the target selection: clears the select marks, erases the cursor and deletes the task. */
+void SNTTGTSEL_End(void)
+{
+    s8 list[16];
+
+    list[0] = -1;
+    SNTZENEIW_SetSelectMark(list);
+    SES_CursorErase();
+    SYS_DelTask(D_0060286C);
+    D_0060286C = NULL;
+}
+
+/* from ovl/sento/work/q0117/func_005863D0.c */
+/* Target selection task: moves the cursor or picks the whole side by scope, handles accept/cancel and shows the marks and cursors. */
+void func_005863D0(void)
+{
+    u8 cursor[16];
+    s8 mark[2][16];
+    SnttgtselWork *work = (SnttgtselWork *)D_0060286C->state;
+    s32 old;
+    s32 n;
+    s32 partyCount;
+    s32 i;
+
+    mark[0][0] = -1;
+    mark[1][0] = -1;
+    cursor[0] = 0xFF;
+    if (work->unk0 == 0) {
+        if (work->scope == 3 || work->scope == 0 || work->scope == 2) {
+            work->unk0 = 1;
+        } else if (work->scope == 4 || work->scope == 1) {
+            work->unk0 = 2;
+        } else {
+            work->unk0 = 3;
+        }
+    }
+    switch (work->unk0) {
+    case 1:
+        if (work->result == -1) {
+            if (sys_padRepeat[0] & 0x9000) {
+                old = work->cursor;
+                for (i = 0; i < 5; i++) {
+                    work->cursor = (work->cursor + 4) % 5;
+                    if (work->invalid[work->side][work->cursor] == 0) {
+                        break;
+                    }
+                }
+                if (!(sys_padTrig[0] & 0x9000) && old < work->cursor) {
+                    work->cursor = old;
+                }
+                if (work->cursor != old) {
+                    SNDDRV_StartSound(0xFC);
+                }
+            } else if (sys_padRepeat[0] & 0x6000) {
+                old = work->cursor;
+                for (i = 0; i < 5; i++) {
+                    work->cursor = (work->cursor + 1) % 5;
+                    if (work->invalid[work->side][work->cursor] == 0) {
+                        break;
+                    }
+                }
+                if (!(sys_padTrig[0] & 0x6000) && work->cursor < old) {
+                    work->cursor = old;
+                }
+                if (work->cursor != old) {
+                    SNDDRV_StartSound(0xFC);
+                }
+            } else if (sys_padTrig[0] & 0x20) {
+                work->result = 2;
+                SNDDRV_StartSound(0xFE);
+            } else if (sys_padTrig[0] & 0x40) {
+                work->result = 1;
+                SNDDRV_StartSound(0xFD);
+            }
+        }
+        if (work->side == 0) {
+            mark[0][0] = work->cursor;
+            mark[0][1] = -1;
+            cursor[0] = work->cursor;
+            cursor[1] = 0xFF;
+        } else {
+            mark[1][0] = work->cursor + 6;
+            mark[1][1] = -1;
+            cursor[0] = tekiHenkanIdx[work->cursor];
+            cursor[1] = 0xFF;
+        }
+        break;
+    case 2:
+        if (work->result == -1 && !(sys_padRepeat[0] & 0x5000)) {
+            if (sys_padTrig[0] & 0x20) {
+                work->result = 2;
+                SNDDRV_StartSound(0xFE);
+            } else if (sys_padTrig[0] & 0x40) {
+                work->result = 1;
+                SNDDRV_StartSound(0xFD);
+            }
+        }
+        if (work->side == 0) {
+            n = 0;
+            for (i = 0; i < 5; i++) {
+                if (work->invalid[0][i] == 0) {
+                    mark[0][n] = i;
+                    cursor[n] = i;
+                    n++;
+                }
+            }
+            mark[0][n] = -1;
+            cursor[n] = -1;
+        } else {
+            n = 0;
+            for (i = 0; i < 5; i++) {
+                if (work->invalid[1][i] == 0) {
+                    mark[1][n] = i + 6;
+                    cursor[n] = tekiHenkanIdx[i];
+                    n++;
+                }
+            }
+            mark[1][n] = -1;
+            cursor[n] = -1;
+        }
+        break;
+    case 3:
+        if (work->result == -1) {
+            if (sys_padTrig[0] & 0x40) {
+                work->result = 1;
+                SNDDRV_StartSound(0xFD);
+            } else if (sys_padTrig[0] & 0x20) {
+                work->result = 2;
+                SNDDRV_StartSound(0xFE);
+            }
+        }
+        n = 0;
+        for (i = 0; i < 5; i++) {
+            if (work->invalid[0][i] == 0) {
+                mark[0][n] = i;
+                cursor[n] = i;
+                n++;
+            }
+        }
+        mark[0][n] = -1;
+        partyCount = n;
+        n = 0;
+        for (i = 0; i < 5; i++) {
+            if (work->invalid[1][i] == 0) {
+                mark[1][n] = i + 6;
+                cursor[partyCount + n] = tekiHenkanIdx[i];
+                n++;
+            } else if (sys_padTrig[0] & 0x20) {
+                work->result = 2;
+            }
+        }
+        mark[1][n] = -1;
+        cursor[partyCount + n] = 0xFF;
+        break;
+    }
+    SNTZENEIW_SetSelectMark(mark[0]);
+    SES_CursorDisp(cursor);
+}
 
 /* from ovl/sento/work/port/SNTTEKIW_Init.c */
 /* Clears the info window task pointer. */
@@ -32517,15 +39871,87 @@ void SNTTEKIW_Init(void)
     D_00602870 = NULL;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", MakeTekiHenkanIdxTbl);
+/* from ovl/sento/work/q0117/MakeTekiHenkanIdxTbl.c */
+/* Builds the table of enemy unit ids (6..10) whose enemy slot is in use, in slot order. */
+void MakeTekiHenkanIdxTbl(void)
+{
+    s32 n;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTTEKIW_Open);
+    n = 0;
+    for (i = 0; i < 5; i++) {
+        if (GLB_DATA->unk12F60[i].unk0 != 0xFFFF) {
+            tekiHenkanIdx[n++] = i + 6;
+        }
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTEKIW_SuspendON);
+/* from ovl/sento/work/q0117/SNTTEKIW_Open.c */
+/* Opens the enemy status window (or reopens it if it is already there) and reads every enemy's charge and stats. */
+void SNTTEKIW_Open(void)
+{
+    SnttekiwWork *work;
+    WinDrawInitParam param;
+    GlbRec12F60 *data[3];
+    SnttekiwEntry *entry;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTTEKIW_SuspendOFF);
+    if (D_00602870 != NULL) {
+        work = (SnttekiwWork *)D_00602870->state;
+        work->state = 0;
+        return;
+    }
+    D_00602870 = SYS_RgstTask(func_00586B10, 0x3C, 0xFE);
+    work = (SnttekiwWork *)D_00602870->state;
+    work->state = 0;
+    work->tekiNum = WINCMN_GetTekiNum();
+    work->slide = 4;
+    work->camera = 3;
+    work->fade = 0;
+    work->anim = 0;
+    work->suspend = 0;
+    for (i = work->tekiNum - 1; i >= 0; i--) {
+        entry = &work->teki[i];
+        entry->charge = SentoNaibu_GetNowCharge(tekiHenkanIdx[i]);
+        RpgNaibu_GetTekiData(tekiHenkanIdx[i], (void **)data);
+        entry->unk2 = data[0]->unkA;
+        entry->unk4 = data[0]->unkC;
+    }
+    param.unk0 = work->camera;
+    param.unk4 = 0x40D;
+    param.unk8 = 0xBF;
+    param.unkC = 0x66;
+    param.unk10 = 10;
+    param.unk14 = D_005C8CA0;
+    param.unk18 = (s32)D_005C8B98;
+    param.unk1C = NULL;
+    param.unk20 = (s32)D_005C8BB8;
+    param.unk24 = (s32)D_005C8C50;
+    param.unk28 = 0;
+    WIN_DrawInit(&param);
+    work->lastVsync = SYS_GetVsyncCnt();
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTTEKIW_Close);
+/* from ovl/sento/work/q0117/SNTEKIW_SuspendON.c */
+/* Slides the enemy status window away while something else is shown. */
+void SNTEKIW_SuspendON(void)
+{
+    ((SnttekiwWork *)D_00602870->state)->suspend = 1;
+}
+
+/* from ovl/sento/work/q0117/SNTTEKIW_SuspendOFF.c */
+/* Brings the enemy status window back after a suspend. */
+void SNTTEKIW_SuspendOFF(void)
+{
+    ((SnttekiwWork *)D_00602870->state)->suspend = 0;
+}
+
+/* from ovl/sento/work/q0117/SNTTEKIW_Close.c */
+/* Starts closing the enemy status window (it fades out and deletes itself). */
+void SNTTEKIW_Close(void)
+{
+    ((SnttekiwWork *)D_00602870->state)->state = 1;
+}
 
 /* from ovl/sento/work/port/SNTTEKIW_IsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -32534,11 +39960,186 @@ s32 SNTTEKIW_IsEnd(void)
     return D_00602870 == 0;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00586B10);
+/* from ovl/sento/work/q0117/func_00586B10.c */
+/* Enemy status window task: runs the slide, cursor blink and fade per frame, then draws or deletes itself. */
+void func_00586B10(Task *task)
+{
+    SnttekiwWork *work = (SnttekiwWork *)task->state;
+    s32 frames;
+    s32 i;
+    s32 prim;
+    u32 rest;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00586CC8);
+    frames = func_00587330(work);
+    for (i = 0; i < frames; i++) {
+        if (work->suspend == 1) {
+            if (work->slide > 0) {
+                work->slide--;
+            }
+            work->anim = 0x20;
+        } else {
+            if (work->slide < 4) {
+                work->slide++;
+            }
+            work->anim = (work->anim + 1) % 64;
+        }
+        if (work->state == 0) {
+            if (work->fade < 8) {
+                work->fade++;
+            }
+        } else if (work->state == 1) {
+            if (work->fade > 0) {
+                work->fade--;
+            }
+            if (work->fade == 0) {
+                work->state = 2;
+            }
+        }
+    }
+    if (work->state == 2) {
+        for (prim = 0x40D; prim < 0x417; prim++) {
+            B3D_UnLink2DDrawPrim(prim);
+        }
+        SYS_DelTask(task);
+        D_00602870 = NULL;
+        return;
+    }
+    func_00586CC8(work);
+    rest = SYS_GetVsyncCnt() < work->lastVsync
+        ? (SYS_GetVsyncCnt() - work->lastVsync) % SYS_GetVsyncVal()
+        : (SYS_GetVsyncCnt() - work->lastVsync) % SYS_GetVsyncVal();
+    if (rest == 0) {
+        work->lastVsync = SYS_GetVsyncCnt();
+    } else {
+        work->lastVsync = SYS_GetVsyncCnt() - rest;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00587330);
+/* from ovl/sento/work/q0118/func_00586CC8.c */
+/* Draws the enemy status window: frame, per-enemy charge-level tint, status icon, name and action (kodo) with its charge. */
+void func_00586CC8(SnttekiwWork *work)
+{
+    void *tekiData[3];
+    WinDrawParam param;
+    u8 red[11] = { 0x32, 0x92, 0x92, 0x92, 0xC0, 0xC0, 0xC0, 0xE1, 0xE1, 0xE1, 0xBF };
+    u8 green[11] = { 0x32, 0xB4, 0xB4, 0xB4, 0xA3, 0xA3, 0xA3, 0x4B, 0x4B, 0x4B, 0x07 };
+    u8 blue[11] = { 0x32, 0x1C, 0x1C, 0x1C, 0x02, 0x02, 0x02, 0x05, 0x05, 0x05, 0x02 };
+    SnttekiwEntry *entry;
+    B3d2DDrawPrim *panel;
+    B3d2DDrawPrim *prim;
+    SnttekiwIcon *icon;
+    u8 alpha;
+    s32 bright;
+    s32 kodo;
+    s32 camera;
+    s32 level;
+    s32 mark;
+    u16 flags;
+    s32 i;
+
+    bright = work->slide * 127 / 4 + 0x80;
+    alpha = work->fade * 255 / 8;
+    param.unk0 = 0x40D;
+    param.unk4 = work->tekiNum * 2;
+    param.unk8 = 0x137;
+    param.unkC = 0x37;
+    param.unk10 = 0xBF;
+    param.unk14 = 0x66;
+    param.unk18 = bright;
+    param.unk1C = alpha;
+    param.unk20 = 0x80;
+    param.unk24 = NULL;
+    param.unk28 = (s32)D_005C8BB8;
+    param.unk2C = (s32)D_005C8C50;
+    param.unk30 = 0;
+    param.unk38 = D_005C8CA0;
+    param.unk34 = (s32)D_005C8B98;
+    WIN_Draw(&param);
+    for (i = 0; i < work->tekiNum; i++) {
+        entry = &work->teki[i];
+        panel = B3D_Get2DDrawPrim(0x40D + i * 2);
+        level = entry->charge > 10 ? 10 : entry->charge;
+        if (!(entry->unk4 & 0x40)) {
+            panel->color.r = panel->pad1C[8] = red[level] * bright / 255;
+            panel->color.g = panel->pad1C[9] = green[level] * bright / 255;
+            panel->color.b = panel->pad1C[10] = blue[level] * bright / 255;
+        } else {
+            panel->color.r = panel->pad1C[8] = red[0] * bright / 255;
+            panel->color.g = panel->pad1C[9] = green[0] * bright / 255;
+            panel->color.b = panel->pad1C[10] = blue[0] * bright / 255;
+        }
+        kodo = Sento_GetTekiKodo(tekiHenkanIdx[i] - 6);
+        flags = entry->unk2;
+        if (flags & 4) {
+            mark = 2;
+        } else if (flags & 2) {
+            mark = 1;
+        } else if (flags & 1) {
+            mark = 0;
+        } else {
+            mark = -1;
+        }
+        RpgNaibu_GetTekiData(tekiHenkanIdx[i], tekiData);
+        /* the original call passed int arguments (no s16 narrowing of the height) */
+        ((s32 (*)(s32, s32, s32, s32, s32))FSF_SetDispArea)(0x137, 0x37, 0xBF, (work->tekiNum * 20 + 2) & 0xFFFE, 0);
+        FSF_SetFont(1);
+        FSF_SetCanning(-1);
+        FSF_SetPriority(0x84);
+        if (!(entry->unk4 & 0x40)) {
+            FSF_SetFontColor(bright, bright, bright, alpha);
+        } else {
+            FSF_SetFontColor(bright / 2, bright / 2, bright / 2, alpha);
+        }
+        prim = B3D_Get2DDrawPrim(0x40E + i * 2);
+        camera = FSF_ChangeCamera(work->camera);
+        if (mark != -1) {
+            icon = &D_005C8B98[mark];
+            prim->unk28 = win_texHList[icon->tex];
+            prim->unk2A = icon->u;
+            prim->unk2C = icon->v;
+            prim->unk2E = icon->w;
+            prim->unk30 = icon->h;
+            prim->unk8 |= 1;
+            FSF_MoveFocus(1, 34.0f, i * 20 + 3);
+            FSF_Print(sntwin_chStatusStr[mark]);
+        } else {
+            prim->unk8 &= ~1;
+            FSF_MoveFocus(1, 13.0f, i * 20 + 3);
+            FSF_Print("%s", tekiData[2]);
+        }
+        if ((u32)kodo >= 5) {
+            if ((entry->unk4 & 0x10) || (entry->unk2 & 4)) {
+                FSF_MoveFocus(1, 151.0f, i * 20 + 3);
+                FSF_Print("\201\176"); /* "×" */
+                FSF_SetFontColor(sntwin_numberR[level], sntwin_numberG[level], sntwin_numberB[level], alpha);
+                FSF_SetRegion(0xB1, 0xE, 1);
+                FSF_MoveFocus(1, 177.0f, i * 20 + 3);
+                FSF_PrintNum(entry->charge, 0x4000);
+                FSF_SetRegion(0, 0, 0);
+            }
+            FSF_ChangeCamera(camera);
+        } else {
+            FSF_SetFontColor(sntwin_numberR[level], sntwin_numberG[level], sntwin_numberB[level], alpha);
+            FSF_MoveFocus(1, 147.0f, i * 20 + 3);
+            FSF_Print("%s", D_005C8CB0[kodo]);
+            FSF_SetRegion(0xB1, 0xE, 1);
+            FSF_MoveFocus(1, 177.0f, i * 20 + 3);
+            FSF_PrintNum(entry->charge, 0x4000);
+            FSF_SetRegion(0, 0, 0);
+            FSF_ChangeCamera(camera);
+        }
+    }
+}
+
+/* from ovl/sento/work/q0118/func_00587330.c */
+/* Returns the number of frames that passed since the enemy window's lastVsync. */
+s32 func_00587330(SnttekiwWork *work)
+{
+    if ((u32)SYS_GetVsyncCnt() >= work->lastVsync) {
+        return (SYS_GetVsyncCnt() - work->lastVsync) / SYS_GetVsyncVal();
+    }
+    return (s32)(SYS_GetVsyncCnt() - work->lastVsync) / SYS_GetVsyncVal();
+}
 
 /* from ovl/sento/work/port/SNTZENEIW_Init.c */
 /* Clears the info window task pointer. */
@@ -32547,13 +40148,92 @@ void SNTZENEIW_Init(void)
     D_00602874 = NULL;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_Open);
+/* from ovl/sento/work/q0118/SNTZENEIW_Open.c */
+/* Opens the vanguard (zenei) status window: registers its task and fills one panel per vanguard member. */
+void SNTZENEIW_Open(void)
+{
+    SntZeneiWinWork *work;
+    SntZeneiWinChara *chara;
+    Task *task;
+    s32 msParam[8];
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_SuspendON);
+    if (D_00602874 != NULL) {
+        work = (SntZeneiWinWork *)D_00602874->state;
+        work->state = 1;
+        return;
+    }
+    task = SYS_RgstTask(func_00587ED0, sizeof(SntZeneiWinWork), 0xFD);
+    work = (SntZeneiWinWork *)task->state;
+    D_00602874 = task;
+    work->state = 0;
+    work->num = WINCMN_GetZeneiNum();
+    work->unk10 = 4;
+    work->unk1 = -1;
+    work->kotaiId = -1;
+    work->unk140 = 3;
+    work->suspend = 0;
+    work->unkE = 0;
+    for (i = work->num - 1; i >= 0; i--) {
+        ComonNaibu_GetMsParam(GLB_DATA->unkB90[GLB_DATA->unkB89[i]].unk0, msParam, 0);
+        chara = &work->chara[i];
+        chara->y = 336.0f;
+        chara->charaNo = i;
+        chara->x = 5 + i * 0xA6;
+        chara->state = 0;
+        chara->unkF = 0;
+        chara->unk14 = 0;
+        chara->nowHp = msParam[0];
+        chara->maxHp = msParam[1];
+        chara->nowTp = Naibu_GetNowTp(i);
+        chara->maxTp = Naibu_GetMaxTp(i);
+        chara->nowCharge = SentoNaibu_GetNowCharge(i);
+        chara->maxCharge = SentoNaibu_GetMaxCharge(i);
+        chara->unk2A = 0;
+        chara->unk36 = 0;
+        chara->unk48 = 0;
+        chara->unk28 = 0;
+        chara->unk26 = 0;
+        chara->unk24 = 0;
+        chara->unk22 = 0;
+        chara->unk34 = 0;
+        chara->unk32 = 0;
+        chara->unk30 = 0;
+        chara->unk2E = 0;
+        chara->prim = 0x417 + i * 0x35;
+        WINCMN_GetCharaStatus(i, chara->charaStatus);
+        WINCMN_GetCharaName(i, chara->name);
+        WINCMN_GetMSStatus(i, chara->msStatus);
+    }
+    work->koei.prim = 0x4B6;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_SuspendOFF);
+/* from ovl/sento/work/q0118/SNTZENEIW_SuspendON.c */
+/* Suspends the vanguard status window. */
+void SNTZENEIW_SuspendON(void)
+{
+    ((SntZeneiWinWork *)D_00602874->state)->suspend = 1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_Close);
+/* from ovl/sento/work/q0118/SNTZENEIW_SuspendOFF.c */
+/* Resumes the vanguard status window. */
+void SNTZENEIW_SuspendOFF(void)
+{
+    ((SntZeneiWinWork *)D_00602874->state)->suspend = 0;
+}
+
+/* from ovl/sento/work/q0118/SNTZENEIW_Close.c */
+/* Starts closing the vanguard status window and all its member panels. */
+void SNTZENEIW_Close(void)
+{
+    SntZeneiWinWork *work = (SntZeneiWinWork *)D_00602874->state;
+    s32 i;
+
+    work->state = 2;
+    for (i = 0; i < work->num; i++) {
+        work->chara[i].state = 3;
+    }
+}
 
 /* from ovl/sento/work/port/SNTZENEIW_IsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -32562,31 +40242,279 @@ s32 SNTZENEIW_IsEnd(void)
     return D_00602874 == 0;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_Kotai);
+/* from ovl/sento/work/q0118/SNTZENEIW_Kotai.c */
+/* Starts swapping vanguard member id with rear-guard member koeiNo: fills the incoming member panel. */
+void SNTZENEIW_Kotai(s32 id, s32 koeiNo)
+{
+    SntZeneiWinWork *work;
+    SntZeneiWinChara *chara;
+    SntZeneiWinKoei *koei;
+    B3d2DDrawPrim *prim;
+    u8 no = koeiNo;
+    s32 face;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_IsEndKotai);
+    SNTSTW_HideStatus(id);
+    work = (SntZeneiWinWork *)D_00602874->state;
+    work->kotaiId = id;
+    work->unkC = 0;
+    chara = &work->chara[id];
+    chara->state = 2;
+    koei = &work->koei;
+    koei->charaNo = koeiNo;
+    koei->nowHp = Naibu_GetNowHp(no);
+    koei->maxHp = Naibu_GetMaxHp(no);
+    koei->nowTp = Naibu_GetNowTp(no);
+    koei->maxTp = Naibu_GetMaxTp(no);
+    koei->nowCharge = SentoNaibu_GetNowCharge(no);
+    koei->maxCharge = SentoNaibu_GetMaxCharge(no);
+    WINCMN_GetCharaStatus(no, work->koei.charaStatus);
+    WINCMN_GetCharaName(no, koei->name);
+    WINCMN_GetMSStatus(no, work->koei.msStatus);
+    prim = B3D_Get2DDrawPrim(koei->prim + 0xC);
+    if (koei->nowHp != 0) {
+        face = GLB_DATA->unkB89[koeiNo];
+    } else {
+        face = GLB_DATA->unkB89[koeiNo] + 6;
+    }
+    prim->unk28 = win_texHList[face];
+    koei->x = chara->x;
+    koei->y = 418.0f;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_SetSelectMark);
+/* from ovl/sento/work/q0118/SNTZENEIW_IsEndKotai.c */
+/* Returns 1 once no member swap (kotai) is in progress. */
+s32 SNTZENEIW_IsEndKotai(void)
+{
+    return ((SntZeneiWinWork *)D_00602874->state)->kotaiId == -1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_SetActive);
+/* from ovl/sento/work/q0119/SNTZENEIW_SetSelectMark.c */
+/* Clears every member's selection mark, then marks the members in the -1 terminated list. */
+void SNTZENEIW_SetSelectMark(s8 *list)
+{
+    SntZeneiWinWork *work = (SntZeneiWinWork *)D_00602874->state;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_ChangeHP);
+    for (i = work->num - 1; i >= 0; i--) {
+        work->chara[i].unkF = 0;
+    }
+    for (i = 0; i < work->num && list[i] != -1; i++) {
+        work->chara[list[i]].unkF = 1;
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_ChangeTP);
+/* from ovl/sento/work/q0119/SNTZENEIW_SetActive.c */
+/* Sets the vanguard member highlighted in the zenei window (-1 = none). */
+void SNTZENEIW_SetActive(s32 id)
+{
+    ((SntZeneiWinWork *)D_00602874->state)->unk1 = id;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_ChangeCharge);
+/* from ovl/sento/work/q0119/SNTZENEIW_ChangeHP.c */
+/* Starts counting member id's displayed HP toward hp: frame count, per-frame step and remainder. */
+void SNTZENEIW_ChangeHP(s32 id, s16 hp)
+{
+    SntZeneiWinChara *chara = &((SntZeneiWinWork *)D_00602874->state)->chara[id];
+    s32 diff = hp - chara->nowHp;
+    s32 dist;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_SetMSStatus);
+    if (diff == 0) {
+        return;
+    }
+    dist = (diff < 0) ? -diff : diff;
+    chara->unk22 = chara->unk2A = func_00589538(diff);
+    chara->unk24 = dist % chara->unk2A;
+    chara->unk26 = dist / chara->unk2A;
+    chara->unk2C = (diff >= 0) ? 1 : -1;
+    chara->unk3A = hp;
+    chara->unk28 = 0;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_SetCharaStatus);
+/* from ovl/sento/work/q0119/SNTZENEIW_ChangeTP.c */
+/* Starts counting member id's displayed TP toward tp: frame count, per-frame step and remainder. */
+void SNTZENEIW_ChangeTP(s32 id, s16 tp)
+{
+    SntZeneiWinChara *chara = &((SntZeneiWinWork *)D_00602874->state)->chara[id];
+    s32 diff = tp - chara->nowTp;
+    s32 dist;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_IsEndChangeParam);
+    if (diff == 0) {
+        return;
+    }
+    dist = (diff < 0) ? -diff : diff;
+    chara->unk2E = chara->unk36 = func_00589538(diff);
+    chara->unk30 = dist % chara->unk36;
+    chara->unk32 = dist / chara->unk36;
+    chara->unk38 = (diff >= 0) ? 1 : -1;
+    chara->unk3C = tp;
+    chara->unk34 = 0;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTZENEIW_UpdateStatus);
+/* from ovl/sento/work/q0119/SNTZENEIW_ChangeCharge.c */
+/* Sets how far member id's displayed charge still has to move toward charge. */
+void SNTZENEIW_ChangeCharge(s32 id, s16 charge)
+{
+    SntZeneiWinChara *chara = &((SntZeneiWinWork *)D_00602874->state)->chara[id];
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00587D90);
+    chara->unk48 = charge - chara->nowCharge;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00587ED0);
+/* from ovl/sento/work/q0119/SNTZENEIW_SetMSStatus.c */
+/* Updates the mobile-suit status icons of member id from a list. */
+void SNTZENEIW_SetMSStatus(s32 id, s8 *list)
+{
+    WINCMN_SetMSStatus(((SntZeneiWinWork *)D_00602874->state)->chara[id].msStatus, list);
+}
+
+/* from ovl/sento/work/q0119/SNTZENEIW_SetCharaStatus.c */
+/* Updates the pilot status icons of member id from a list. */
+void SNTZENEIW_SetCharaStatus(s32 id, s8 *list)
+{
+    WINCMN_SetCharaStatus(((SntZeneiWinWork *)D_00602874->state)->chara[id].charaStatus, list);
+}
+
+/* from ovl/sento/work/q0119/SNTZENEIW_IsEndChangeParam.c */
+/* Returns 1 once member id's HP, TP and charge counters have all finished. */
+s32 SNTZENEIW_IsEndChangeParam(s32 id)
+{
+    SntZeneiWinChara *chara = &((SntZeneiWinWork *)D_00602874->state)->chara[id];
+
+    if (chara->unk2A > 0) {
+        return 0;
+    }
+    if (chara->unk36 > 0) {
+        return 0;
+    }
+    return (s8)chara->unk48 == 0;
+}
+
+/* from ovl/sento/work/q0120/SNTZENEIW_UpdateStatus.c */
+/* Reloads the character and MS status lists of vanguard member `id`, keeping entries already shown first. */
+void SNTZENEIW_UpdateStatus(s32 id)
+{
+    SntZeneiWinChara *chara = &((SntZeneiWinWork *)D_00602874->state)->chara[id];
+    s8 charaCur[4];
+    s8 msCur[6];
+    s8 charaSorted[4];
+    s8 msSorted[6];
+    s32 n;
+    s32 i;
+    s32 k;
+
+    WINCMN_GetCharaStatus(id, charaCur);
+    WINCMN_GetMSStatus(id, msCur);
+    for (i = 0; i < 4; i++) {
+        charaSorted[i] = -1;
+    }
+    n = 0;
+    for (i = 0; i < 4; i++) {
+        if (chara->charaStatus[i] != -1) {
+            k = 0;
+            do {
+                if (charaCur[k] != -1 && chara->charaStatus[i] == charaCur[k]) {
+                    charaSorted[n++] = charaCur[k];
+                    charaCur[k] = -1;
+                    break;
+                }
+            } while (++k < 4);
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        if (charaCur[i] != -1) {
+            charaSorted[n++] = charaCur[i];
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        chara->charaStatus[i] = charaSorted[i];
+    }
+    for (i = 0; i < 6; i++) {
+        msSorted[i] = -1;
+    }
+    n = 0;
+    for (i = 0; i < 6; i++) {
+        if (chara->msStatus[i] != -1) {
+            k = 0;
+            do {
+                /* the original compares against charaStatus here (copy-paste slip), kept for matching */
+                if (msCur[k] != -1 && chara->charaStatus[i] == msCur[k]) {
+                    msSorted[n++] = msCur[k];
+                    msCur[k] = -1;
+                    break;
+                }
+            } while (++k < 6);
+        }
+    }
+    for (i = 0; i < 6; i++) {
+        if (msCur[i] != -1) {
+            msSorted[n++] = msCur[i];
+        }
+    }
+    for (i = 0; i < 6; i++) {
+        chara->msStatus[i] = msSorted[i];
+    }
+}
+
+/* from ovl/sento/work/q0120/func_00587D90.c */
+/* Sets up the four vanguard panel windows and their face textures. */
+void func_00587D90(void)
+{
+    SntZeneiWinWork *work = (SntZeneiWinWork *)D_00602874->state;
+    WinDrawInitParam init;
+    B3d2DDrawPrim *prim;
+    s32 i;
+
+    for (i = 0; i < 4; i++) {
+        init.unk0 = work->unk140;
+        init.unk4 = 0x417 + i * 0x35;
+        init.unk8 = 0xA6;
+        init.unkC = 0x52;
+        init.unk10 = 0x35;
+        init.unk14 = D_005C9228;
+        init.unk18 = (s32)D_005C8CC8;
+        init.unk1C = D_005C8DE0;
+        init.unk20 = (s32)D_005C8E70;
+        init.unk24 = (s32)D_005C9038;
+        init.unk28 = 0;
+        WIN_DrawInit(&init);
+        prim = B3D_Get2DDrawPrim(init.unk4 + 0xC);
+        if (GLB_DATA->unkB89[i] == 0xFF) {
+            prim->unk28 = -1;
+        } else {
+            prim->unk28 = win_texHList[GLB_DATA->unkB89[i]];
+        }
+    }
+}
+
+/* from ovl/sento/work/q0120/func_00587ED0.c */
+/* Vanguard window task: sets up the panels once, fades in/out, ends when every member panel has closed. */
+void func_00587ED0(Task *task)
+{
+    SntZeneiWinWork *work = (SntZeneiWinWork *)task->state;
+    s32 i;
+
+    if (work->state == 0) {
+        func_00587D90();
+        work->state = 1;
+    }
+    if (work->suspend == 1) {
+        if (work->unk10 > 0) {
+            work->unk10--;
+        }
+    } else {
+        if (work->unk10 < 4) {
+            work->unk10++;
+        }
+        work->unkE = (work->unkE + 1) & 0x3F;
+    }
+    for (i = work->num - 1; i >= 0 && work->chara[i].state == 4; i--) {
+    }
+    if (i == -1) {
+        func_00589610();
+        SYS_DelTask(task);
+        return;
+    }
+    func_00587FD8(work);
+}
 
 INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00587FD8);
 

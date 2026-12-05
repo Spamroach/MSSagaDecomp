@@ -1,5 +1,3 @@
 # Modules owned by another worker. One per line: MODULE WHO. The scheduled Claude runs do not merge,
 # port into or hand out work in a module listed here (see tools/claims.py and PARALLEL.md).
 # 2026-11-29: Codex is no longer used; bmap, fmap and tmap were released to Claude.
-# sento is listed while a Claude workflow is working on it, so a second run does not hand out its functions.
-sento claude-workflow-wf_052757a7

@@ -17708,7 +17708,12 @@ void MNMF_MapMenuMsgInit(void)
     MSF_MsgSetRegionFlag(1, 0x2400);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MNMF_MapMenuMsgExit);
+/* from ovl/tmap/work/port/MNMF_MapMenuMsgExit.c */
+/* Suspends the battle item selection list (list 1). */
+void MNMF_MapMenuMsgExit(void)
+{
+    MSF_MsgDestroy(1);
+}
 
 /* from ovl/tmap/work/port/MNMF_MapMenuMsgSpeed.c */
 /* Sets the map menu's message speed from the message-speed option of the save data. */

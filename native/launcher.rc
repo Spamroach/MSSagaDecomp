@@ -1,0 +1,14 @@
+#include <windows.h>
+#include "resource.h"
+IDD_LAUNCHER DIALOGEX 0, 0, 305, 110
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "MS Saga | Windows launcher"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "Extracted US game disc", -1, 12, 12, 260, 12
+    EDITTEXT IDC_DATA, 12, 27, 222, 15, ES_AUTOHSCROLL
+    PUSHBUTTON "Browse...", IDC_BROWSE, 240, 27, 53, 15
+    LTEXT "Title menu: Up / Down to select, Enter to confirm", -1, 12, 54, 280, 12
+    PUSHBUTTON "Open mods folder", IDC_MODS, 12, 80, 90, 17
+    DEFPUSHBUTTON "Launch game", IDOK, 203, 80, 90, 17
+END

@@ -1,0 +1,15 @@
+void setup_pictures() {
+    B3d2DDrawPrim* prim;
+@layout@
+}
+
+@blink@
+}
+
+void interactive_step(TitleWork* work) {
+    uint16_t repeat;
+    switch (work->step) {
+@prompt@
+@menu@
+    }
+}
