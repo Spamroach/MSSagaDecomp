@@ -1,0 +1,2 @@
+func_00562350 0x00562350 2176 retry ovl/bmap/work/n107/nonmatching/func_00562350.c
+MEFFECT_SozaiGetStat 0x00563498 340 retry ovl/bmap/work/n108/nonmatching/MEFFECT_SozaiGetStat.c

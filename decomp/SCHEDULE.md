@@ -54,6 +54,16 @@ Run every command from `decomp/` with `py -3`.
    Reports from earlier runs that nobody acted on yet are in `build/pending_problems.json`: include them in
    the brief and delete the file once the agent has dealt with them. If you cannot run this step (usage
    limit), write this run's `not_done` and `problems` into that file instead (append, keep it valid JSON).
+5c. **Accept hold-outs.** The user decided (2026-12-05) that byte-matching must not block the port: a
+   function that still differs after one hard attempt (it went through the workflow's Escalate stage and
+   came back in `not_done`) is kept as readable C that does not match. For each such function run
+   `py -3 tools/accept.py --module M NAME [best draft]` (pick the draft with the fewest differing words;
+   plain C only, it must build). It is copied to `ovl/M/nonmatching/`, listed in `config/nonmatching.txt`,
+   left as `INCLUDE_ASM` in the unit (so `check.py` still proves every merged byte), no longer handed out
+   by `next_batches.py`, and counted in its own column of `PROGRESS.md`. Matching stays the default for
+   everything else: never accept a function that has not had the Escalate attempt, and never count an
+   accepted function as verified. Priority order for new work is the game logic the port needs
+   (sento, bmap, tmap, fmap); libgcc/SDK objects come last.
 6. **Record.** Append one dated line to `../NOTES.md` item 45 (inside that item, before `## Status`): the
    totals from `PROGRESS.md`, what the workflow returned (counts), and anything the agents reported under
    `problems` that needs a tool or declaration fix. Fix small tool problems yourself if the fix is safe and

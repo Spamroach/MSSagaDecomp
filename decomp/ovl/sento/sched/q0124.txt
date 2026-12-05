@@ -1,0 +1,2 @@
+SELLIST_BukiGetInfo 0x0057E558 116 fix ovl/sento/work/q0102/SELLIST_BukiGetInfo.c
+func_0057E658 0x0057E658 2176 fix ovl/sento/work/q0102/func_0057E658.c

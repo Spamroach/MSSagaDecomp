@@ -1,0 +1,2 @@
+func_0052AF58 0x0052AF58 2108 retry ovl/bmap/work/n035/nonmatching/func_0052AF58.c
+FMAP_setNpcMoveOFF 0x0052C120 400 fix ovl/bmap/work/n037/FMAP_setNpcMoveOFF.c

@@ -1,0 +1,2 @@
+func_00563BD8 0x00563BD8 908 retry ovl/bmap/work/n109/nonmatching/func_00563BD8.c
+func_00565B48 0x00565B48 1888 retry ovl/bmap/work/n113/nonmatching/func_00565B48.c

@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import accept
 import claims
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -76,17 +77,20 @@ def main():
                 progress += n
             if not progress:
                 break
-    rows, all_ok, tf, tb, df, db = [], True, 0, 0, 0, 0
+    rows, all_ok, tf, tb, df, db, tk = [], True, 0, 0, 0, 0, 0
     for mod in [None] + MODS:
         ok, f, nf, b, nb = status(mod)
+        kept = len(accept.names(mod or 'main'))
         all_ok &= ok
-        df, tf, db, tb = df + f, tf + nf, db + b, tb + nb
-        rows.append(f'| {mod or "main executable"} | {"OK" if ok else "**MISMATCH**"} | {f} / {nf} | {b} / {nb} | {100.0 * b / max(1, nb):.1f}% |')
-    rows.append(f'| **total** | {"OK" if all_ok else "**MISMATCH**"} | {df} / {tf} | {db} / {tb} | {100.0 * db / max(1, tb):.1f}% |')
-    table = ['| Module | Verified | Functions | Code bytes | Done |', '|---|---|---|---|---|'] + rows
+        df, tf, db, tb, tk = df + f, tf + nf, db + b, tb + nb, tk + kept
+        rows.append(f'| {mod or "main executable"} | {"OK" if ok else "**MISMATCH**"} | {f} / {nf} | {kept} | {b} / {nb} | {100.0 * b / max(1, nb):.1f}% |')
+    rows.append(f'| **total** | {"OK" if all_ok else "**MISMATCH**"} | {df} / {tf} | {tk} | {db} / {tb} | {100.0 * db / max(1, tb):.1f}% |')
+    table = ['| Module | Verified | Matching functions | Non-matching C | Code bytes | Done |', '|---|---|---|---|---|---|'] + rows
     stamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
     text = (f'# MS Saga decompilation progress\n\nLast cycle: {stamp} (written by `tools/cycle.py`). Counts include each '
-            f'module\'s libgcc/SDK objects.\n\n' + '\n'.join(table) + '\n')
+            f'module\'s libgcc/SDK objects. "Non-matching C" are functions kept as readable C that does not match byte '
+            f'for byte (`config/nonmatching.txt`, `tools/accept.py`); they are not in the matching counts.\n\n'
+            + '\n'.join(table) + '\n')
     open(os.path.join(ROOT, 'PROGRESS.md'), 'w').write(text)
     print('\n'.join(log))
     print('\n'.join(table))

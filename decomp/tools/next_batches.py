@@ -23,6 +23,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import accept
 import claims
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -90,9 +91,11 @@ def main():
         if not os.path.isdir(os.path.join(ROOT, 'ovl', mod, 'batches')):
             continue
         left = load(mod)
-        mine = [f for f in left if f[3] not in claimed]
+        kept = accept.names(mod)       # accepted as non-matching C (tools/accept.py): not handed out again
+        mine = [f for f in left if f[3] not in claimed and f[0] not in kept]
         claimed |= {f[3] for f in left}
-        summary.append(f'{mod}: {len(left)} functions left, {len(mine)} to work on here')
+        summary.append(f'{mod}: {len(left)} functions left, {len(mine)} to work on here'
+                       + (f', {len(kept)} kept as non-matching C' if kept else ''))
         batches, cur, size = [], [], 0
         for f in mine:
             gap = cur and f[1] - (cur[-1][1] + cur[-1][2]) > 0x4000

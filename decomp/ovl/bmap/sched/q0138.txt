@@ -1,0 +1,2 @@
+func_00524C68 0x00524C68 1904 retry ovl/bmap/work/n025/nonmatching/func_00524C68.c
+FMAP_IventMoveElevator 0x00525CB0 500 fix ovl/bmap/work/n026/FMAP_IventMoveElevator.c

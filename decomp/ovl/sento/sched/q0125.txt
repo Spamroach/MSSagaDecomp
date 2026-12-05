@@ -1,0 +1,6 @@
+func_00580BC0 0x00580BC0 840 fix ovl/sento/work/q0107/func_00580BC0.c
+func_00581168 0x00581168 1284 fix ovl/sento/work/q0107/func_00581168.c
+func_00581670 0x00581670 40 fix ovl/sento/work/q0107/func_00581670.c
+func_00581698 0x00581698 52 fix ovl/sento/work/q0107/func_00581698.c
+func_005816D0 0x005816D0 64 fix ovl/sento/work/q0107/func_005816D0.c
+func_00581990 0x00581990 332 fix ovl/sento/work/q0108/func_00581990.c

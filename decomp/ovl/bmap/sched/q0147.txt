@@ -1,0 +1,4 @@
+FMAP_statMotionModel 0x00536E00 212 fix ovl/bmap/work/n055/FMAP_statMotionModel.c
+FMAP_IventSetOriru 0x00538028 388 fix ovl/bmap/work/n059/FMAP_IventSetOriru.c
+FMAP_IventSetToujyo 0x00538218 392 fix ovl/bmap/work/recovered/FMAP_IventSetToujyo.c
+FMAP_IventSetUtyuido 0x00538568 340 fix ovl/bmap/work/n059/FMAP_IventSetUtyuido.c

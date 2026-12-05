@@ -21230,7 +21230,2053 @@ void func_00545D80(u8 no)
     }
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005480F8);
+/* from ovl/sento/work/q0121/func_005480F8.c */
+/* Mobile suit data of a player unit (0..5) and of an enemy unit (6..10). */
+#define SES_PLAYER_MS(u) (GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[u]].unk0])
+#define SES_ENEMY_MS(u) (GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[(u) - 6].unk0].unk2])
+#define SES_WEAPON_NO(item) (GLB_DATA->unk22FC[item].unk20)
+/* Deletes the status effects (poison, ...) that are shown on a unit. */
+#define SES_DELETE_UNIT_EFFECTS(eff)                     \
+    if ((eff)->flags & 1) {                              \
+        if ((eff)->effect[0] != 0xFF) {                  \
+            SEF_FuncDelete((eff)->effect[0]);            \
+            (eff)->effect[0] = 0xFF;                     \
+        }                                                \
+    }                                                    \
+    if ((eff)->flags & 2) {                              \
+        if ((eff)->effect[1] != 0xFF) {                  \
+            SEF_FuncDelete((eff)->effect[1]);            \
+            (eff)->effect[1] = 0xFF;                     \
+        }                                                \
+    }                                                    \
+    if ((eff)->flags & 4) {                              \
+        if ((eff)->effect[2] != 0xFF) {                  \
+            SEF_FuncDelete((eff)->effect[2]);            \
+            (eff)->effect[2] = 0xFF;                     \
+        }                                                \
+    }
+/* Registers the status effects again on a unit that is shown again. */
+#define SES_RGST_UNIT_EFFECTS(eff, u)                                        \
+    if ((eff)->flags & 1) {                                                  \
+        (eff)->effect[0] = SEF_FuncRgst(0x1E, (u), (u), 0, 0, 0, -1);        \
+    }                                                                        \
+    if ((eff)->flags & 2) {                                                  \
+        (eff)->effect[1] = SEF_FuncRgst(0x1F, (u), (u), 0, 0, 0, -1);        \
+    }                                                                        \
+    if (!((eff)->flags & 2) && ((eff)->flags & 4)) {                         \
+        (eff)->effect[2] = SEF_FuncRgst(0x20, (u), (u), 0, 0, 0, -1);        \
+    }
+/* Sets `out` to the number kind (SEF_DamageNumDisp) of one bit of the status mask of a damage result,
+ * 0 for a bit that has no number. */
+#define SES_STATUS_KIND(out, mask)                      \
+    if ((mask) & 1) (out) = 0xB;                        \
+    else if ((mask) & 2) (out) = 0xC;                   \
+    else if ((mask) & 4) (out) = 0xD;                   \
+    else if ((mask) & 0x180) (out) = 5;                 \
+    else if ((mask) & 0x600) (out) = 6;                 \
+    else if ((mask) & 0x1800) (out) = 7;                \
+    else if ((mask) & 0x6000) (out) = 8;                \
+    else if ((mask) & 0x18000) (out) = 9;               \
+    else if ((mask) & 0x60000) (out) = 0xA;             \
+    else if ((mask) & 0x200000) (out) = 0xE;            \
+    else if ((mask) & 0x400000) (out) = 0x10;           \
+    else if ((mask) & 0x800000) (out) = 0xF;            \
+    else if ((mask) & 0x3000000) (out) = 0x11;          \
+    else (out) = 0
+
+/* Attack performance action: plays the performance script of action node `no` (unit placement,
+ * motions, effects, cameras, sounds, light fades, damage numbers and status changes, unit moves) until it
+ * waits, then advances the unit moves, the light fades and the motions; at the script's end it unlinks its
+ * action node. Sibling of func_0054FAC0 (technique performance).
+ * What the original compiled from, where it is not the obvious spelling (each one changes the code):
+ * - the floor position number goes through `posNo` before it is stored (case 0), and the number kind of
+ *   SEF_DamageNumDisp is one variable (`numKind`) for the damage and the status numbers (case 15);
+ * - case 1's enemy loop sets `eff` at the top of the loop and again before the effect flags;
+ * - case 1 (`motion = 6; else motion = 0;`) and case 2 (`prm2 = motion = 6;`, and the unused read of the
+ *   target's enemy record) keep assignments whose values are never used;
+ * - `if (prm1 == 2) u = list[i]; else u = i;` (not `u = i; if ...`), `target < 6` / `unit < 6` spelled out at
+ *   every use, and the result tables read as res->unk3C[u] / res->unk828[u][0] / res->hp[u][0]. */
+void func_005480F8(u8 no)
+{
+    s8 msList[16];
+    s8 charaList[16];
+    u8 order[11];
+    u8 zenei[6];
+    u8 teki[5];
+    s16 bukiList[6];
+    s16 posList[6];
+    B3dV3d move;
+    f32 scale[3];
+    B3dV3d pos;
+    B3dRGBA color;
+    GlbRec1DA8 *pms;
+    s32 done;
+    u8 unit;
+    u8 target;
+    u8 kind;
+    u8 delay;
+    s32 useScale;
+    u8 prm1;
+    s32 total;
+    s32 count;
+    GlbRec12024 *waza;
+    SentoActResult *res;
+    SesActionNode *node;
+    SesUnitEffect *eff;
+    B3dModel *body;
+    B3dModel *shadow;
+    GlbRec1BAE8 *ems;
+    u8 seKind;
+    s16 se;
+    s32 side;
+    u8 prm2;
+    u8 prm3;
+    u8 prm4;
+    u8 prm5;
+    u8 prm6;
+    u8 i;
+    s32 msgArg;
+    u8 u;
+    u8 a;
+    u8 b;
+    B3dV3d *vp;
+    u8 *state;
+    u8 holdOn;
+    s32 *dmg;
+    s32 *unitDmg;
+    SesDamageKind *dk;
+    B3dV3d *mp;
+    s32 num;
+    SesModelEntry *entry;
+    u8 n;
+    u8 nz;
+    u8 nt;
+    u8 line;
+    SesLightWork *w;
+    u8 motion;
+    u8 k;
+    u16 numKind; /* kind argument of SEF_DamageNumDisp */
+    u16 wno;
+    u16 tech;
+    s32 j;
+    GlbRecBFA8 *weapon;
+    u8 cnt;
+    s32 mask;
+    u8 bitNo;
+    f32 speed;
+    u8 posNo;    /* floor position number of a unit (index of D_005950C0) */
+
+    w = &D_005E0D28;
+    node = &D_005E1188[no];
+    kind = node->unk6;
+    unit = node->unit;
+    target = node->target;
+    waza = &GLB_DATA->unk12024[kind];
+    res = actionResult;
+    done = 0;
+    D_005E0EA0 += sesPlaySpeed;
+    for (j = 0; j < 8; j++, res++) {
+        if (res->chara[0] == unit) {
+            break;
+        }
+    }
+    if (D_005E0EA4 > 0.0f) {
+        D_005E0EA4 -= sesPlaySpeed;
+    }
+    if (unit >= 6 && kind >= 0x31) {
+        useScale = D_00595DC0[kind - 0x31] < 0x1C;
+    } else {
+        useScale = 1;
+    }
+
+    while (D_005E0EA4 <= 0.0f && done == 0) {
+        /* Random order of the living units, split into the player and the enemy side. */
+        cnt = 0;
+        for (i = 0; i < 11; i++) {
+            order[i] = 0xFF;
+            if (!(D_005E1C78[i] & 1)) {
+                order[cnt++] = i;
+            }
+        }
+        for (cnt = 0; cnt < 20;) {
+            a = ((RND_Godo0() >> 8) * 11) >> 24;
+            b = ((RND_Godo0() >> 8) * 11) >> 24;
+            if (a != b) {
+                u8 tmp = order[a];
+                cnt++;
+                order[a] = order[b];
+                order[b] = tmp;
+            }
+        }
+        nt = 0;
+        nz = 0;
+        for (i = 0; i < 11; i++) {
+            u = order[i];
+            if (u != 0xFF) {
+                if (u < 6) {
+                    zenei[nz++] = u;
+                } else {
+                    teki[nt++] = u;
+                }
+            }
+        }
+        while (nz < 6) {
+            zenei[nz] = 0xFF;
+            nz++;
+        }
+        while (nt < 5) {
+            teki[nt] = 0xFF;
+            nt++;
+        }
+
+        switch (*D_005E0E9C) {
+        case 0: /* start: place the units, save the lights */
+            w->flags = 0;
+            if (waza->unk1A < 0xC && !(kind >= 0x23 && kind <= 0x24) && kind != 0x27) {
+                if (unit < 6) {
+                    for (i = 0; i < 6; i++) {
+                        entry = &D_005DF058[i];
+                        eff = &D_005DE7D8[i];
+                        if (entry->modelID != 0xFFFFFFFF) {
+                            body = B3D_GetModel(entry->modelID);
+                            shadow = B3D_GetModel(D_005DEFB8[i]);
+                            if (i == unit) {
+                                vp = &body->matrix->pos;
+                                vp->x = D_005950C0[1].x;
+                                vp->y = D_005950C0[1].y;
+                                vp->z = D_005950C0[1].z;
+                                B3D_MatrixUpdate((B3dMatrix *)body->matrix);
+                                vp = &shadow->matrix->pos;
+                                vp->x = D_005950C0[1].x;
+                                vp->y = D_005950C0[1].y;
+                                vp->z = D_005950C0[1].z;
+                                B3D_MatrixUpdate((B3dMatrix *)shadow->matrix);
+                                if (kind == 0x15) {
+                                    if (func_0053D988(res->unk10) == 1) {
+                                        SEF_WeaponDispChange(i, SES_WEAPON_NO(res->unk10 & 0x7FFF), 1, 1, 1);
+                                        w->flags |= 1;
+                                    } else {
+                                        SEF_WeaponEraseCustomMS(i, 0);
+                                        w->flags |= 2;
+                                    }
+                                }
+                                if (eff->unkA != 0xFF) {
+                                    SES_ClearModelCallback(i, eff->unkA);
+                                }
+                                posNo = 1;
+                                eff->unk9 = posNo;
+                                eff->unkA = SES_SetModelCallback(i, (SesModelCallback)func_0053EE98);
+                            } else {
+                                body->unkE = (u16)body->unkE & 0xFFFE;
+                                shadow->unkE = (u16)shadow->unkE & 0xFFFE;
+                                SEF_WeaponEraseCustomMS(i, 0);
+                                func_0053EB28(i, 2);
+                                SES_DELETE_UNIT_EFFECTS(eff);
+                            }
+                        }
+                    }
+                    if (waza->unk1B == 0) {
+                        for (i = 6; i < 11; i++) {
+                            entry = &D_005DF058[i];
+                            eff = &D_005DE7D8[i];
+                            if (!(D_005E1C78[i] & 1) || (D_005E1C78[i] & 2)) {
+                                body = B3D_GetModel(entry->modelID);
+                                shadow = B3D_GetModel(D_005DEFB8[i]);
+                                if (i == target) {
+                                    vp = &body->matrix->pos;
+                                    vp->x = D_005950C0[8].x;
+                                    vp->y = D_005950C0[8].y;
+                                    vp->z = D_005950C0[8].z;
+                                    B3D_MatrixUpdate((B3dMatrix *)body->matrix);
+                                    vp = &shadow->matrix->pos;
+                                    vp->x = D_005950C0[8].x;
+                                    vp->y = D_005950C0[8].y;
+                                    vp->z = D_005950C0[8].z;
+                                    B3D_MatrixUpdate((B3dMatrix *)shadow->matrix);
+                                    if (eff->unkA != 0xFF) {
+                                        SES_ClearModelCallback(i, eff->unkA);
+                                    }
+                                    posNo = 8;
+                                    eff->unk9 = posNo;
+                                    eff->unkA = SES_SetModelCallback(i, (SesModelCallback)func_0053EE98);
+                                } else {
+                                    body->unkE = (u16)body->unkE & 0xFFFE;
+                                    shadow->unkE = (u16)shadow->unkE & 0xFFFE;
+                                    SEF_WeaponEraseCustomMS(i, 0);
+                                    func_0053EB28(i, 2);
+                                    SES_DELETE_UNIT_EFFECTS(eff);
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    for (i = 6; i < 11; i++) {
+                        entry = &D_005DF058[i];
+                        eff = &D_005DE7D8[i];
+                        if (!(D_005E1C78[i] & 1) || (D_005E1C78[i] & 2)) {
+                            body = B3D_GetModel(entry->modelID);
+                            shadow = B3D_GetModel(D_005DEFB8[i]);
+                            if (i == unit) {
+                                vp = &body->matrix->pos;
+                                vp->x = D_005950C0[8].x;
+                                vp->y = D_005950C0[8].y;
+                                vp->z = D_005950C0[8].z;
+                                B3D_MatrixUpdate((B3dMatrix *)body->matrix);
+                                vp = &shadow->matrix->pos;
+                                vp->x = D_005950C0[8].x;
+                                vp->y = D_005950C0[8].y;
+                                vp->z = D_005950C0[8].z;
+                                B3D_MatrixUpdate((B3dMatrix *)shadow->matrix);
+                                if (kind == 0x15) {
+                                    if (func_0053D988(res->unk10) == 1) {
+                                        SEF_WeaponDispChange(i, SES_WEAPON_NO(res->unk10 & 0x7FFF), 1, 1, 1);
+                                        w->flags |= 1;
+                                    } else {
+                                        SEF_WeaponEraseCustomMS(i, 0);
+                                        w->flags |= 2;
+                                    }
+                                }
+                                if (eff->unkA != 0xFF) {
+                                    SES_ClearModelCallback(i, eff->unkA);
+                                }
+                                posNo = 8;
+                                eff->unk9 = posNo;
+                                eff->unkA = SES_SetModelCallback(i, (SesModelCallback)func_0053EE98);
+                            } else {
+                                body->unkE = (u16)body->unkE & 0xFFFE;
+                                shadow->unkE = (u16)shadow->unkE & 0xFFFE;
+                                SEF_WeaponEraseCustomMS(i, 0);
+                                func_0053EB28(i, 2);
+                                SES_DELETE_UNIT_EFFECTS(eff);
+                            }
+                        }
+                    }
+                    if (waza->unk1B == 0) {
+                        for (i = 0; i < 6; i++) {
+                            entry = &D_005DF058[i];
+                            eff = &D_005DE7D8[i];
+                            if (entry->modelID != 0xFFFFFFFF) {
+                                body = B3D_GetModel(entry->modelID);
+                                shadow = B3D_GetModel(D_005DEFB8[i]);
+                                if (i == target) {
+                                    vp = &body->matrix->pos;
+                                    vp->x = D_005950C0[1].x;
+                                    vp->y = D_005950C0[1].y;
+                                    vp->z = D_005950C0[1].z;
+                                    B3D_MatrixUpdate((B3dMatrix *)body->matrix);
+                                    vp = &shadow->matrix->pos;
+                                    vp->x = D_005950C0[1].x;
+                                    vp->y = D_005950C0[1].y;
+                                    vp->z = D_005950C0[1].z;
+                                    B3D_MatrixUpdate((B3dMatrix *)shadow->matrix);
+                                    if (eff->unkA != 0xFF) {
+                                        SES_ClearModelCallback(i, eff->unkA);
+                                    }
+                                    posNo = 1;
+                                    eff->unk9 = posNo;
+                                    eff->unkA = SES_SetModelCallback(i, (SesModelCallback)func_0053EE98);
+                                } else {
+                                    body->unkE = (u16)body->unkE & 0xFFFE;
+                                    shadow->unkE = (u16)shadow->unkE & 0xFFFE;
+                                    SEF_WeaponEraseCustomMS(i, 0);
+                                    func_0053EB28(i, 2);
+                                    SES_DELETE_UNIT_EFFECTS(eff);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            for (j = 0; j < 11; j++) {
+                D_005E0EA8[j] = 0;
+            }
+            if (unit < 6) {
+                SNTZENEIW_ChangeCharge(unit, (s8)D_005DFD28[node->entryNo].charge);
+            }
+            msgArg = kind;
+            INFOW_Open(0x5A, &msgArg);
+            w->damageNo = 0;
+            for (j = 0; j < 11; j++) {
+                w->hold[j] = 0;
+                w->moveUnit[j] = 0xFF;
+                w->moveFrame[j] = 0.0f;
+            }
+            w->modelFrame = 0.0f;
+            w->bgFrames = 0.0f;
+            w->modelLight = SEB_GetModelLightColor();
+            w->bgTarget = SEB_GetBgLightColor();
+            D_005E0E9C++;
+            w->bgEffect = 0xFF;
+            SEC_SetStatusCameraFlag(0);
+            if (waza->unk1A == 0 || waza->unk1A == 2 || waza->unk1A == 4 || waza->unk1A == 7 || waza->unk1A == 6) {
+                if (kind != 9 && kind != 0x2A && kind != 0x2C && kind != 0x2D && kind != 0x2E && kind != 0x2F &&
+                    kind != 0x56 && kind != 0x57 && kind != 0x6D && kind != 0x61) {
+                    w->flags |= 8;
+                }
+            }
+            if (node->kind != 0x4C) {
+                if (unit < 6) {
+                    side = 1;
+                } else {
+                    side = 0;
+                }
+                if (((u8 *)&D_005E0CF0)[side] != 0) {
+                    s32 charge = 0;
+                    if (SK_ChargeTypeCheck(kind, res->unk10, 1) == 1) {
+                        charge = 4;
+                    } else if (SK_ChargeTypeCheck(kind, res->unk10, 2) == 1) {
+                        if (SK_ChargeTypeCheck(kind, res->unk10, 4) == 1) {
+                            charge = 2;
+                        } else if (SK_ChargeTypeCheck(kind, res->unk10, 8) == 1) {
+                            charge = 1;
+                        }
+                    }
+                    if (((u8 *)&D_005E0CF0)[side] & charge) {
+                        w->flags |= 4;
+                    }
+                }
+            }
+            break;
+
+        case 1: /* end: put the units back */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            if (D_005DFD28[node->entryNo + 1].kind == 0x2D && func_00553460(target, 0) == 1) {
+                for (i = 0; i < 6; i++) {
+                    entry = &D_005DF058[i];
+                    eff = &D_005DE7D8[i];
+                    B3D_GetModel(SES_GetModelID(i));
+                    if (entry->modelID != 0xFFFFFFFF) {
+                        body = B3D_GetModel(entry->modelID);
+                        shadow = B3D_GetModel(D_005DEFB8[i]);
+                        if (i == unit) {
+                            if ((body->unkE & 1) && ((w->flags & 1) || waza->unk1A == 6)) {
+                                num = SentoNaibu_GetSobiBuki(i, (u16 *)bukiList, (u16 *)posList);
+                                for (j = 0; j < num; j++) {
+                                    if (posList[j] == 0 && SES_KakutoFileLoadCheck(bukiList[j]) == 1) {
+                                        SEF_WeaponDispChange(unit, SES_WEAPON_NO(bukiList[j]), 1, 0, 0);
+                                        break;
+                                    }
+                                }
+                                if (j == num) {
+                                    SEF_WeaponDispChange(unit, 0xFFFF, 1, 0, 0);
+                                }
+                            }
+                            if (SentoNaibu_ChargeHangekiChk(kind) == 0 && kind != 8 && kind != 0xA && kind != 0xC &&
+                                kind != 0xF && kind != 0x5B) {
+                                if (!(D_005E1C78[unit] & 1)) {
+                                    func_0053C930(unit, 0, 1, 0xFF);
+                                    D_005E0EA8[unit] = 1;
+                                }
+                            }
+                            mp = &body->matrix->pos;
+                            mp->x = D_005950C0[i].x;
+                            mp->y = D_005950C0[i].y;
+                            mp->z = D_005950C0[i].z;
+                            B3D_MatrixUpdate((B3dMatrix *)body->matrix);
+                            eff->unk28 = D_005950C0[i].x;
+                            eff->unk2C = D_005950C0[i].y;
+                            eff->unk30 = D_005950C0[i].z;
+                            if (eff->unkA != 0xFF) {
+                                SES_ClearModelCallback(i, eff->unkA);
+                            }
+                            eff->unk9 = i;
+                            eff->unkA = SES_SetModelCallback(i, (SesModelCallback)func_0053EE98);
+                            body = B3D_GetModel(D_005DEFB8[i]);
+                            mp = &body->matrix->pos;
+                            SES_GetModelPosition(i, &pos);
+                            mp->x = pos.x;
+                            mp->y = pos.y;
+                            mp->z = pos.z;
+                            B3D_MatrixUpdate((B3dMatrix *)body->matrix);
+                        } else {
+                            body->unkE |= 1;
+                            shadow->unkE |= 1;
+                            for (j = 0; j < 6; j++) {
+                                if (SES_PLAYER_MS(i).unk22[j].type == 0) {
+                                    SEF_WeaponDispChange(i, SES_WEAPON_NO(SES_PLAYER_MS(i).unk22[j].part), 1, 0, 1);
+                                    break;
+                                }
+                            }
+                            if (D_005E1C78[i] & 1) {
+                                func_0053EB28(i, 0);
+                            } else {
+                                func_0053EB28(i, 1);
+                            }
+                            if (eff->flags & 1) {
+                                eff->flags |= 0x80;
+                            }
+                            if (eff->flags & 2) {
+                                eff->flags |= 0x80;
+                            }
+                            if (!(eff->flags & 2) && (eff->flags & 4)) {
+                                eff->flags |= 0x80;
+                            }
+                        }
+                    }
+                }
+                for (i = 6; i < 11; i++) {
+                    eff = &D_005DE7D8[i];
+                    if (!(D_005E1C78[i] & 1) || (D_005E1C78[i] & 2)) {
+                        entry = &D_005DF058[i];
+                        body = B3D_GetModel(entry->modelID);
+                        body->unkE |= 1;
+                        shadow = B3D_GetModel(D_005DEFB8[i]);
+                        shadow->unkE |= 1;
+                        if (func_0053D8D8(i) != 2) {
+                            for (j = 0; j < 6; j++) {
+                                if (SES_ENEMY_MS(i).unk22[j].type == 0) {
+                                    SEF_WeaponDispChange(i, SES_WEAPON_NO(SES_ENEMY_MS(i).unk22[j].part), 1, 0, 1);
+                                    break;
+                                }
+                            }
+                        }
+                        if (!(D_005E1C78[i] & 1) || func_0053D8D8(i) != 0) {
+                            func_0053EB28(i, 1);
+                        } else if ((D_005E1C78[i] & 2) && func_0053D8D8(i) == 0) {
+                            func_0053EB28(i, 0);
+                        }
+                        eff = &D_005DE7D8[i];
+                        if (eff->flags & 1) {
+                            eff->flags |= 0x80;
+                        }
+                        if (eff->flags & 2) {
+                            eff->flags |= 0x80;
+                        }
+                        if (!(eff->flags & 2) && (eff->flags & 4)) {
+                            eff->flags |= 0x80;
+                        }
+                        mp = &body->matrix->pos;
+                        mp->x = D_005950C0[i].x;
+                        mp->y = D_005950C0[i].y;
+                        mp->z = D_005950C0[i].z;
+                        B3D_MatrixUpdate((B3dMatrix *)body->matrix);
+                        eff->unk28 = D_005950C0[i].x;
+                        eff->unk2C = D_005950C0[i].y;
+                        eff->unk30 = D_005950C0[i].z;
+                        if (eff->unkA != 0xFF) {
+                            SES_ClearModelCallback(i, eff->unkA);
+                        }
+                        eff->unk9 = i;
+                        eff->unkA = SES_SetModelCallback(i, (SesModelCallback)func_0053EE98);
+                        body = B3D_GetModel(D_005DEFB8[i]);
+                        mp = &body->matrix->pos;
+                        SES_GetModelPosition(i, &pos);
+                        mp->x = pos.x;
+                        mp->y = pos.y;
+                        mp->z = pos.z;
+                        B3D_MatrixUpdate((B3dMatrix *)body->matrix);
+                    }
+                }
+            } else if (w->flags & 8) {
+                entry = &D_005DF058[unit];
+                body = B3D_GetModel(entry->modelID);
+                shadow = B3D_GetModel(D_005DEFB8[unit]);
+                eff = &D_005DE7D8[unit];
+                vp = &body->matrix->pos;
+                if (unit < 6) {
+                    vp->x = D_00595148[1][2].x;
+                    vp->z = D_00595148[1][2].z;
+                } else {
+                    vp->x = D_00595148[8][1].x;
+                    vp->z = D_00595148[8][1].z;
+                }
+                B3D_MatrixUpdate((B3dMatrix *)body->matrix);
+                vp = &shadow->matrix->pos;
+                if (unit < 6) {
+                    vp->x = D_00595148[1][2].x;
+                    vp->z = D_00595148[1][2].z;
+                } else {
+                    vp->x = D_00595148[8][1].x;
+                    vp->z = D_00595148[8][1].z;
+                }
+                B3D_MatrixUpdate((B3dMatrix *)shadow->matrix);
+                eff->unk28 = vp->x;
+                eff->unk2C = vp->y;
+                eff->unk30 = vp->z;
+            }
+            if (w->flags & 2) {
+                if (unit < 6) {
+                    pms = &SES_PLAYER_MS(unit);
+                    for (j = 0; j < 6; j++) {
+                        if (pms->unk22[j].type == 0) {
+                            SEF_WeaponDispCustomMS(unit, SES_WEAPON_NO(pms->unk22[j].part), 1, 0, 0);
+                            break;
+                        }
+                    }
+                } else if (func_0053D8D8(unit) != 2) {
+                    ems = &SES_ENEMY_MS(unit);
+                    for (j = 0; j < 6; j++) {
+                        if (ems->unk22[j].type == 0) {
+                            SEF_WeaponDispCustomMS(unit, SES_WEAPON_NO(ems->unk22[j].part), 1, 0, 0);
+                            break;
+                        }
+                    }
+                }
+            }
+            if (prm1 == 0) {
+                if (kind == 0xF || kind == 0x5B) {
+                    D_005E0CE0[unit] = 1;
+                    D_005E0EA8[unit] = 0;
+                    func_0053D708(unit, 9);
+                } else {
+                    /* the motion number is not used: the stand motion is set for every unit */
+                    if (unit >= 6 && func_0053D8D8(unit) == 2) {
+                        motion = 6;
+                    } else {
+                        motion = 0;
+                    }
+                    func_0053C930(unit, 0, 1, 0xFF);
+                    D_005E0EA8[unit] = 1;
+                }
+            } else if (prm1 == 1) {
+                D_005E0EA8[unit] = 2;
+            }
+            seKind = (unit >= 6 && kind >= 0x31) ? D_00595DC0[kind - 0x31] : kind;
+            if (unit < 6) {
+                se = D_00595E90[seKind];
+            } else {
+                se = D_00595F70[seKind];
+            }
+            if (D_005E0EB8[0].id == se && D_005E0EB8[0].owner == unit) {
+                SNDDRV_FadeOut(D_005E0EB8[0].id, 0xF);
+            } else if (D_005E0EB8[1].id == se && D_005E0EB8[1].owner == unit) {
+                SNDDRV_FadeOut(D_005E0EB8[1].id, 0xF);
+            }
+            INFOW_Close();
+            done = 1;
+            break;
+
+        case 2: /* motion */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            prm3 = *D_005E0E9C++;
+            prm4 = *D_005E0E9C++;
+            if (prm1 == 0) {
+                if (unit < 6 || func_0053D8D8(unit) != 2) {
+                    if ((u8)(prm2 - 0x12) >= 3) {
+                        if ((u8)(prm2 - 0x28) < 0x20) {
+                            if (kind != 0x15) {
+                                if (func_0053D988(res->unk10) == 1) {
+                                    SEF_WeaponDispChange(unit, SES_WEAPON_NO(res->unk10 & 0x7FFF), 1, 1, 1);
+                                    w->flags |= 1;
+                                } else {
+                                    SEF_WeaponEraseCustomMS(unit, 0);
+                                    w->flags |= 2;
+                                }
+                            }
+                        } else if (prm2 == 0xFF) {
+                            prm2 = func_0053D9F8(unit, res->unk10, 0);
+                            if (kind != 0x15) {
+                                if (func_0053D988(res->unk10) == 1) {
+                                    SEF_WeaponDispChange(unit, SES_WEAPON_NO(res->unk10 & 0x7FFF), 1, 1, 1);
+                                    w->flags |= 1;
+                                } else {
+                                    SEF_WeaponEraseCustomMS(unit, 0);
+                                    w->flags |= 2;
+                                }
+                            }
+                            D_005DE7D8[unit].unkC = 0;
+                        }
+                    }
+                    func_0053C930(unit, prm2, prm3, prm4);
+                    D_005E0EA8[unit] = 1;
+                } else {
+                    if (prm2 == 0xFF) {
+                        s32 noHand;
+                        ems = &SES_ENEMY_MS(unit);
+                        noHand = ems->unk22[0].type == 0;
+                        for (j = 0; j < 6; j++) {
+                            if (ems->unk22[j].part == res->unk10) {
+                                break;
+                            }
+                        }
+                        prm2 = j + 0xE - noHand;
+                        D_005DE7D8[unit].unkC = 0;
+                    } else {
+                        prm2 = (prm2 == 0x52) ? 0x14 : prm2;
+                    }
+                    func_0053C930(unit, prm2, prm3, prm4);
+                    D_005E0EA8[unit] = 1;
+                }
+            } else if (waza->unk1B == 0) {
+                if (prm2 == 0x13) {
+                    if ((w->flags & 4) || res->unk174[target][0] == 25000 || D_005E0CE0[target] == 2) {
+                        scale[0] = scale[1] = scale[2] = 1.0f;
+                        color.r = color.g = color.b = color.a = 0xFF;
+                        if (target >= 6) {
+                            scale[0] = scale[1] = scale[2] = SES_ENEMY_MS(target).unk20 / 10.0f;
+                        }
+                        SEF_FuncRgst2(0x38, target, target, 0, scale, (u8 *)&color, 0, 0, 1);
+                        func_00536820(0x13D, 1);
+                    } else {
+                        if (target >= 6 && func_0053D8D8(target) == 2) {
+                            prm2 = motion = 6;
+                        }
+                        func_0053C930(target, prm2, prm3, prm4);
+                        D_005E0EA8[target] = 1;
+                    }
+                } else {
+                    func_0053C930(target, prm2, prm3, prm4);
+                    D_005E0EA8[target] = 1;
+                }
+            } else {
+                delay = 0;
+                if (unit < 6) {
+                    for (i = 6; i < 11; i++) {
+                        if (prm1 == 2) {
+                            u = teki[i - 6];
+                        } else {
+                            u = i;
+                        }
+                        if (u != 0xFF && !(D_005E1C78[u] & 1)) {
+                            motion = prm2;
+                            if (prm2 == 0x13) {
+                                if ((w->flags & 4) || res->unk174[u][0] == 25000) {
+                                    scale[0] = scale[1] = scale[2] = SES_ENEMY_MS(target).unk20 / 10.0f;
+                                    color.r = color.g = color.b = color.a = 0xFF;
+                                    SEF_FuncRgst2(0x38, u, u, 0, scale, (u8 *)&color, 0, delay, prm3);
+                                    func_00536820(0x13D, delay);
+                                    delay += prm4;
+                                } else {
+                                    if (func_0053D8D8(u) == 2) {
+                                        motion = 6;
+                                        /* never used (left over in the original) */
+                                        numKind = GLB_DATA->unk12FB0[GLB_DATA->unk12F60[target - 6].unk0].unk0;
+                                    }
+                                    func_0053C930(u, motion, prm3, delay);
+                                    D_005E0EA8[u] = 1;
+                                    delay += prm4;
+                                }
+                            } else {
+                                func_0053C930(u, prm2, prm3, delay);
+                                D_005E0EA8[u] = 1;
+                                delay += prm4;
+                            }
+                        }
+                    }
+                } else {
+                    for (i = 0; i < 6; i++) {
+                        if (prm1 == 2) {
+                            u = zenei[i];
+                        } else {
+                            u = i;
+                        }
+                        if (u != 0xFF && !(D_005E1C78[u] & 1)) {
+                            if ((u8)(prm2 - 0x12) < 3) {
+                                if ((w->flags & 4) || res->unk174[u][0] == 25000) {
+                                    scale[0] = scale[1] = scale[2] = 1.0f;
+                                    color.r = color.g = color.b = color.a = 0xFF;
+                                    SEF_FuncRgst2(0x38, u, u, 0, scale, (u8 *)&color, 0, delay, prm3);
+                                    func_00536820(0x13D, delay);
+                                    delay += prm4;
+                                } else {
+                                    func_0053C930(u, prm2, prm3, delay);
+                                    D_005E0EA8[u] = 1;
+                                    delay += prm4;
+                                }
+                            } else {
+                                func_0053C930(u, prm2, prm3, delay);
+                                D_005E0EA8[u] = 1;
+                                delay += prm4;
+                            }
+                        }
+                    }
+                }
+            }
+            break;
+
+        case 3: /* effect */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            prm3 = *D_005E0E9C++;
+            prm4 = *D_005E0E9C++;
+            prm5 = *D_005E0E9C++;
+            scale[0] = scale[1] = scale[2] = 1.0f;
+            color.r = color.g = color.b = color.a = 0xFF;
+            if (prm1 == 0) {
+                if ((u8)(prm2 + 0x45) < 6) {
+                    func_00553040(unit, prm2, prm3);
+                } else {
+                    if (prm2 == 0x8D || prm2 == 0x8F || prm2 == 0x91 || prm2 == 0x93 || prm2 == 0x94 || prm2 == 0x95 ||
+                        prm2 == 0x96 || prm2 == 0x98 || prm2 == 0x99 || prm2 == 0x9A || prm2 == 0x9B) {
+                        weapon = &GLB_DATA->unkBFA8[SES_WEAPON_NO(res->unk10 & 0x7FFF)];
+                        if (unit < 6 || func_0053D8D8(unit) != 2) {
+                            tech = res->unk10;
+                            wno = SES_WEAPON_NO(tech & 0x7FFF);
+                            if (tech & 0x8000) {
+                                if (wno - 0xB9 < 0x16U) {
+                                    wno += 0x115;
+                                } else if (wno - 0x17 < 0x16U) {
+                                    wno += 0x1A1;
+                                }
+                            }
+                            SEF_FuncRgst(prm2, unit, unit, wno, 0, prm3, prm4);
+                            if ((weapon->unk1B >= 2 && weapon->unkE - 2 < 2U) || (res->unk10 & 0x7FFF) == 0x20C) {
+                                SEF_FuncRgst(prm2, unit, unit, wno, 1, prm3, prm4);
+                            }
+                        } else {
+                            if (kind == 0x40 || kind == 0x43) {
+                                n = 8;
+                            } else if (kind == 0x3C || kind == 0x3E) {
+                                n = 4;
+                            } else {
+                                n = weapon->unk1B;
+                            }
+                            for (j = 0; j < n; j++) {
+                                SEF_FuncRgst(prm2, unit, unit, SES_WEAPON_NO(res->unk10 & 0x7FFF), j, prm3, prm4);
+                            }
+                        }
+                    } else if (prm2 == 0xB5) {
+                        w->bgEffect = SEF_FuncRgst2(0xB5, unit, unit, 0, scale, (u8 *)&color, 0, prm3, prm4);
+                    } else {
+                        if (unit >= 6 && useScale == 1 && (u8)(prm2 + 0x55) >= 3) {
+                            scale[0] = scale[1] = scale[2] = SES_ENEMY_MS(unit).unk20 / 10.0f;
+                        }
+                        SEF_FuncRgst2(prm2, unit, unit, 0, scale, (u8 *)&color, 0, prm3, prm4);
+                    }
+                }
+            } else if (waza->unk1B == 0) {
+                if (prm2 == 6) {
+                    func_0053E4B0(target, unit, 6, prm5, prm4);
+                } else {
+                    if (target >= 6 && useScale == 1 && (u8)(prm2 + 0x61) >= 4 && prm2 != 0xB1 && prm2 != 0xB4) {
+                        scale[0] = scale[1] = scale[2] = SES_ENEMY_MS(target).unk20 / 10.0f;
+                    }
+                    SEF_FuncRgst2(prm2, target, target, 0, scale, (u8 *)&color, 0, prm3, prm4);
+                }
+            } else {
+                s32 side;
+                delay = prm3;
+                if (kind == 0x27) {
+                    if (unit < 6) side = 0; else side = 1;
+                } else {
+                    if (unit < 6) side = 1; else side = 0;
+                }
+                if (side == 1) {
+                    if (prm2 == 7) {
+                        func_0053EA20(unit, target, 7, prm3, prm4);
+                    } else {
+                        for (i = 6; i < 11; i++) {
+                            if (prm1 == 2) {
+                                u = teki[i - 6];
+                            } else {
+                                u = i;
+                            }
+                            if (u != 0xFF && !(D_005E1C78[u] & 1)) {
+                                if (prm2 == 6) {
+                                    func_0053E4B0(u, u, 6, delay, prm4);
+                                } else {
+                                    if (useScale == 1) {
+                                        scale[0] = scale[1] = scale[2] = SES_ENEMY_MS(u).unk20 / 10.0f;
+                                    }
+                                    SEF_FuncRgst2(prm2, u, u, 0, scale, (u8 *)&color, 0, delay, prm4);
+                                }
+                                delay += prm5;
+                            }
+                        }
+                    }
+                } else if (prm2 == 7) {
+                    func_0053EA20(unit, target, 7, prm3, prm4);
+                } else {
+                    for (i = 0; i < 6; i++) {
+                        if (prm1 == 2) {
+                            u = zenei[i];
+                        } else {
+                            u = i;
+                        }
+                        if (u != 0xFF && !(D_005E1C78[u] & 1)) {
+                            if (prm2 == 6) {
+                                func_0053E4B0(u, u, 6, delay, prm4);
+                            } else {
+                                SEF_FuncRgst2(prm2, u, u, 0, scale, (u8 *)&color, 0, delay, prm4);
+                            }
+                            delay += prm5;
+                        }
+                    }
+                }
+            }
+            break;
+
+        case 4: /* camera */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            if (prm1 == 0) {
+                if (unit < 6) {
+                    SEC_StartEnshutsuCamera(prm2, unit, unit, node->unk6, 0);
+                } else {
+                    SEC_StartEnshutsuCamera(prm2, unit, unit, node->unk6, 0);
+                }
+            } else if (prm1 == 1) {
+                if (waza->unk1B == 0) {
+                    if (target < 6) {
+                        SEC_StartEnshutsuCamera(prm2, target, target, node->unk6, 0);
+                    } else {
+                        SEC_StartEnshutsuCamera(prm2, target, target, node->unk6, 0);
+                    }
+                } else if (unit < 6) {
+                    SEC_StartEnshutsuCamera(prm2, target, 0xC, node->unk6, 0);
+                } else {
+                    SEC_StartEnshutsuCamera(prm2, target, 0xB, node->unk6, 0);
+                }
+            } else if (prm1 == 3) {
+                if (unit < 6) {
+                    SEC_StartEnshutsuCamera(prm2, unit, 0xB, node->unk6, 0);
+                } else {
+                    SEC_StartEnshutsuCamera(prm2, unit, 0xC, node->unk6, 0);
+                }
+            }
+            break;
+
+        case 5: /* hide units */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            if (prm1 == 6) {
+                if (unit < 6) {
+                    for (i = 0; i < 6; i++) {
+                        eff = &D_005DE7D8[i];
+                        entry = &D_005DF058[i];
+                        body = B3D_GetModel(entry->modelID);
+                        body->unkE = (u16)body->unkE & 0xFFFE;
+                        shadow = B3D_GetModel(D_005DEFB8[i]);
+                        shadow->unkE = (u16)shadow->unkE & 0xFFFE;
+                        SEF_WeaponEraseCustomMS(i, 0);
+                        func_0053EB28(i, 2);
+                        SES_DELETE_UNIT_EFFECTS(eff);
+                    }
+                } else {
+                    for (i = 6; i < 11; i++) {
+                        if (!(D_005E1C78[i] & 1) || (D_005E1C78[i] & 2)) {
+                            eff = &D_005DE7D8[i];
+                            entry = &D_005DF058[i];
+                            body = B3D_GetModel(entry->modelID);
+                            body->unkE = (u16)body->unkE & 0xFFFE;
+                            shadow = B3D_GetModel(D_005DEFB8[i]);
+                            shadow->unkE = (u16)shadow->unkE & 0xFFFE;
+                            SEF_WeaponEraseCustomMS(i, 0);
+                            func_0053EB28(i, 2);
+                            SES_DELETE_UNIT_EFFECTS(eff);
+                        }
+                    }
+                }
+            } else if (prm1 == 0) {
+                eff = &D_005DE7D8[unit];
+                entry = &D_005DF058[unit];
+                body = B3D_GetModel(entry->modelID);
+                body->unkE = (u16)body->unkE & 0xFFFE;
+                shadow = B3D_GetModel(D_005DEFB8[unit]);
+                shadow->unkE = (u16)shadow->unkE & 0xFFFE;
+                if (w->flags & 1) {
+                    SEF_WeaponEraseCustomMS(unit, 1);
+                } else {
+                    SEF_WeaponEraseCustomMS(unit, 0);
+                }
+                func_0053EB28(unit, 2);
+                SES_DELETE_UNIT_EFFECTS(eff);
+            } else if (waza->unk1B == 0) {
+                eff = &D_005DE7D8[target];
+                entry = &D_005DF058[target];
+                body = B3D_GetModel(entry->modelID);
+                body->unkE = (u16)body->unkE & 0xFFFE;
+                shadow = B3D_GetModel(D_005DEFB8[target]);
+                shadow->unkE = (u16)shadow->unkE & 0xFFFE;
+                SEF_WeaponEraseCustomMS(target, 0);
+                func_0053EB28(target, 2);
+                SES_DELETE_UNIT_EFFECTS(eff);
+            } else if (unit < 6) {
+                for (i = 6; i < 11; i++) {
+                    if (!(D_005E1C78[i] & 1) || (D_005E1C78[i] & 2)) {
+                        eff = &D_005DE7D8[i];
+                        entry = &D_005DF058[i];
+                        body = B3D_GetModel(entry->modelID);
+                        body->unkE = (u16)body->unkE & 0xFFFE;
+                        shadow = B3D_GetModel(D_005DEFB8[i]);
+                        shadow->unkE = (u16)shadow->unkE & 0xFFFE;
+                        SEF_WeaponEraseCustomMS(i, 0);
+                        func_0053EB28(i, 2);
+                        SES_DELETE_UNIT_EFFECTS(eff);
+                    }
+                }
+            } else {
+                for (i = 0; i < 6; i++) {
+                    entry = &D_005DF058[i];
+                        if (entry->modelID != 0xFFFFFFFF) {
+                        eff = &D_005DE7D8[i];
+                        body = B3D_GetModel(entry->modelID);
+                        body->unkE = (u16)body->unkE & 0xFFFE;
+                        shadow = B3D_GetModel(D_005DEFB8[i]);
+                        shadow->unkE = (u16)shadow->unkE & 0xFFFE;
+                        SEF_WeaponEraseCustomMS(i, 0);
+                        func_0053EB28(i, 2);
+                        SES_DELETE_UNIT_EFFECTS(eff);
+                    }
+                }
+            }
+            break;
+
+        case 6: /* show units */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            if (prm1 == 0) {
+                eff = &D_005DE7D8[unit];
+                entry = &D_005DF058[unit];
+                body = B3D_GetModel(entry->modelID);
+                body->unkE |= 1;
+                shadow = B3D_GetModel(D_005DEFB8[unit]);
+                shadow->unkE |= 1;
+                if (w->flags & 1) {
+                    if (func_0053D988(res->unk10) == 1) {
+                        SEF_WeaponDispChange(unit, SES_WEAPON_NO(res->unk10 & 0x7FFF), 1, 1, 1);
+                        w->flags |= 1;
+                    }
+                } else if (unit < 6) {
+                    for (j = 0; j < 6; j++) {
+                        if (SES_PLAYER_MS(unit).unk22[j].type == 0) {
+                            SEF_WeaponDispChange(unit, SES_WEAPON_NO(SES_PLAYER_MS(unit).unk22[j].part), 1, 0, 1);
+                            break;
+                        }
+                    }
+                } else if (func_0053D8D8(unit) != 2) {
+                    for (j = 0; j < 6; j++) {
+                        if (SES_ENEMY_MS(unit).unk22[j].type == 0) {
+                            SEF_WeaponDispChange(unit, SES_WEAPON_NO(SES_ENEMY_MS(unit).unk22[j].part), 1, 0, 1);
+                            break;
+                        }
+                    }
+                }
+                if (unit < 6) {
+                    if (D_005E1C78[unit] & 1) {
+                        func_0053EB28(unit, 0);
+                    } else {
+                        func_0053EB28(unit, 1);
+                    }
+                } else if (!(D_005E1C78[unit] & 1) || func_0053D8D8(unit) != 0) {
+                    func_0053EB28(unit, 1);
+                } else if ((D_005E1C78[unit] & 2) && func_0053D8D8(unit) == 0) {
+                    func_0053EB28(unit, 0);
+                }
+                SES_RGST_UNIT_EFFECTS(eff, unit);
+            } else if (waza->unk1B == 0) {
+                eff = &D_005DE7D8[target];
+                entry = &D_005DF058[target];
+                body = B3D_GetModel(entry->modelID);
+                body->unkE |= 1;
+                shadow = B3D_GetModel(D_005DEFB8[target]);
+                shadow->unkE |= 1;
+                if (target < 6) {
+                    for (j = 0; j < 6; j++) {
+                        if (SES_PLAYER_MS(target).unk22[j].type == 0) {
+                            SEF_WeaponDispChange(target, SES_WEAPON_NO(SES_PLAYER_MS(target).unk22[j].part), 1, 0, 1);
+                            break;
+                        }
+                    }
+                } else if (func_0053D8D8(target) != 2) {
+                    for (j = 0; j < 6; j++) {
+                        if (SES_ENEMY_MS(target).unk22[j].type == 0) {
+                            SEF_WeaponDispChange(target, SES_WEAPON_NO(SES_ENEMY_MS(target).unk22[j].part), 1, 0, 1);
+                            break;
+                        }
+                    }
+                }
+                if (target < 6) {
+                    if (D_005E1C78[target] & 1) {
+                        func_0053EB28(target, 0);
+                    } else {
+                        func_0053EB28(target, 1);
+                    }
+                } else if (!(D_005E1C78[target] & 1) || func_0053D8D8(target) != 0) {
+                    func_0053EB28(target, 1);
+                } else if ((D_005E1C78[target] & 2) && func_0053D8D8(target) == 0) {
+                    func_0053EB28(target, 0);
+                }
+                SES_RGST_UNIT_EFFECTS(eff, target);
+            } else if (unit < 6) {
+                for (i = 6; i < 11; i++) {
+                    if (!(D_005E1C78[i] & 1) || (D_005E1C78[i] & 2)) {
+                        eff = &D_005DE7D8[i];
+                        entry = &D_005DF058[i];
+                        body = B3D_GetModel(entry->modelID);
+                        body->unkE |= 1;
+                        shadow = B3D_GetModel(D_005DEFB8[i]);
+                        shadow->unkE |= 1;
+                        if (func_0053D8D8(i) != 2) {
+                            for (j = 0; j < 6; j++) {
+                                if (SES_ENEMY_MS(i).unk22[j].type == 0) {
+                                    SEF_WeaponDispChange(i, SES_WEAPON_NO(SES_ENEMY_MS(i).unk22[j].part), 1, 0, 1);
+                                    break;
+                                }
+                            }
+                        }
+                        if (!(D_005E1C78[i] & 1) || func_0053D8D8(i) != 0) {
+                            func_0053EB28(i, 1);
+                        } else if ((D_005E1C78[i] & 2) && func_0053D8D8(i) == 0) {
+                            func_0053EB28(i, 0);
+                        }
+                        SES_RGST_UNIT_EFFECTS(eff, i);
+                    }
+                }
+            } else {
+                for (i = 0; i < 6; i++) {
+                    entry = &D_005DF058[i];
+                        if (entry->modelID != 0xFFFFFFFF) {
+                        eff = &D_005DE7D8[i];
+                        body = B3D_GetModel(entry->modelID);
+                        body->unkE |= 1;
+                        shadow = B3D_GetModel(D_005DEFB8[i]);
+                        shadow->unkE |= 1;
+                        for (j = 0; j < 6; j++) {
+                            if (SES_PLAYER_MS(i).unk22[j].type == 0) {
+                                SEF_WeaponDispChange(i, SES_WEAPON_NO(SES_PLAYER_MS(i).unk22[j].part), 1, 0, 1);
+                                break;
+                            }
+                        }
+                        if (D_005E1C78[i] & 1) {
+                            func_0053EB28(i, 0);
+                        } else {
+                            func_0053EB28(i, 1);
+                        }
+                        SES_RGST_UNIT_EFFECTS(eff, i);
+                    }
+                }
+            }
+            break;
+
+        case 7: /* sound */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            prm3 = *D_005E0E9C++;
+            if (prm1 == 0) {
+                seKind = (unit >= 6 && kind >= 0x31) ? D_00595DC0[kind - 0x31] : kind;
+                if (unit < 6) {
+                    se = D_00595E90[seKind];
+                } else {
+                    se = D_00595F70[seKind];
+                }
+                if (D_005E0EB8[0].id == se && D_005E0EB8[0].owner == unit) {
+                    if (SNDDRV_RegistSndData_USR(D_005E0EB8[0].id, 0, 0) == 0) {
+                        SNDDRV_StartSound(D_005E0EB8[0].id);
+                    } else {
+                        D_005E0E9C -= 4;
+                        goto wait;
+                    }
+                } else if (D_005E0EB8[1].id == se && D_005E0EB8[1].owner == unit) {
+                    if (SNDDRV_RegistSndData_USR(D_005E0EB8[1].id, 0, 0) == 0) {
+                        SNDDRV_StartSound(D_005E0EB8[1].id);
+                    } else {
+                        D_005E0E9C -= 4;
+                        goto wait;
+                    }
+                }
+            } else {
+                func_00536820(prm2 + 0xFC, prm3);
+            }
+            break;
+
+        case 8: /* model light color */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            prm3 = *D_005E0E9C++;
+            prm4 = *D_005E0E9C++;
+            SEB_SetModelLightColor(prm1, prm2, prm3, prm4);
+            break;
+
+        case 9: /* model light fade */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            prm3 = *D_005E0E9C++;
+            prm4 = *D_005E0E9C++;
+            prm5 = *D_005E0E9C++;
+            color = SEB_GetModelLightColor();
+            w->modelCol[0] = color.r;
+            w->modelCol[1] = color.g;
+            w->modelCol[2] = color.b;
+            w->modelCol[3] = color.a;
+            w->modelStep[0] = (prm1 - w->modelCol[0]) / prm5;
+            w->modelStep[1] = (prm2 - w->modelCol[1]) / prm5;
+            w->modelStep[2] = (prm3 - w->modelCol[2]) / prm5;
+            w->modelStep[3] = (prm4 - w->modelCol[3]) / prm5;
+            w->modelFrame = prm5;
+            break;
+
+        case 10: /* model light fade back */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            color = SEB_GetModelLightColor();
+            w->modelCol[0] = color.r;
+            w->modelCol[1] = color.g;
+            w->modelCol[2] = color.b;
+            w->modelCol[3] = color.a;
+            w->modelStep[0] = (w->modelLight.r - w->modelCol[0]) / prm1;
+            w->modelStep[1] = (w->modelLight.g - w->modelCol[1]) / prm1;
+            w->modelStep[2] = (w->modelLight.b - w->modelCol[2]) / prm1;
+            w->modelStep[3] = (w->modelLight.a - w->modelCol[3]) / prm1;
+            w->modelFrame = prm1;
+            break;
+
+        case 11: /* background light fade */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            prm3 = *D_005E0E9C++;
+            prm4 = *D_005E0E9C++;
+            prm5 = *D_005E0E9C++;
+            color = SEB_GetBgLightColor();
+            w->bgColor[0] = color.r;
+            w->bgColor[1] = color.g;
+            w->bgColor[2] = color.b;
+            w->bgColor[3] = color.a;
+            w->bgStep[0] = (prm1 - w->bgColor[0]) / prm5;
+            w->bgStep[1] = (prm2 - w->bgColor[1]) / prm5;
+            w->bgStep[2] = (prm3 - w->bgColor[2]) / prm5;
+            w->bgStep[3] = (prm4 - w->bgColor[3]) / prm5;
+            w->bgFrames = prm5;
+            break;
+
+        case 12: /* background light fade back */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            color = SEB_GetBgLightColor();
+            w->bgColor[0] = color.r;
+            w->bgColor[1] = color.g;
+            w->bgColor[2] = color.b;
+            w->bgColor[3] = color.a;
+            w->bgStep[0] = (w->bgTarget.r - w->bgColor[0]) / prm1;
+            w->bgStep[1] = (w->bgTarget.g - w->bgColor[1]) / prm1;
+            w->bgStep[2] = (w->bgTarget.b - w->bgColor[2]) / prm1;
+            w->bgStep[3] = (w->bgTarget.a - w->bgColor[3]) / prm1;
+            w->bgFrames = prm1;
+            break;
+
+        case 13: /* blur start */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            SWEF_BlurStart(prm1);
+            break;
+
+        case 14: /* blur stop, waits until it is gone */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            if (SWEF_BlurStop(prm1) == 0) {
+                D_005E0E9C -= 2;
+                goto wait;
+            }
+            break;
+
+        case 15: /* damage numbers and status */
+            {
+            s32 nextDelay;   /* delay of the next unit's numbers */
+            count = 0;
+            total = 0;
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            if (prm1 == 4) {
+                dk = &D_0059C6E2[kind];
+                SEF_DamageNumDisp(unit, dk->kind[w->damageNo], 0, 0xB, 0);
+                if (dk->flag == 1) {
+                    mask = 1;
+                    nt = 0;
+                    line = 0;
+                    for (bitNo = 0; bitNo < 32; bitNo++, mask <<= 1) {
+                        if (res->unk3C[unit] & mask) {
+                            if (bitNo < 21) {
+                                msList[line++] = D_005960A0[bitNo];
+                            } else {
+                                charaList[nt++] = D_005960A0[bitNo];
+                            }
+                        }
+                    }
+                    msList[line] = charaList[nt] = -1;
+                    if (unit < 6) {
+                        SNTZENEIW_SetMSStatus(unit, msList);
+                        SNTSTW_SetMSStatus(unit, msList);
+                        SNTZENEIW_SetCharaStatus(unit, charaList);
+                    } else {
+                        SNTANALYSEW_SetMSStatus(unit, msList);
+                        SNTANALYSEW_SetCharaStatus(unit, charaList);
+                    }
+                }
+                w->damageNo++;
+            } else if (prm1 == 5) {
+                dk = &D_0059C6E2[kind];
+                SEF_DamageNumDisp(target, dk->kind[w->damageNo], 0, 1, 0);
+                if (dk->flag == 1) {
+                    mask = 1;
+                    nt = 0;
+                    line = 0;
+                    for (bitNo = 0; bitNo < 32; bitNo++, mask <<= 1) {
+                        if (res->unk3C[target] & mask) {
+                            if (bitNo < 21) {
+                                msList[line++] = D_005960A0[bitNo];
+                            } else {
+                                charaList[nt++] = D_005960A0[bitNo];
+                            }
+                        }
+                    }
+                    msList[line] = charaList[nt] = -1;
+                    if (target < 6) {
+                        SNTZENEIW_SetMSStatus(target, msList);
+                        SNTSTW_SetMSStatus(target, msList);
+                        SNTZENEIW_SetCharaStatus(target, charaList);
+                    } else {
+                        SNTANALYSEW_SetMSStatus(target, msList);
+                        SNTANALYSEW_SetCharaStatus(target, charaList);
+                    }
+                }
+                w->damageNo++;
+            } else if (prm1 == 0) {
+                s32 (*dmgTbl)[12];
+                /* damage to the acting unit itself */
+                if (w->flags & 4) {
+                    SEF_DamageNumDisp(unit, 1, 0, delay, 0);
+                } else if (dmgTbl = res->unk174, dmg = dmgTbl[unit], *dmg == 10000) {
+                    SEF_DamageNumDisp(unit, 4, 0, delay, 0);
+                } else if (*dmg == 20000) {
+                    SEF_DamageNumDisp(unit, 2, 0, delay, 0);
+                } else if (D_005E0CE0[unit] == 2) {
+                    SEF_DamageNumDisp(unit, 1, 0, delay, 0);
+                } else {
+                    if (res->hit[unit][0] == 0xE || res->hit[unit][0] == 0x13) {
+                        count = 1;
+                        SEF_DamageNumDisp(target, 0, *dmg, delay, 0);
+                        total = *dmg;
+                    } else {
+                        count = 1;
+                        numKind = 0x4000;
+                        if (res->unkA38[unit][0] != 0) {
+                            numKind = 0x12;
+                        }
+                        SEF_DamageNumDisp(unit, numKind, *dmg, delay, 0);
+                        total = *dmg;
+                    }
+                }
+                delay = 10;
+                mask = 1;
+                line = 0;
+                for (bitNo = 0; bitNo < 32; bitNo++, mask <<= 1) {
+                    if (res->unk828[unit][0] & mask) {
+                        SES_STATUS_KIND(numKind, mask);
+                        if (numKind != 0) {
+                            numKind |= 0x8000;
+                            SEF_DamageNumDisp(target, numKind, 0, delay, line);
+                            delay += 2;
+                            line++;
+                        }
+                    }
+                }
+                if (unit < 6) {
+                    SNTZENEIW_ChangeHP(unit, res->hp[target][0]);
+                } else {
+                    SNTANALYSEW_SetEnemyHP(unit, res->hp[target][0]);
+                }
+            } else {
+                delay = prm2 + 1;
+                if (waza->unk1B == 0) {
+                    s32 (*dmgTbl)[12];
+                    if ((w->flags & 4) || (dmgTbl = res->unk174, dmg = dmgTbl[target], *dmg == 25000)) {
+                        SEF_DamageNumDisp(target, 1, 0, delay, 0);
+                    } else {
+                        if (*dmg == 10000) {
+                            SEF_DamageNumDisp(target, 4, 0, delay, 0);
+                        } else if (*dmg == 20000) {
+                            SEF_DamageNumDisp(target, 2, 0, delay, 0);
+                        } else if (D_005E0CE0[target] == 2) {
+                            SEF_DamageNumDisp(target, 1, 0, delay, 0);
+                        } else {
+                            if (res->hit[target][0] == 0xE || res->hit[target][0] == 0x13) {
+                                count = 1;
+                                SEF_DamageNumDisp(target, 0, *dmg, delay, 0);
+                                total = *dmg;
+                            } else {
+                                count = 1;
+                                numKind = 0x4000;
+                                if (res->unkA38[target][0] != 0) {
+                                    numKind = 0x12;
+                                }
+                                SEF_DamageNumDisp(target, numKind, *dmg, delay, 0);
+                                total = *dmg;
+                            }
+                        }
+                    }
+                    delay = 10;
+                    mask = 1;
+                    line = 0;
+                    for (bitNo = 0; bitNo < 32; bitNo++, mask <<= 1) {
+                        if (res->unk828[target][0] & mask) {
+                            SES_STATUS_KIND(numKind, mask);
+                            if (numKind != 0) {
+                                numKind |= 0x8000;
+                                SEF_DamageNumDisp(target, numKind, 0, delay, line);
+                                delay += 2;
+                                line++;
+                            }
+                        }
+                    }
+                    if (target < 6) {
+                        SNTZENEIW_ChangeHP(target, res->hp[target][0]);
+                    } else {
+                        SNTANALYSEW_SetEnemyHP(target, res->hp[target][0]);
+                    }
+                    mask = 1;
+                    nt = 0;
+                    line = 0;
+                    for (bitNo = 0; bitNo < 32; bitNo++, mask <<= 1) {
+                        if (res->unk3C[target] & mask) {
+                            if (bitNo < 21) {
+                                msList[line++] = D_005960A0[bitNo];
+                            } else {
+                                charaList[nt++] = D_005960A0[bitNo];
+                            }
+                        }
+                    }
+                    msList[line] = charaList[nt] = -1;
+                    if (target < 6) {
+                        SNTZENEIW_SetMSStatus(target, msList);
+                        SNTSTW_SetMSStatus(target, msList);
+                        SNTZENEIW_SetCharaStatus(target, charaList);
+                    } else {
+                        SNTANALYSEW_SetMSStatus(target, msList);
+                        SNTANALYSEW_SetCharaStatus(target, charaList);
+                    }
+                    if (res->unk828[target][0] != 0) {
+                        eff = &D_005DE7D8[target];
+                        if (res->unk828[target][0] & 1) {
+                            eff->effect[0] = SEF_FuncRgst(0x1E, target, target, 0, 0, 0, -1);
+                            eff->flags |= 1;
+                        }
+                        if (res->unk828[target][0] & 4) {
+                            eff->effect[1] = SEF_FuncRgst(0x1F, target, target, 0, 0, 0, -1);
+                            eff->flags |= 2;
+                            D_005E0CE0[target] = 0;
+                            if (eff->flags & 4) {
+                                if (eff->effect[2] != 0xFF) {
+                                    SEF_FuncDelete(eff->effect[2]);
+                                    eff->effect[2] = 0xFF;
+                                }
+                            }
+                        }
+                        if (res->unk828[target][0] & 2) {
+                            eff->flags |= 4;
+                            if (eff->effect[1] == 0xFF && !(eff->flags & 2)) {
+                                eff->effect[2] = SEF_FuncRgst(0x20, target, target, 0, 0, 0, -1);
+                            }
+                        }
+                        if (res->unk828[target][0] & 0x800000) {
+                            eff->flags |= 8;
+                            D_005E0CE0[target] = 0;
+                        }
+                    }
+                } else {
+                    delay = 1;
+                    if (unit < 6) {
+                        for (i = 6; i < 11; i++) {
+                            if (prm1 == 2) {
+                                u = teki[i - 6];
+                            } else {
+                                u = i;
+                            }
+                            if (u != 0xFF && !(D_005E1C78[u] & 1)) {
+                                s32 (*dmgTbl)[12];
+                                if ((w->flags & 4) || (dmgTbl = res->unk174, unitDmg = dmgTbl[u], *unitDmg == 25000)) {
+                                    SEF_DamageNumDisp(u, 1, 0, delay, 0);
+                                } else {
+                                    if (*unitDmg == 10000) {
+                                        SEF_DamageNumDisp(u, 4, 0, delay, 0);
+                                    } else if (*unitDmg == 20000) {
+                                        SEF_DamageNumDisp(u, 2, 0, delay, 0);
+                                    } else if (D_005E0CE0[u] == 2) {
+                                        SEF_DamageNumDisp(u, 1, 0, delay, 0);
+                                    } else {
+                                        if (res->hit[u][0] == 0xE || res->hit[u][0] == 0x13) {
+                                            count++;
+                                            SEF_DamageNumDisp(u, 0, *unitDmg, 0, 0);
+                                            total += *unitDmg;
+                                        } else {
+                                            count++;
+                                            numKind = 0x4000;
+                                            if (res->unkA38[u][0] != 0) {
+                                                numKind = 0x12;
+                                            }
+                                            SEF_DamageNumDisp(u, numKind, *unitDmg, delay, 0);
+                                            total += *unitDmg;
+                                        }
+                                    }
+                                }
+                                delay = 10;
+                                mask = 1;
+                                line = 0;
+                                for (bitNo = 0; bitNo < 32; bitNo++, mask <<= 1) {
+                                    if (res->unk828[u][0] & mask) {
+                                        SES_STATUS_KIND(numKind, mask);
+                                        if (numKind != 0) {
+                                            numKind |= 0x8000;
+                                            SEF_DamageNumDisp(u, numKind, 0, delay, line);
+                                            delay += 2;
+                                            line++;
+                                        }
+                                    }
+                                }
+                                nextDelay = delay + prm2;
+                                SNTANALYSEW_SetEnemyHP(u, res->hp[u][0]);
+                                mask = 1;
+                                nt = 0;
+                                line = 0;
+                                for (bitNo = 0; bitNo < 32; bitNo++, mask <<= 1) {
+                                    if (res->unk3C[u] & mask) {
+                                        if (bitNo < 21) {
+                                            msList[line++] = D_005960A0[bitNo];
+                                        } else {
+                                            charaList[nt++] = D_005960A0[bitNo];
+                                        }
+                                    }
+                                }
+                                msList[line] = charaList[nt] = -1;
+                                SNTANALYSEW_SetMSStatus(u, msList);
+                                SNTANALYSEW_SetCharaStatus(u, charaList);
+                                if (res->unk828[u][0] != 0) {
+                                    eff = &D_005DE7D8[u];
+                                    if (res->unk828[u][0] & 1) {
+                                        eff->effect[0] = SEF_FuncRgst(0x1E, u, u, 0, 0, 0, -1);
+                                        eff->flags |= 1;
+                                    }
+                                    if (res->unk828[u][0] & 4) {
+                                        eff->effect[1] = SEF_FuncRgst(0x1F, u, u, 0, 0, 0, -1);
+                                        eff->flags |= 2;
+                                        D_005E0CE0[u] = 0;
+                                        if (eff->flags & 4) {
+                                            if (eff->effect[2] != 0xFF) {
+                                                SEF_FuncDelete(eff->effect[2]);
+                                                eff->effect[2] = 0xFF;
+                                            }
+                                        }
+                                    }
+                                    if (res->unk828[u][0] & 2) {
+                                        eff->flags |= 4;
+                                        if (eff->effect[1] == 0xFF && !(eff->flags & 2)) {
+                                            eff->effect[2] = SEF_FuncRgst(0x20, u, u, 0, 0, 0, -1);
+                                        }
+                                    }
+                                    if (res->unk828[u][0] & 0x800000) {
+                                        eff->flags |= 8;
+                                        D_005E0CE0[u] = 0;
+                                    }
+                                }
+                                delay = nextDelay;
+                            }
+                        }
+                    } else {
+                        for (i = 0; i < 6; i++) {
+                            if (prm1 == 2) {
+                                u = zenei[i];
+                            } else {
+                                u = i;
+                            }
+                            if (u != 0xFF && !(D_005E1C78[u] & 1)) {
+                                s32 (*dmgTbl)[12];
+                                if ((w->flags & 4) || (dmgTbl = res->unk174, unitDmg = dmgTbl[u], *unitDmg == 25000)) {
+                                    SEF_DamageNumDisp(u, 1, 0, delay, 0);
+                                } else {
+                                    if (*unitDmg == 10000) {
+                                        SEF_DamageNumDisp(u, 4, 0, delay, 0);
+                                    } else if (*unitDmg == 20000) {
+                                        SEF_DamageNumDisp(u, 2, 0, delay, 0);
+                                    } else if (D_005E0CE0[u] == 2) {
+                                        SEF_DamageNumDisp(u, 1, 0, delay, 0);
+                                    } else {
+                                        if (res->hit[u][0] == 0xE || res->hit[u][0] == 0x13) {
+                                            count++;
+                                            SEF_DamageNumDisp(u, 0, *unitDmg, 0, 0);
+                                            total += *unitDmg;
+                                        } else {
+                                            count++;
+                                            numKind = 0x4000;
+                                            if (res->unkA38[u][0] != 0) {
+                                                numKind = 0x12;
+                                            }
+                                            SEF_DamageNumDisp(u, numKind, *unitDmg, delay, 0);
+                                            total += *unitDmg;
+                                        }
+                                    }
+                                }
+                                delay = 10;
+                                mask = 1;
+                                line = 0;
+                                for (bitNo = 0; bitNo < 32; bitNo++, mask <<= 1) {
+                                    if (res->unk828[u][0] & mask) {
+                                        SES_STATUS_KIND(numKind, mask);
+                                        if (numKind != 0) {
+                                            numKind |= 0x8000;
+                                            SEF_DamageNumDisp(u, numKind, 0, delay, line);
+                                            delay += 2;
+                                            line++;
+                                        }
+                                    }
+                                }
+                                nextDelay = delay + prm2;
+                                SNTZENEIW_ChangeHP(u, res->hp[u][0]);
+                                mask = 1;
+                                nt = 0;
+                                line = 0;
+                                for (bitNo = 0; bitNo < 32; bitNo++, mask <<= 1) {
+                                    if (res->unk3C[u] & mask) {
+                                        if (bitNo < 21) {
+                                            msList[line++] = D_005960A0[bitNo];
+                                        } else {
+                                            charaList[nt++] = D_005960A0[bitNo];
+                                        }
+                                    }
+                                }
+                                msList[line] = charaList[nt] = -1;
+                                SNTZENEIW_SetMSStatus(u, msList);
+                                SNTSTW_SetMSStatus(u, msList);
+                                SNTZENEIW_SetCharaStatus(u, charaList);
+                                if (res->unk828[u][0] != 0) {
+                                    eff = &D_005DE7D8[u];
+                                    if (res->unk828[u][0] & 1) {
+                                        eff->effect[0] = SEF_FuncRgst(0x1E, u, u, 0, 0, 0, -1);
+                                        eff->flags |= 1;
+                                    }
+                                    if (res->unk828[u][0] & 4) {
+                                        eff->effect[1] = SEF_FuncRgst(0x1F, u, u, 0, 0, 0, -1);
+                                        eff->flags |= 2;
+                                        D_005E0CE0[u] = 0;
+                                        if (eff->flags & 4) {
+                                            if (eff->effect[2] != 0xFF) {
+                                                SEF_FuncDelete(eff->effect[2]);
+                                                eff->effect[2] = 0xFF;
+                                            }
+                                        }
+                                    }
+                                    if (res->unk828[u][0] & 2) {
+                                        eff->flags |= 4;
+                                        if (eff->effect[1] == 0xFF && !(eff->flags & 2)) {
+                                            eff->effect[2] = SEF_FuncRgst(0x20, u, u, 0, 0, 0, -1);
+                                        }
+                                    }
+                                    if (res->unk828[u][0] & 0x800000) {
+                                        eff->flags |= 8;
+                                        D_005E0CE0[u] = 0;
+                                    }
+                                }
+                                delay = nextDelay;
+                            }
+                        }
+                    }
+                }
+            }
+            if (count == 1) {
+                INFOW_Open(-1, NULL);
+                INFOW_SetDamageMessage(0, total);
+            } else if (count >= 2) {
+                INFOW_Open(-1, NULL);
+                INFOW_SetDamageMessage(1, total / count);
+            }
+            }
+            break;
+
+        case 16: /* move units */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            prm3 = *D_005E0E9C++;
+            prm4 = *D_005E0E9C++;
+            prm5 = *D_005E0E9C++;
+            if (prm1 == 0) {
+                for (k = 0; k < 11; k++) {
+                    if (w->moveUnit[k] == 0xFF) {
+                        break;
+                    }
+                }
+                w->moveStep[k].x = prm2 / (f32)prm5;
+                w->moveStep[k].y = prm3 / (f32)prm5;
+                if (unit < 6) {
+                    w->moveStep[k].z = prm4 / (f32)prm5;
+                } else {
+                    w->moveStep[k].z = -(f32)prm4 / (f32)prm5;
+                }
+                w->moveUnit[k] = unit;
+                w->moveFrame[k] = prm5;
+            } else if (waza->unk1B == 0) {
+                for (k = 0; k < 11; k++) {
+                    if (w->moveUnit[k] == 0xFF) {
+                        break;
+                    }
+                }
+                w->moveStep[k].x = prm2 / (f32)prm5;
+                w->moveStep[k].y = prm3 / (f32)prm5;
+                if (unit < 6) {
+                    w->moveStep[k].z = -(f32)prm4 / (f32)prm5;
+                } else {
+                    w->moveStep[k].z = prm4 / (f32)prm5;
+                }
+                w->moveUnit[k] = target;
+                w->moveFrame[k] = prm5;
+            } else if (unit < 6) {
+                for (i = 6; i < 11; i++) {
+                    if (!(D_005E1C78[i] & 1)) {
+                        for (k = 0; k < 11; k++) {
+                            if (w->moveUnit[k] == 0xFF) {
+                                break;
+                            }
+                        }
+                        w->moveStep[k].x = prm2 / (f32)prm5;
+                        w->moveStep[k].y = prm3 / (f32)prm5;
+                        w->moveStep[k].z = -(f32)prm4 / (f32)prm5;
+                        w->moveUnit[k] = target;
+                        w->moveFrame[k] = prm5;
+                    }
+                }
+            } else {
+                for (i = 0; i < 6; i++) {
+                    if (!(D_005E1C78[i] & 1)) {
+                        for (k = 0; k < 11; k++) {
+                            if (w->moveUnit[k] == 0xFF) {
+                                break;
+                            }
+                        }
+                        w->moveStep[k].x = prm2 / (f32)prm5;
+                        w->moveStep[k].y = prm3 / (f32)prm5;
+                        w->moveStep[k].z = prm4 / (f32)prm5;
+                        w->moveUnit[k] = target;
+                        w->moveFrame[k] = prm5;
+                    }
+                }
+            }
+            break;
+
+        case 17: /* weapon effect */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            prm3 = *D_005E0E9C++;
+            prm4 = *D_005E0E9C++;
+            prm5 = *D_005E0E9C++;
+            func_0053DC70(prm2, unit, res->unk10, prm3, prm4, prm5);
+            break;
+
+        case 18: /* play speed */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            if (prm2 == 100) {
+                speed = 1.0f;
+            } else if (prm2 == 50) {
+                speed = 0.5f;
+            }
+            if (prm1 & 1) {
+                sesPlaySpeed = speed;
+            }
+            if (prm1 & 2) {
+                SEC_SetCameraAnimSpeed(speed);
+            }
+            break;
+
+        case 19: /* model node display */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            prm3 = *D_005E0E9C++;
+            if (prm1 == 0) {
+                B3D_ModelSetNodeDisp(D_005DF058[unit].modelID, prm3, prm2);
+            } else if (waza->unk1B == 0) {
+                B3D_ModelSetNodeDisp(D_005DF058[target].modelID, prm3, prm2);
+            } else if (unit < 6) {
+                for (i = 6; i < 11; i++) {
+                    if (!(D_005E1C78[i] & 1)) {
+                        B3D_ModelSetNodeDisp(D_005DF058[i].modelID, prm3, prm2);
+                    }
+                }
+            } else {
+                for (i = 0; i < 6; i++) {
+                    if (!(D_005E1C78[i] & 1)) {
+                        B3D_ModelSetNodeDisp(D_005DF058[i].modelID, prm3, prm2);
+                    }
+                }
+            }
+            break;
+
+        case 20: /* motion hold */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            if (prm1 == 0) {
+                func_0053D890(unit, prm2);
+                if (prm2 == 1) {
+                    w->hold[unit] = prm2;
+                } else {
+                    w->hold[unit] = 0;
+                }
+            } else if (waza->unk1B == 0) {
+                if (unit < 6) {
+                    func_0053D890(target, prm2);
+                    if (prm2 == 1) {
+                        w->hold[target] = prm2;
+                    } else {
+                        w->hold[target] = 0;
+                    }
+                } else {
+                    func_0053D890(unit, prm2);
+                    if (prm2 == 1) {
+                        w->hold[unit] = prm2;
+                    } else {
+                        w->hold[unit] = 0;
+                    }
+                }
+            } else if (unit < 6) {
+                for (i = 6; i < 11; i++) {
+                    if (!(D_005E1C78[i] & 1)) {
+                        func_0053D890(i, prm2);
+                        if (prm2 == 1) {
+                            w->hold[i] = prm2;
+                        } else {
+                            w->hold[i] = 0;
+                        }
+                    }
+                }
+            } else {
+                for (i = 0; i < 6; i++) {
+                    if (!(D_005E1C78[i] & 1)) {
+                        func_0053D890(i, prm2);
+                        if (prm2 == 1) {
+                            w->hold[i] = prm2;
+                        } else {
+                            w->hold[i] = 0;
+                        }
+                    }
+                }
+            }
+            break;
+
+        case 21: /* motion step */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            prm2 = *D_005E0E9C++;
+            prm3 = *D_005E0E9C++;
+            prm4 = *D_005E0E9C++;
+            prm5 = *D_005E0E9C++;
+            prm6 = *D_005E0E9C++;
+            if (prm1 == 0) {
+                func_0053D448(unit, prm2, prm3, prm4, prm5);
+                if (prm6 == 0) {
+                    w->hold[unit] = 0;
+                } else {
+                    w->hold[unit] = 1;
+                }
+            } else if (waza->unk1B == 0) {
+                if (unit < 6) {
+                    func_0053D448(target, prm2, prm3, prm4, prm5);
+                    if (prm6 == 0) {
+                        w->hold[unit] = 0;
+                    } else {
+                        w->hold[unit] = 1;
+                    }
+                } else {
+                    func_0053D448(unit, prm2, prm3, prm4, prm5);
+                    if (prm6 == 0) {
+                        w->hold[unit] = 0;
+                    } else {
+                        w->hold[unit] = 1;
+                    }
+                }
+            } else if (unit < 6) {
+                for (i = 6; i < 11; i++) {
+                    if (!(D_005E1C78[i] & 1)) {
+                        func_0053D448(i, prm2, prm3, prm4, prm5);
+                        if (prm6 == 0) {
+                            w->hold[unit] = 0;
+                        } else {
+                            w->hold[unit] = 1;
+                        }
+                    }
+                }
+            } else {
+                for (i = 0; i < 6; i++) {
+                    if (!(D_005E1C78[i] & 1)) {
+                        func_0053D448(i, prm2, prm3, prm4, prm5);
+                        if (prm6 == 0) {
+                            w->hold[unit] = 0;
+                        } else {
+                            w->hold[unit] = 1;
+                        }
+                    }
+                }
+            }
+            break;
+
+        case 22: /* wait for the motion end */
+            D_005E0E9C++;
+            prm1 = *D_005E0E9C++;
+            if (prm1 == 0) {
+                if (func_0053D788(unit, 1, 0, 0) == 0) {
+                    D_005E0E9C -= 2;
+                    goto wait;
+                }
+            } else if (waza->unk1B == 0) {
+                if (unit < 6) {
+                    if (func_0053D788(target, 1, 0, 0) == 0) {
+                        D_005E0E9C -= 2;
+                        goto wait;
+                    }
+                } else if (func_0053D788(unit, 1, 0, 0) == 0) {
+                    D_005E0E9C -= 2;
+                    goto wait;
+                }
+            } else if (unit < 6) {
+                for (i = 6; i < 11; i++) {
+                    if (!(D_005E1C78[i] & 1) && func_0053D788(i, 1, 0, 0) == 0) {
+                        D_005E0E9C -= 2;
+                        goto wait;
+                    }
+                }
+            } else {
+                for (i = 0; i < 6; i++) {
+                    if (!(D_005E1C78[i] & 1) && func_0053D788(i, 1, 0, 0) == 0) {
+                        D_005E0E9C -= 2;
+                        goto wait;
+                    }
+                }
+            }
+            break;
+
+        case 23: /* wait frames */
+            D_005E0E9C++;
+            D_005E0EA4 = *D_005E0E9C++;
+            break;
+
+        case 24: /* end of the script */
+            done = 1;
+            break;
+        }
+    }
+wait:
+
+    /* moves */
+    for (j = 0; j < 11; j++) {
+        if (w->moveUnit[j] != 0xFF) {
+            entry = &D_005DF058[w->moveUnit[j]];
+            body = B3D_GetModel(entry->modelID);
+            shadow = B3D_GetModel(D_005DEFB8[w->moveUnit[j]]);
+            move.x = w->moveStep[j].x * sesPlaySpeed;
+            move.y = w->moveStep[j].y * sesPlaySpeed;
+            move.z = w->moveStep[j].z * sesPlaySpeed;
+            B3D_TranslateObject(body->matrix, &move, 1);
+            B3D_TranslateObject(shadow->matrix, &move, 1);
+            w->moveFrame[j] -= sesPlaySpeed;
+            if (w->moveFrame[j] <= 0.0f) {
+                w->moveUnit[j] = 0xFF;
+            }
+        }
+    }
+    /* light fades */
+    if (w->modelFrame > 0.0f) {
+        w->modelCol[0] += w->modelStep[0] * sesPlaySpeed;
+        w->modelCol[1] += w->modelStep[1] * sesPlaySpeed;
+        w->modelCol[2] += w->modelStep[2] * sesPlaySpeed;
+        w->modelCol[3] += w->modelStep[3] * sesPlaySpeed;
+        SEB_SetModelLightColor(w->modelCol[0], w->modelCol[1], w->modelCol[2], w->modelCol[3]);
+        w->modelFrame -= sesPlaySpeed;
+    }
+    if (w->bgFrames > 0.0f) {
+        w->bgColor[0] += w->bgStep[0] * sesPlaySpeed;
+        w->bgColor[1] += w->bgStep[1] * sesPlaySpeed;
+        w->bgColor[2] += w->bgStep[2] * sesPlaySpeed;
+        w->bgColor[3] += w->bgStep[3] * sesPlaySpeed;
+        SEB_SetBgLightColor(w->bgColor[0], w->bgColor[1], w->bgColor[2], w->bgColor[3]);
+        w->bgFrames -= sesPlaySpeed;
+    }
+    /* motions that ended go back to the stand motion */
+    for (i = 0; i < 11; i++) {
+        eff = &D_005DE7D8[i];
+        if (!(D_005E1C78[i] & 1)) {
+            state = &D_005E0EA8[i];
+            if (*state != 0) {
+                if (w->hold[i] == 0) {
+                    holdOn = 0;
+                } else {
+                    holdOn = 1;
+                }
+                if (func_0053D788(i, holdOn, 1, 0xFF) == 2) {
+                    if (*state == 1) {
+                        if (D_005E0CE0[i] == 1) {
+                            if (i < 6 || func_0053D8D8(i) != 2) {
+                                func_0053C930(i, 9, 1, 0xFF);
+                                *state = 0;
+                            } else {
+                                func_0053C930(i, 2, 1, 0xFF);
+                                *state = 0;
+                            }
+                        } else if (D_005E0CE0[i] == 2) {
+                            if (i < 6 || func_0053D8D8(i) != 2) {
+                                func_0053C930(i, 0xC, 1, 0xFF);
+                                *state = 0;
+                            } else {
+                                func_0053C930(i, 2, 1, 0xFF);
+                                *state = 0;
+                            }
+                        } else {
+                            func_0053C930(i, 0, 1, 0xFF);
+                            if (i == unit && (w->flags & 8)) {
+                                entry = &D_005DF058[i];
+                                body = B3D_GetModel(entry->modelID);
+                                shadow = B3D_GetModel(D_005DEFB8[i]);
+                                vp = &body->matrix->pos;
+                                if (i < 6) {
+                                    vp->x = D_00595148[1][2].x;
+                                    vp->z = D_00595148[1][2].z;
+                                } else {
+                                    vp->x = D_00595148[8][1].x;
+                                    vp->z = D_00595148[8][1].z;
+                                }
+                                B3D_MatrixUpdate((B3dMatrix *)body->matrix);
+                                vp = &shadow->matrix->pos;
+                                if (unit < 6) {
+                                    vp->x = D_00595148[1][2].x;
+                                    vp->z = D_00595148[1][2].z;
+                                } else {
+                                    vp->x = D_00595148[8][1].x;
+                                    vp->z = D_00595148[8][1].z;
+                                }
+                                B3D_MatrixUpdate((B3dMatrix *)shadow->matrix);
+                                eff->unk28 = vp->x;
+                                eff->unk2C = vp->y;
+                                eff->unk30 = vp->z;
+                                w->flags &= ~8;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    /* end of the script: release the action node */
+    if (done == 1) {
+        D_005E1120[no] = D_005E111A;
+        D_005E111A = no;
+        if (D_005E1119 == no) {
+            if (node->next != 0xFF) {
+                D_005E1119 = node->next;
+            } else {
+                D_005E1119 = 0xFF;
+            }
+        } else {
+            SesActionNode *prev = &D_005E1188[D_005E1119];
+            for (;;) {
+                if (prev->next == no) {
+                    prev->next = node->next;
+                    break;
+                }
+                prev = &D_005E1188[prev->next];
+            }
+        }
+        D_005E1118--;
+    }
+}
 
 /* from ovl/sento/work/q0036/func_0054EDA8.c */
 /* ses_EnshutsuSaiseChargeEnd: end of a charge action node: fades the background light back, waits for
@@ -24512,7 +26558,3062 @@ void func_00556B60(void)
     }
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00557128);
+/* from ovl/sento/work/q0122/func_00557128.c */
+/* Random number in [0, n). */
+#define SENTO_RND(n) (((RND_Godo0() >> 8) * (n)) >> 24)
+/* Result code of a unit for one hit (hit[unit] is a row of 12 codes). */
+#define ACT_HIT(t, n) (act->hit[t][n])
+/* MS record of a party member / data record of an enemy (member access, not a pointer: the field offset
+ * then folds into the constant base address, as in the original). */
+#define SENTO_MS(t) (GLB_DATA->unk1DA8[GLB_DATA->unkB90[GLB_DATA->unkB89[t]].unk0])
+#define SENTO_TEKI(t) (GLB_DATA->unk1BAE8[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[(t) - 6].unk0].unk2])
+/* Resistance flags of an equipped part. */
+#define SENTO_PART_FLAGS(no) (GLB_DATA->unkF6A8[GLB_DATA->unk22FC[no].unk20].unk10)
+/* Number of the MS's parts that resist effects of the class mask, turned into a hit chance out of 128. */
+#define SENTO_RESIST_CHANCE(cnt, friendly, t, mask)                                                \
+    cnt = 0;                                                                                       \
+    if (friendly) {                                                                                \
+        for (j = 0; j < 4; j++) {                                                                  \
+            if (SENTO_MS(t).unk52[6 + j] != 0xFFFF &&                                             \
+                (SENTO_PART_FLAGS(SENTO_MS(t).unk52[6 + j]) & (mask))) {                          \
+                cnt++;                                                                             \
+            }                                                                                      \
+        }                                                                                          \
+        if (SENTO_PART_FLAGS(SENTO_MS(t).unk52[0]) & (mask)) {                                    \
+            cnt++;                                                                                 \
+        }                                                                                          \
+        if (SENTO_PART_FLAGS(SENTO_MS(t).unk52[5]) & (mask)) {                                    \
+            cnt++;                                                                                 \
+        }                                                                                          \
+        if (SENTO_PART_FLAGS(SENTO_MS(t).unk52[4]) & (mask)) {                                    \
+            cnt++;                                                                                 \
+        }                                                                                          \
+        if (SENTO_PART_FLAGS(SENTO_MS(t).unk52[3]) & (mask)) {                                    \
+            cnt++;                                                                                 \
+        }                                                                                          \
+        if (SENTO_MS(t).unk52[2] != 0xFFFF && (SENTO_PART_FLAGS(SENTO_MS(t).unk52[2]) & (mask))) { \
+            cnt++;                                                                                 \
+        }                                                                                          \
+        if (SENTO_MS(t).unk52[1] != 0xFFFF && (SENTO_PART_FLAGS(SENTO_MS(t).unk52[1]) & (mask))) { \
+            cnt++;                                                                                 \
+        }                                                                                          \
+    } else {                                                                                       \
+        cnt = 1;                                                                                   \
+    }                                                                                              \
+    if (cnt != 0) {                                                                                \
+        cnt = 64 / cnt;                                                                            \
+    }
+
+/* Resolves one battle command (attack, technique, charge, item, guard, escape...) into an action result:
+ * picks the targets, rolls hits and counters, applies damage and status changes and records them. */
+void func_00557128(SentoComd *cmd, SentoActResult *act, u8 counter, u8 flag)
+{
+    u8 order[11];
+    u8 msList[16];
+    u8 charList[16];
+    u8 hitCount[5];
+    u16 weapons[16];
+    SentoDamage dmg;
+    u32 flags;
+    s8 chargeNow;
+    s8 chargeNew;
+    u8 i;
+    u8 num;
+    u8 nHit;
+    u8 user;
+    u8 target;
+    u8 hitMax;
+    u8 nAlive;
+    u8 a;
+    u8 b;
+    u8 hitNo;
+    s32 res;
+    u8 crit;
+    u8 nGuard;
+    s32 applied;
+    u8 escCount;
+    u8 first;
+    u8 last;
+    u8 nSwing;
+    u8 swing;
+    u8 nNoHit;
+    u8 nMiss;
+    u8 countered;
+    u8 cnt;
+    u16 waza;
+    u16 weapon;
+    s32 hayasa;
+    s32 targetHayasa;
+    u32 kaijyo;
+    u32 tokushu;
+    u32 resist2;
+    GlbRec116D8 *tech;
+    GlbRec12024 *chg;
+    GlbRecBC94 *item;
+    u8 k;
+    u8 val; /* small work value: status number in the effect loops, "evaded" flag of a counter or charge hit */
+    u8 nMs;
+    u8 nChar;
+    s32 total;
+    u8 nOrder;
+    u8 resistCnt;
+    s32 j;
+    s32 n;
+    s32 start;
+    s32 end;
+    s32 effect; /* the technique takes effect on the target */
+    s32 disabled;
+    s32 guard;
+    s32 skip;
+    s32 miss;
+    u32 bit;
+    u32 resist;
+    s32 ready; /* set when the target list is done; never read */
+    s32 guardCharge; /* charge gained by a guard with the charge-up part */
+    GlbRecBFA8 *equip;
+    u8 other;
+    u8 ally;
+    f32 ratio;
+    f32 rate;
+
+    if (counter == 0) {
+        /* a unit under a disabling special state cannot use some command kinds */
+        disabled = 0;
+        if (SentoNaibu_SentoTokushuChk(cmd->unk0, 3) > 0) {
+            disabled = 1;
+        } else if (SentoNaibu_SentoTokushuChk(cmd->unk0, 2) > 0) {
+            if (cmd->unkD == 1) {
+                disabled = 1;
+            } else {
+                disabled = 0;
+            }
+            if (cmd->unkD == 3) {
+                if (SK_ChargeTypeCheck(cmd->unkE, cmd->unk10, 3) == 1) {
+                    disabled = 1;
+                }
+            }
+        } else if (SentoNaibu_SentoTokushuChk(cmd->unk0, 0) > 0) {
+            if (cmd->unkD == 1) {
+                if (func_00562130(cmd->unkE) == 0) {
+                    disabled = 1;
+                } else {
+                    disabled = 0;
+                }
+            } else if (cmd->unkD == 3) {
+                if (SK_ChargeTypeCheck(cmd->unkE, cmd->unk10, 1) == 1) {
+                    disabled = 1;
+                } else {
+                    disabled = 0;
+                }
+            }
+        } else if (SentoNaibu_SentoTokushuChk(cmd->unk0, 1) > 0) {
+            if (cmd->unkD == 1) {
+                if (func_00562130(cmd->unkE) == 1) {
+                    disabled = 1;
+                } else {
+                    disabled = 0;
+                }
+            } else if (cmd->unkD == 3) {
+                if (SK_ChargeTypeCheck(cmd->unkE, cmd->unk10, 2) == 1) {
+                    disabled = 1;
+                } else {
+                    disabled = 0;
+                }
+            }
+        }
+        if (disabled == 1) {
+            cmd->unkD = 0;
+            cmd->unkE = 0xFFFF;
+            cmd->unk10 = 0xFFFF;
+            if (cmd->unk0 >= 6) {
+                D_005EC5B8 |= disabled << (cmd->unk0 - 6);
+            }
+        }
+    }
+
+    act->unit = cmd->unk0;
+    act->kind = cmd->unkD;
+    act->waza = cmd->unkE;
+    act->unk10 = cmd->unk10;
+    cmd->unkE &= 0x7FFF;
+    cmd->unk10 &= 0x7FFF;
+    if (flag == 1) {
+        act->unk68 |= 2;
+    }
+    i = 0;
+    do {
+        act->unk12[i] = 0;
+        i++;
+    } while (i < 11);
+
+    /* number of targets the command was given */
+    for (i = 0; i < 12 && cmd->unk1[i] != 0xFF; i++) {
+        if (cmd->unk1[i] < 3) {
+            j++;
+        } else {
+            k++;
+        }
+    }
+    num = i;
+    hayasa = SentoNaibu_GetHayasa(cmd->unk0);
+
+    /* the units that can still be targeted, in random order */
+    nOrder = 0;
+    i = 0;
+    do {
+        order[i] = 0xFF;
+        if (i < 3) {
+            if (GLB_DATA->unkB89[i] != 0xFF && Naibu_MsJyotaiChk(i, 6) == 0) {
+                order[nOrder++] = i;
+            } else {
+                order[nOrder++] = 0xFF;
+            }
+        } else if (i >= 6) {
+            if (GLB_DATA->unk12F60[i - 6].unk0 != 0xFFFF && Naibu_MsJyotaiChk(i, 6) == 0) {
+                order[nOrder++] = i;
+            } else {
+                order[nOrder++] = 0xFF;
+            }
+        }
+        i++;
+    } while (i < 11);
+    nOrder = 0;
+    do {
+        a = SENTO_RND(11);
+        b = SENTO_RND(11);
+        if (a != b) {
+            target = order[a];
+            order[a] = order[b];
+            order[b] = target;
+            nOrder++;
+        }
+    } while (nOrder < 20);
+
+    switch (cmd->unkD) {
+    case 1:
+        /* weapon attack */
+        waza = cmd->unkE;
+        hitNo = 0;
+        equip = &GLB_DATA->unkBFA8[GLB_DATA->unk22FC[waza].unk20];
+        flags = 0;
+        if (counter == 1 ||
+            (counter == 0 && SentoNaibu_BukiShiyoChk(cmd->unk0, waza) == 0 && Naibu_MsJyotaiChk(cmd->unk0, 2) != 1)) {
+            target = cmd->unk1[0];
+            if (func_00562130(waza) == 0 && counter == 0) {
+                /* a unit that covers its side takes the melee hit */
+                start = 0;
+                if (target < 6) {
+                    end = 3;
+                } else {
+                    start = 6;
+                    end = 11;
+                }
+                for (j = start; j < end; j++) {
+                    if (SentoNaibu_SentoTokushuChk(j, 4) > 0 && Naibu_MsJyotaiChk(j, 6) == 0) {
+                        target = j;
+                        if (target < 6) {
+                            D_005EC5C0[0] = 1;
+                        } else {
+                            D_005EC5C0[1] = 1;
+                        }
+                        break;
+                    }
+                }
+            }
+            if (counter == 0 && SentoNaibu_SelectBukiTaishoChk(cmd->unk0, target, waza) == -1) {
+                for (j = 0; j < 11; j++) {
+                    if (order[j] != 0xFF && SentoNaibu_SelectBukiTaishoChk(cmd->unk0, order[j], waza) != -1) {
+                        if (target < 6) {
+                            if (order[j] < 3) {
+                                target = order[j];
+                                break;
+                            }
+                        } else if (order[j] >= 6) {
+                            target = order[j];
+                            break;
+                        }
+                    }
+                }
+            }
+            act->target[0] = target;
+            targetHayasa = SentoNaibu_GetHayasa(target);
+            if (counter == 0) {
+                act->unk28 = -equip->unk0;
+                act->unk32 = SentoNaibu_ChargeZogen(cmd->unk0, act->unk28);
+            } else {
+                act->unk28 = 0;
+                act->unk32 = SentoNaibu_GetNowCharge(cmd->unk0);
+            }
+            user = cmd->unk0;
+            if (func_00562130(waza) == 0) {
+                if (counter == 0) {
+                    /* melee: a unit of the target's side with a counter attack strikes first */
+                    start = 0;
+                    if (target < 6) {
+                        end = 3;
+                    } else {
+                        start = 6;
+                        end = 11;
+                    }
+                    for (j = start; j < end; j++) {
+                        if (SentoNaibu_SentoTokushuChk(j, 6) > 0 && Naibu_MsJyotaiChk(j, 4) == 0 &&
+                            Naibu_MsJyotaiChk(j, 2) == 0 && Naibu_MsJyotaiChk(j, 6) == 0 &&
+                            Naibu_CharJyotaiChk(j, 2) == 0 && Naibu_CharJyotaiChk(j, 1) == 0) {
+                            act->unk1D[0] = j;
+                            act->unk174[j][hitNo] = 0;
+                            act->unk384[j][hitNo] = 0;
+                            act->unkED[j][0] = 0;
+                            act->hp[j][hitNo] = Naibu_GetNowHp(j);
+                            act->tp[j][hitNo] = Naibu_GetNowTp(j);
+                            act->unk48C[j][0] = SentoNaibu_GetNowCharge(j);
+                            ACT_HIT(j, 0) = 0x1C;
+                            if (func_00564268(user) == 1) {
+                                val = 1;
+                            } else {
+                                val = 0;
+                            }
+                            if (val == 0) {
+                                if (func_005642C8(user, skCounterShotWeapon[j]) == 1) {
+                                    val = 1;
+                                } else {
+                                    val = 0;
+                                }
+                            }
+                            if (val == 0) {
+                                if (func_005643C0(user, skCounterShotWeapon[j]) == 1) {
+                                    val = 1;
+                                } else {
+                                    val = 0;
+                                }
+                            }
+                            if (val == 0) {
+                                res = func_005621A0(j, user, skCounterShotWeapon[j], (s32 *)&dmg, 0);
+                                if (res & 2) {
+                                    flags |= (Naibu_CharJyotaiChk(user, 4) == 1) ? 0x01000000 : 0x02000000;
+                                }
+                                act->unk2C = 0;
+                                act->unk30 = 0;
+                                act->unk34 = Naibu_GetNowHp(user);
+                                act->unk38 = Naibu_GetNowTp(user);
+                                func_00562538(j, user, (s32 *)&dmg);
+                                act->unk174[user][hitNo] = dmg.hp;
+                                act->unk384[user][hitNo] = dmg.tp;
+                                act->unkED[user][0] = dmg.charge;
+                                act->unk12[0]++;
+                                if (res & 1) {
+                                    ACT_HIT(user, 0) = 0xE;
+                                } else {
+                                    ACT_HIT(user, 0) = 0xD;
+                                }
+                                bit = 1;
+                                nChar = 0;
+                                nMs = 0;
+                                func_00562710(user, skCounterShotWeapon[j], &flags);
+                                val = 0;
+                                do {
+                                    if (flags & bit) {
+                                        if (val < 21) {
+                                            if (Naibu_SetMsJyotaiIjyo(user, D_0059DEF0[val]) == 1) {
+                                                msList[nMs++] = val;
+                                                act->unk828[user][hitNo] |= bit;
+                                            }
+                                        } else if (Naibu_SetCharJyotaiIjyo(user, D_0059DEF0[val]) == 1) {
+                                            charList[nChar++] = val;
+                                            act->unk828[user][hitNo] |= bit;
+                                        }
+                                    }
+                                    val++;
+                                    bit <<= 1;
+                                } while (val < 32);
+                            } else {
+                                dmg.hp = 0;
+                                act->unk174[user][hitNo] = 0;
+                                dmg.tp = 0;
+                                act->unk384[user][hitNo] = 0;
+                                dmg.charge = 0;
+                                act->unkED[user][0] = 0;
+                                act->unk12[hitNo] += 1;
+                                ACT_HIT(user, 0) = 0x14;
+                            }
+                            act->tp[user][hitNo] = Naibu_TpZogen(user, dmg.tp);
+                            act->unk48C[user][0] = act->unk32;
+                            if ((act->hp[user][hitNo] = Naibu_HpZogen(user, dmg.hp)) <= 0) {
+                                if (res & 1) {
+                                    ACT_HIT(user, 0) = 0x13;
+                                } else {
+                                    ACT_HIT(user, 0) = 0x12;
+                                }
+                            }
+                            hitNo = 1;
+                            break;
+                        }
+                    }
+                } else {
+                    /* a counter attack can itself be countered */
+                    start = 0;
+                    if (target < 6) {
+                        end = 3;
+                    } else {
+                        start = 6;
+                        end = 11;
+                    }
+                    for (j = start; j < end; j++) {
+                        if (SentoNaibu_SentoTokushuChk(j, 5) > 0 && Naibu_MsJyotaiChk(j, 4) == 0 &&
+                            Naibu_MsJyotaiChk(j, 2) == 0 && Naibu_MsJyotaiChk(j, 6) == 0 &&
+                            Naibu_CharJyotaiChk(j, 2) == 0 && Naibu_CharJyotaiChk(j, 1) == 0) {
+                            act->unk1D[0] = j;
+                            act->unk174[j][hitNo] = 0;
+                            act->unk384[j][hitNo] = 0;
+                            act->unkED[j][0] = 0;
+                            act->hp[j][hitNo] = Naibu_GetNowHp(j);
+                            act->tp[j][hitNo] = Naibu_GetNowTp(j);
+                            act->unk48C[j][0] = SentoNaibu_GetNowCharge(j);
+                            ACT_HIT(j, 0) = 0x1B;
+                            if (func_00564268(user) == 1) {
+                                val = 1;
+                            } else {
+                                val = 0;
+                            }
+                            if (val == 0) {
+                                if (func_005642C8(user, skCounterShotWeapon[j]) == 1) {
+                                    val = 1;
+                                } else {
+                                    val = 0;
+                                }
+                            }
+                            if (val == 0) {
+                                if (func_005643C0(user, skCounterShotWeapon[j]) == 1) {
+                                    val = 1;
+                                } else {
+                                    val = 0;
+                                }
+                            }
+                            if (val == 0) {
+                                res = func_005621A0(j, user, skCounterShotWeapon[j], (s32 *)&dmg, 0);
+                                if (res & 2) {
+                                    if (Naibu_CharJyotaiChk(user, 4) == 1) {
+                                        flags |= 0x01000000;
+                                    } else {
+                                        flags |= 0x02000000;
+                                    }
+                                }
+                                act->unk2C = 0;
+                                act->unk30 = 0;
+                                act->unk34 = Naibu_GetNowHp(user);
+                                act->unk38 = Naibu_GetNowTp(user);
+                                func_00562538(j, user, (s32 *)&dmg);
+                                act->unk174[user][hitNo] = dmg.hp;
+                                act->unk384[user][hitNo] = dmg.tp;
+                                act->unkED[user][0] = dmg.charge;
+                                act->unk12[0]++;
+                                if (res & 1) {
+                                    ACT_HIT(user, 0) = 0xE;
+                                } else {
+                                    ACT_HIT(user, 0) = 0xD;
+                                }
+                                bit = 1;
+                                nChar = 0;
+                                nMs = 0;
+                                func_00562710(user, skCounterShotWeapon[j], &flags);
+                                val = 0;
+                                do {
+                                    if (flags & bit) {
+                                        if (val < 21) {
+                                            if (Naibu_SetMsJyotaiIjyo(user, D_0059DEF0[val]) == 1) {
+                                                msList[nMs++] = val;
+                                                act->unk828[user][hitNo] |= bit;
+                                            }
+                                        } else if (Naibu_SetCharJyotaiIjyo(user, D_0059DEF0[val]) == 1) {
+                                            charList[nChar++] = val;
+                                            act->unk828[user][hitNo] |= bit;
+                                        }
+                                    }
+                                    val++;
+                                    bit <<= 1;
+                                } while (val < 32);
+                            } else {
+                                dmg.hp = 0;
+                                act->unk174[user][hitNo] = 0;
+                                dmg.tp = 0;
+                                act->unk384[user][hitNo] = 0;
+                                dmg.charge = 0;
+                                act->unkED[user][0] = 0;
+                                act->unk12[hitNo] += 1;
+                                ACT_HIT(user, 0) = 0x14;
+                            }
+                            act->tp[user][hitNo] = Naibu_TpZogen(user, dmg.tp);
+                            act->unk48C[user][0] = SentoNaibu_ChargeZogen(user, dmg.charge);
+                            if ((act->hp[user][hitNo] = Naibu_HpZogen(user, dmg.hp)) <= 0) {
+                                if (res & 1) {
+                                    ACT_HIT(user, 0) = 0x13;
+                                } else {
+                                    ACT_HIT(user, 0) = 0x12;
+                                }
+                            }
+                            hitNo = 1;
+                            break;
+                        }
+                    }
+                }
+            } else {
+                /* shooting: a unit of the target's side with a counter shot fires back */
+                start = 0;
+                if (target < 6) {
+                    end = 3;
+                } else {
+                    start = 6;
+                    end = 11;
+                }
+                for (j = start; j < end; j++) {
+                    if (SentoNaibu_SentoTokushuChk(j, 7) > 0 && Naibu_MsJyotaiChk(j, 4) == 0 &&
+                        Naibu_MsJyotaiChk(j, 2) == 0 && Naibu_MsJyotaiChk(j, 6) == 0 &&
+                        Naibu_CharJyotaiChk(j, 2) == 0 && Naibu_CharJyotaiChk(j, 1) == 0) {
+                        act->unk1D[0] = j;
+                        act->unk174[j][hitNo] = 0;
+                        act->unk384[j][hitNo] = 0;
+                        act->unkED[j][0] = 0;
+                        act->hp[j][hitNo] = Naibu_GetNowHp(j);
+                        act->tp[j][hitNo] = Naibu_GetNowTp(j);
+                        act->unk48C[j][0] = SentoNaibu_GetNowCharge(j);
+                        ACT_HIT(j, 0) = 0x1D;
+                        if (func_00564268(user) == 1) {
+                            val = 1;
+                        } else {
+                            val = 0;
+                        }
+                        if (val == 0) {
+                            if (func_005642C8(user, skCounterShotWeapon[j]) == 1) {
+                                val = 1;
+                            } else {
+                                val = 0;
+                            }
+                        }
+                        if (val == 0) {
+                            if (func_005643C0(user, skCounterShotWeapon[j]) == 1) {
+                                val = 1;
+                            } else {
+                                val = 0;
+                            }
+                        }
+                        if (val == 0) {
+                            res = func_005621A0(j, user, skCounterShotWeapon[j], (s32 *)&dmg, 0);
+                            if (res & 2) {
+                                if (Naibu_CharJyotaiChk(user, 4) == 1) {
+                                    flags |= 0x01000000;
+                                } else {
+                                    flags |= 0x02000000;
+                                }
+                            }
+                            act->unk2C = 0;
+                            act->unk30 = 0;
+                            act->unk34 = Naibu_GetNowHp(user);
+                            act->unk38 = Naibu_GetNowTp(user);
+                            func_00562538(j, user, (s32 *)&dmg);
+                            act->unk174[user][hitNo] = dmg.hp;
+                            act->unk384[user][hitNo] = dmg.tp;
+                            act->unkED[user][0] = dmg.charge;
+                            act->unk12[0]++;
+                            if (res & 1) {
+                                ACT_HIT(user, 0) = 0xE;
+                            } else {
+                                ACT_HIT(user, 0) = 0xD;
+                            }
+                            bit = 1;
+                            nChar = 0;
+                            nMs = 0;
+                            func_00562710(user, skCounterShotWeapon[j], &flags);
+                            val = 0;
+                            do {
+                                if (flags & bit) {
+                                    if (val < 21) {
+                                        if (Naibu_SetMsJyotaiIjyo(user, D_0059DEF0[val]) == 1) {
+                                            msList[nMs++] = val;
+                                            act->unk828[user][hitNo] |= bit;
+                                        }
+                                    } else if (Naibu_SetCharJyotaiIjyo(user, D_0059DEF0[val]) == 1) {
+                                        charList[nChar++] = val;
+                                        act->unk828[user][hitNo] |= bit;
+                                    }
+                                }
+                                val++;
+                                bit <<= 1;
+                            } while (val < 32);
+                        } else {
+                            dmg.hp = 0;
+                            act->unk174[user][hitNo] = 0;
+                            dmg.tp = 0;
+                            act->unk384[user][hitNo] = 0;
+                            dmg.charge = 0;
+                            act->unkED[user][0] = 0;
+                            act->unk12[hitNo] += 1;
+                            ACT_HIT(user, 0) = 0x14;
+                        }
+                        act->tp[user][hitNo] = Naibu_TpZogen(user, dmg.tp);
+                        act->unk48C[user][0] = SentoNaibu_ChargeZogen(user, dmg.charge);
+                        if ((act->hp[user][hitNo] = Naibu_HpZogen(user, dmg.hp)) <= 0) {
+                            if (res & 1) {
+                                ACT_HIT(user, 0) = 0x13;
+                            } else {
+                                ACT_HIT(user, 0) = 0x12;
+                            }
+                        }
+                        hitNo = 1;
+                        break;
+                    }
+                }
+            }
+            if (ACT_HIT(user, 0) == 0xFF && ACT_HIT(target, 0) == 0xFF) {
+                /* nobody countered: the attack itself */
+                val = 0;
+                act->unk12[0] = 1;
+                if (Naibu_MsJyotaiChk(target, 4) == 1 || Naibu_CharJyotaiChk(target, 2) == 1 || user == target) {
+                    val = 1;
+                }
+                if (SENTO_RND(100) < GLB_DATA->unkBFA8[GLB_DATA->unk22FC[waza].unk20].unk4 || val == 1) {
+                    if (val == 0) {
+                        miss = (targetHayasa / hayasa) * 10 - 10;
+                        if (miss < 0) {
+                            miss = 0;
+                        }
+                        if (miss > 50) {
+                            miss = 50;
+                        }
+                    } else {
+                        miss = 0;
+                    }
+                    if (SENTO_RND(100) >= miss) {
+                        j = 0;
+                        if (counter == 0) {
+                            if (func_00562130(waza) == 0) {
+                                j = func_005641F8(target) == 1;
+                            } else {
+                                if (func_00564268(target) == 1) {
+                                    j = 1;
+                                } else {
+                                    j = 0;
+                                }
+                                if (j == 0) {
+                                    if (func_005642C8(target, waza) == 1) {
+                                        j = 1;
+                                    } else {
+                                        j = 0;
+                                    }
+                                    if (j == 0) {
+                                        if (func_005643C0(target, waza) == 1) {
+                                            j = 1;
+                                        } else {
+                                            j = 0;
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (SentoNaibu_SentoTokushuChk(target, 8) > 0 || func_005641F8(target) == 1) {
+                            j = 1;
+                        }
+                        if (j == 0) {
+                            res = func_005621A0(cmd->unk0, target, waza, (s32 *)&dmg, 0);
+                            if (res & 2) {
+                                if (Naibu_CharJyotaiChk(target, 4) == 1) {
+                                    flags |= 0x01000000;
+                                } else {
+                                    flags |= 0x02000000;
+                                }
+                            }
+                            func_00562538(cmd->unk0, target, (s32 *)&dmg);
+                            if (func_00562130(waza) == 0 && SentoNaibu_SentoTokushuChk(target, 4) > 0) {
+                                /* the covering unit takes half */
+                                dmg.hp /= 2;
+                                dmg.tp /= 2;
+                                dmg.charge /= 2;
+                            }
+                            act->unk174[target][hitNo] = dmg.hp;
+                            act->unk384[target][hitNo] = dmg.tp;
+                            act->unkED[target][hitNo] = dmg.charge;
+                            if (dmg.hp < 0) {
+                                if (res & 1) {
+                                    ACT_HIT(target, hitNo) = 0xE;
+                                } else {
+                                    ACT_HIT(target, hitNo) = 0xD;
+                                }
+                            }
+                        } else {
+                            dmg.hp = 0;
+                            act->unk174[target][hitNo] = 0;
+                            act->unk384[target][hitNo] = 0;
+                            act->unkED[target][hitNo] = 0;
+                            dmg.tp = 0;
+                            dmg.charge = 0;
+                            ACT_HIT(target, hitNo) = 0x14;
+                        }
+                        act->tp[target][hitNo] = Naibu_TpZogen(target, dmg.tp);
+                        act->unk48C[target][hitNo] = SentoNaibu_ChargeZogen(target, dmg.charge);
+                        act->hp[target][hitNo] = Naibu_HpZogen(target, dmg.hp);
+                        if (j == 0) {
+                            if (act->hp[target][hitNo] > 0) {
+                                bit = 1;
+                                nChar = 0;
+                                nMs = 0;
+                                func_00562710(target, waza, &flags);
+                                val = 0;
+                                do {
+                                    if (flags & bit) {
+                                        if (val < 21) {
+                                            if (Naibu_SetMsJyotaiIjyo(target, D_0059DEF0[val]) == 1) {
+                                                msList[nMs++] = val;
+                                                act->unk828[target][hitNo] |= bit;
+                                            }
+                                        } else if (Naibu_SetCharJyotaiIjyo(target, D_0059DEF0[val]) == 1) {
+                                            charList[nChar++] = val;
+                                            act->unk828[target][hitNo] |= bit;
+                                        }
+                                    }
+                                    val++;
+                                    bit <<= 1;
+                                } while (val < 32);
+                            } else if (res & 1) {
+                                ACT_HIT(target, hitNo) = 0x13;
+                            } else {
+                                ACT_HIT(target, hitNo) = 0x12;
+                            }
+                        }
+                    } else {
+                        /* dodged */
+                        ACT_HIT(target, hitNo) = 0xF;
+                        act->unk174[target][hitNo] = 10000;
+                        act->unk384[target][hitNo] = 0;
+                        act->unkED[target][hitNo] = 0;
+                        act->hp[target][hitNo] = Naibu_GetNowHp(target);
+                        act->tp[target][hitNo] = Naibu_GetNowTp(target);
+                        act->unk48C[target][hitNo] = SentoNaibu_GetNowCharge(target);
+                    }
+                } else {
+                    /* missed */
+                    ACT_HIT(target, hitNo) = 0xC;
+                    act->unk174[target][hitNo] = 10000;
+                    act->unk384[target][hitNo] = 0;
+                    act->unkED[target][hitNo] = 0;
+                    act->hp[target][hitNo] = Naibu_GetNowHp(target);
+                    act->tp[target][hitNo] = Naibu_GetNowTp(target);
+                    act->unk48C[target][hitNo] = SentoNaibu_GetNowCharge(target);
+                }
+            }
+        } else {
+            /* the weapon cannot be used */
+            user = cmd->unk0;
+            act->target[0] = user;
+            ACT_HIT(user, 0) = 0x1F;
+            act->unk28 = -equip->unk0;
+            act->unk32 = SentoNaibu_ChargeZogen(cmd->unk0, act->unk28);
+            act->unk174[user][0] = 10000;
+            act->unk384[user][0] = 0;
+            act->unkED[user][0] = 0;
+            act->hp[user][0] = Naibu_GetNowHp(user);
+            act->tp[user][0] = Naibu_GetNowTp(user);
+            act->unk48C[user][0] = SentoNaibu_GetNowCharge(user);
+            if (Naibu_MsJyotaiChk(user, 4) == 1 || Naibu_CharJyotaiChk(user, 2) == 1) {
+                act->unk68 |= 1;
+            } else if (Naibu_MsJyotaiChk(user, 2) == 1) {
+                act->unk68 |= 8;
+            }
+        }
+        break;
+
+    case 2:
+        /* technique */
+        waza = cmd->unkE;
+        tech = &GLB_DATA->unk116D8[waza];
+        if (SentoNaibu_TechShiyoChk(cmd->unk0, waza) == 0 && Naibu_CharJyotaiChk(cmd->unk0, 0) == 0) {
+            if (tech->unk1A == 1) {
+                if (waza == 40) {
+                    total = 6;
+                } else if (waza == 41) {
+                    total = 12;
+                } else if (waza == 42) {
+                    total = 9;
+                } else if (waza == 43) {
+                    total = 6;
+                } else if (waza == 66) {
+                    total = 6;
+                }
+            }
+            i = 0;
+            if (tech->unk1B == 1 || tech->unk1B == 4 || tech->unk1B == 6 || tech->unk1B == 10) {
+                if (cmd->unk1[0] < 6) {
+                    for (j = 0; j < 3; j++) {
+                        if (SentoNaibu_SelectTechTaishoChk(cmd->unk0, j, waza) == 0) {
+                            cmd->unk1[i++] = j;
+                        }
+                    }
+                    cmd->unk1[i] = 0xFF;
+                } else {
+                    for (j = 6; j < 11; j++) {
+                        if (SentoNaibu_SelectTechTaishoChk(cmd->unk0, j, waza) == 0) {
+                            cmd->unk1[i++] = j;
+                        }
+                    }
+                    cmd->unk1[i] = 0xFF;
+                }
+            } else if (tech->unk1B == 5) {
+                for (j = 0; j < 11; j++) {
+                    if ((u32)(j - 3) >= 3 && SentoNaibu_SelectTechTaishoChk(cmd->unk0, j, waza) == 0) {
+                        cmd->unk1[i++] = j;
+                    }
+                }
+                cmd->unk1[i] = 0xFF;
+            }
+            if (i != 0) {
+                num = i;
+            }
+            chargeNow = -1;
+            nHit = 0;
+            ready = 1;
+            if (tech->unk1A == 1) {
+                /* spread the hits of a multi-hit technique over the targets */
+                for (j = 0; j < 5; j++) {
+                    hitCount[j] = 0;
+                }
+                i = 0;
+                if (num != 0) {
+                    j = num - 1;
+                    do {
+                        if (i + 1 == num) {
+                            cnt = total;
+                        } else {
+                            cnt = SENTO_RND(total) + 1;
+                            if (total - cnt < j - i) {
+                                cnt = SENTO_RND(total - (j - i)) + 1;
+                            }
+                            total = (u8)(total - cnt);
+                        }
+                        hitCount[i] = cnt;
+                        i++;
+                    } while (i < num);
+                }
+                if (num >= 2) {
+                    nOrder = 0;
+                    do {
+                        a = SENTO_RND(num);
+                        b = SENTO_RND(num);
+                        if (a != b) {
+                            total = hitCount[a];
+                            hitCount[a] = hitCount[b];
+                            hitCount[b] = total;
+                            nOrder++;
+                        }
+                    } while (nOrder < 20);
+                }
+            }
+            if (cmd->unk0 >= 6 && GLB_DATA->unk12FB0[GLB_DATA->unk12F60[cmd->unk0 - 6].unk0].unk10 == 0 &&
+                cmd->unkD == 2 && ((u32)(waza - 0x26) < 2 || waza == 0x43 || waza == 0x44 || waza == 0x45)) {
+                cmd->unk1[0] = cmd->unk0;
+            }
+            for (i = 0; i < num; i++) {
+                hitMax = 1;
+                act->unk12[i] = hitMax;
+                target = cmd->unk1[i];
+                if (tech->unk1A == 1) {
+                    cnt = hitCount[i];
+                }
+                for (hitNo = 0; hitNo < hitMax; hitNo++) {
+                    dmg.charge = 0;
+                    dmg.tp = 0;
+                    applied = 0;
+                    dmg.hp = 0;
+                    if (SentoNaibu_SelectTechTaishoChk(cmd->unk0, target, waza) == -1 ||
+                        Naibu_MsJyotaiChk(target, 6) == 1) {
+                        /* the target is gone: look for another one */
+                        if (tech->unk1B == 0 || tech->unk1B == 3) {
+                            switch (tech->unk1A) {
+                            case 0:
+                            case 1:
+                            case 2:
+                            case 3:
+                            case 5:
+                            case 14:
+                                if (waza == 0x39) {
+                                    other = 11;
+                                    for (j = 0; j < 11; j++) {
+                                        if (order[j] != 0xFF &&
+                                            SentoNaibu_SelectTechTaishoChk(cmd->unk0, order[j], waza) != -1 &&
+                                            order[j] >= 6) {
+                                            other = order[j];
+                                            if (GLB_DATA->unk12F60[target - 6].unk0 == GLB_DATA->unk12F60[other - 6].unk0) {
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    if (other != 11) {
+                                        target = other;
+                                    }
+                                } else {
+                                    for (j = 0; j < 11; j++) {
+                                        if (order[j] != 0xFF &&
+                                            SentoNaibu_SelectTechTaishoChk(cmd->unk0, order[j], waza) != -1) {
+                                            if (target < 6) {
+                                                if (order[j] < 3) {
+                                                    target = order[j];
+                                                    break;
+                                                }
+                                            } else if (order[j] >= 6) {
+                                                target = order[j];
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                                break;
+                            case 4:
+                            case 6:
+                            case 7:
+                            case 8:
+                            case 9:
+                            case 10:
+                            case 11:
+                            case 12:
+                                if (Naibu_MsJyotaiChk(target, 6) == 1) {
+                                    for (j = 0; j < 3; j++) {
+                                        if (GLB_DATA->unk116D8[waza].unk1C[j] == 0x27) {
+                                            break;
+                                        }
+                                    }
+                                    if (j >= 3) {
+                                        target = cmd->unk0;
+                                    }
+                                } else {
+                                    target = cmd->unk0;
+                                }
+                                break;
+                            }
+                        } else if (waza != 0x3A) {
+                            continue;
+                        }
+                    }
+                    act->target[nHit++] = target;
+                    SentoNaibu_GetHayasa(target);
+                    effect = func_005638E8(cmd->unk0, target, waza, 0);
+                    if (effect == 1) {
+                        flags = 0;
+                        tokushu = flags;
+                        kaijyo = 0;
+                        skip = 0;
+                        if (tech->unk1A == 14) {
+                            flags = 0;
+                            kaijyo = tokushu;
+                            if (tech->unk1C[0] == 0x42) {
+                                ACT_HIT(target, 0) = 8;
+                            } else if (tech->unk1C[0] == 0x41) {
+                                GLB_DATA->unk22463[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[target - 6].unk0].unk2] = 1;
+                            }
+                        } else {
+                            if ((u8)(tech->unk1A - 7) < 2) {
+                                /* healing */
+                                if ((u32)(waza - 0x12) < 4 || waza == 0x34 || waza == 0x40 ||
+                                    (((u16)(waza - 0x16) < 2 || waza == 0x41) && Naibu_MsJyotaiChk(target, 6) == 1)) {
+                                    dmg.hp = ComonNaibu_GetTechKaihukuryo(cmd->unk0, target, waza);
+                                    if (((u16)(waza - 0x16) < 2 || waza == 0x41) && Naibu_MsJyotaiChk(target, 6) == 1) {
+                                        /* revived: the side's lasting effects come back */
+                                        if (target < 6 && D_005EC5C8[0] != 0) {
+                                            tokushu = (D_005EC5C8[0] & 1) << 9;
+                                            if (D_005EC5C8[0] & 2) {
+                                                tokushu |= 0x01000000;
+                                            }
+                                            if (D_005EC5C8[0] & 4) {
+                                                tokushu |= 0x400;
+                                            }
+                                        } else if (target >= 6 && D_005EC5C8[1] != 0) {
+                                            tokushu = (D_005EC5C8[1] & 1) << 9;
+                                            if (D_005EC5C8[1] & 2) {
+                                                tokushu |= 0x01000000;
+                                            }
+                                            if (D_005EC5C8[1] & 4) {
+                                                tokushu |= 0x400;
+                                            }
+                                        }
+                                    }
+                                } else if ((u32)(waza - 0x26) < 2 || waza == 0x43 || waza == 0x44 || waza == 0x45) {
+                                    if (waza == 0x26) {
+                                    dmg.charge = 3;
+                                    } else if (waza == 0x27) {
+                                    dmg.charge = SentoNaibu_GetMaxCharge(target);
+                                    } else if (waza == 0x43) {
+                                    dmg.charge = 30;
+                                    } else if (waza == 0x44) {
+                                    dmg.charge = 50;
+                                    } else if (waza == 0x45) {
+                                    dmg.charge = 99;
+                                    }
+                                    if (target >= 6) {
+                                        D_005EC5B9 |= 1 << (target - 6);
+                                    }
+                                }
+                            } else if (tech->unk1A == 0 || tech->unk1A == 2) {
+                                func_00563530(cmd->unk0, waza, (s32 *)&dmg);
+                                applied = 1;
+                                func_00562538(cmd->unk0, target, (s32 *)&dmg);
+                                if (tech->unk1A == 2 && func_005638E8(cmd->unk0, target, waza, 1) == 0) {
+                                    skip = applied;
+                                }
+                            } else if (tech->unk1A == 1) {
+                                for (val = 0; val < cnt; val++) {
+                                    func_00563530(cmd->unk0, waza, (s32 *)&dmg);
+                                }
+                                if (cmd->unk0 < 6) {
+                                    resist = SENTO_MS(cmd->unk0).unk74;
+                                } else {
+                                    resist = SENTO_TEKI(cmd->unk0).unk5C;
+                                }
+                                if (waza == 41) {
+                                if (resist & 0x4000) {
+                                    dmg.hp += dmg.hp * 15 / 100;
+                                } else if (resist & 0x8000) {
+                                    dmg.hp += dmg.hp * 30 / 100;
+                                }
+                                } else if (waza == 42) {
+                                if (resist & 0x10000) {
+                                    dmg.hp += dmg.hp * 15 / 100;
+                                } else if (resist & 0x20000) {
+                                    dmg.hp += dmg.hp * 30 / 100;
+                                }
+                                } else if (waza == 43) {
+                                if (resist & 0x40000) {
+                                    dmg.hp += dmg.hp * 30 / 100;
+                                }
+                                }
+                                applied = 1;
+                                func_00562538(cmd->unk0, target, (s32 *)&dmg);
+                            }
+                            if (target < 6) {
+                                resist = SENTO_MS(target).unk74;
+                                resist2 = SENTO_MS(target).unk78;
+                            } else {
+                                resist = SENTO_TEKI(target).unk5C;
+                                resist2 = SENTO_TEKI(target).unk60;
+                            }
+                            if (skip == 0) {
+                                for (k = 0; k < 3 && tech->unk1C[k] != 0xFF; k++) {
+                                    if (SENTO_RND(100) >= D_0059DE80[tech->unk1C[k]]) {
+                                        continue;
+                                    }
+                                    switch (tech->unk1C[k]) {
+                                    case 0x0:
+                                        flags |= 0x80;
+                                        break;
+                                    case 0x1:
+                                        flags |= 0x100;
+                                        break;
+                                    case 0x2:
+                                        flags |= 0x200;
+                                        break;
+                                    case 0x3:
+                                        flags |= 0x400;
+                                        break;
+                                    case 0x4:
+                                        flags |= 0x800;
+                                        break;
+                                    case 0x5:
+                                        flags |= 0x1000;
+                                        break;
+                                    case 0x6:
+                                        if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                            flags |= 0x2000;
+                                        }
+                                        break;
+                                    case 0x7:
+                                        if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                            flags |= 0x4000;
+                                        }
+                                        break;
+                                    case 0x8:
+                                        if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                            flags |= 0x8000;
+                                        }
+                                        break;
+                                    case 0x9:
+                                        if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                            flags |= 0x10000;
+                                        }
+                                        break;
+                                    case 0xA:
+                                        if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                            flags |= 0x20000;
+                                        }
+                                        break;
+                                    case 0xB:
+                                        if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                            flags |= 0x40000;
+                                        }
+                                        break;
+                                    case 0xC:
+                                        if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                            if (resist & 1) {
+                                                SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 1);
+                                                if ((RND_Godo0() >> 25) < resistCnt) {
+                                                    flags |= 1;
+                                                }
+                                            } else {
+                                                flags |= 1;
+                                            }
+                                        }
+                                        break;
+                                    case 0xD:
+                                    case 0xE:
+                                    case 0xF:
+                                    case 0x10:
+                                        if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                            if (resist & 4) {
+                                                SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 4);
+                                                if ((RND_Godo0() >> 25) < resistCnt) {
+                                                    flags |= 2;
+                                                }
+                                            } else {
+                                                flags |= 2;
+                                            }
+                                        }
+                                        break;
+                                    case 0x11:
+                                    case 0x12:
+                                    case 0x13:
+                                    case 0x14:
+                                        if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                            if (resist & 0x10) {
+                                                SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 0x10);
+                                                if ((RND_Godo0() >> 25) < resistCnt) {
+                                                    flags |= 4;
+                                                }
+                                            } else {
+                                                flags |= 4;
+                                            }
+                                        }
+                                        break;
+                                    case 0x15:
+                                    case 0x16:
+                                    case 0x17:
+                                    case 0x18:
+                                    case 0x19:
+                                    case 0x1A:
+                                        if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                            if (resist & 0x40) {
+                                                SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 0x40);
+                                                if ((RND_Godo0() >> 25) >= resistCnt) {
+                                                    break;
+                                                }
+                                            }
+                                            if ((u8)(tech->unk1C[k] - 0x15) < 2) {
+                                                flags |= 0x200000;
+                                            } else if (tech->unk1C[k] == 0x17) {
+                                                flags |= 0x400000;
+                                            } else {
+                                                flags |= 0x800000;
+                                            }
+                                        }
+                                        break;
+                                    case 0x1B:
+                                    case 0x1C:
+                                        if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                            if (resist & 0x100) {
+                                                SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 0x100);
+                                                if ((RND_Godo0() >> 25) >= resistCnt) {
+                                                    break;
+                                                }
+                                            }
+                                            flags |= (Naibu_CharJyotaiChk(target, 4) == 1) ? 0x01000000 : 0x02000000;
+                                        }
+                                        break;
+                                    case 0x1D:
+                                        flags |= 0x08000000;
+                                        break;
+                                    case 0x1E:
+                                        flags |= 0x10000000;
+                                        break;
+                                    case 0x1F:
+                                        flags |= 0x04000000;
+                                        break;
+                                    case 0x20:
+                                        flags |= 8;
+                                        break;
+                                    case 0x21:
+                                        flags |= 0x10;
+                                        break;
+                                    case 0x22:
+                                        flags |= 0x20;
+                                        break;
+                                    case 0x23:
+                                        flags |= 0x20000000;
+                                        break;
+                                    case 0x24:
+                                        kaijyo |= 1;
+                                        break;
+                                    case 0x25:
+                                        kaijyo |= 2;
+                                        break;
+                                    case 0x26:
+                                        kaijyo |= 4;
+                                        break;
+                                    case 0x27:
+                                        kaijyo |= 0x40;
+                                        break;
+                                    case 0x28:
+                                        kaijyo |= 0x100000;
+                                        break;
+                                    case 0x29:
+                                        kaijyo |= 0x200000;
+                                        break;
+                                    case 0x2A:
+                                        kaijyo |= 0x400000;
+                                        break;
+                                    case 0x2B:
+                                        kaijyo |= 0x800000;
+                                        break;
+                                    case 0x2C:
+                                        if (Naibu_CharJyotaiChk(target, 5) == 1) {
+                                            kaijyo |= 0x01000000;
+                                        } else {
+                                            kaijyo |= 0x02000000;
+                                        }
+                                        break;
+                                    case 0x2D:
+                                        kaijyo |= 0x40000000;
+                                        break;
+                                    case 0x2E:
+                                        kaijyo |= 0x03E00000;
+                                        break;
+                                    case 0x2F:
+                                        kaijyo |= 0x20001FB8;
+                                        break;
+                                    case 0x30:
+                                        tokushu |= 1;
+                                        break;
+                                    case 0x31:
+                                        tokushu |= 2;
+                                        break;
+                                    case 0x32:
+                                        tokushu |= 4;
+                                        break;
+                                    case 0x33:
+                                        tokushu |= 8;
+                                        break;
+                                    case 0x34:
+                                        tokushu |= 0x10;
+                                        break;
+                                    case 0x35:
+                                        tokushu |= 0x20;
+                                        break;
+                                    case 0x36:
+                                        tokushu |= 0x40;
+                                        break;
+                                    case 0x37:
+                                        tokushu |= 0x01000000;
+                                        if (cmd->unk0 < 6) {
+                                            D_005EC5C8[0] |= 2;
+                                        } else {
+                                            D_005EC5C8[1] |= 2;
+                                        }
+                                        break;
+                                    case 0x38:
+                                        tokushu |= 0x100;
+                                        break;
+                                    case 0x39:
+                                        tokushu |= 0x200;
+                                        if (cmd->unk0 < 6) {
+                                            D_005EC5C8[0] |= 1;
+                                        } else {
+                                            D_005EC5C8[1] |= 1;
+                                        }
+                                        break;
+                                    case 0x3A:
+                                        tokushu |= 0x400;
+                                        if (cmd->unk0 < 6) {
+                                            D_005EC5C8[0] |= 4;
+                                        } else {
+                                            D_005EC5C8[1] |= 4;
+                                        }
+                                        break;
+                                    case 0x3B:
+                                        tokushu |= 0x800;
+                                        break;
+                                    case 0x3C:
+                                        tokushu |= 0x1000;
+                                        break;
+                                    case 0x3D:
+                                        tokushu |= 0x2000;
+                                        break;
+                                    case 0x3E:
+                                        tokushu |= 0x4000;
+                                        break;
+                                    case 0x3F:
+                                        tokushu |= 0x8000;
+                                        break;
+                                    case 0x40:
+                                        tokushu |= 0x10000;
+                                        break;
+                                    case 0x41:
+                                        tokushu |= 0x20000;
+                                        break;
+                                    case 0x42:
+                                        tokushu |= 0x40000;
+                                        break;
+                                    }
+                                }
+                            } else {
+                                flags = 0;
+                                tokushu = 0;
+                                kaijyo = 0;
+                            }
+                        }
+                        if ((resist2 & 0x2000) && dmg.hp < 0) {
+                            dmg.hp = 0;
+                        }
+                        act->unk174[target][hitNo] = dmg.hp;
+                        act->unk384[target][hitNo] = dmg.tp;
+                        act->unkED[target][hitNo] = dmg.charge;
+                        act->tp[target][hitNo] = Naibu_TpZogen(target, dmg.tp);
+                        if (dmg.charge >= 11) {
+                            SentoNaibu_SetMaxCharge(target, dmg.charge);
+                        }
+                        if (cmd->unk0 == target) {
+                            chargeNow = SentoNaibu_GetNowCharge(target);
+                            if (dmg.charge <= 0) {
+                                chargeNew = chargeNow - 1 + dmg.charge;
+                                act->unk48C[target][hitNo] = SentoNaibu_ChargeZogen(target, chargeNew - chargeNow);
+                            } else {
+                                act->unk48C[target][hitNo] = SentoNaibu_ChargeZogen(target, dmg.charge);
+                                chargeNow = dmg.charge + 1;
+                            }
+                        } else {
+                            act->unk48C[target][hitNo] = SentoNaibu_ChargeZogen(target, dmg.charge);
+                        }
+                        act->hp[target][hitNo] = Naibu_HpZogen(target, dmg.hp);
+                        if (act->hp[target][hitNo] > 0) {
+                            bit = 1;
+                            nChar = 0;
+                            nMs = 0;
+                            val = 0;
+                            do {
+                                if (flags & bit) {
+                                    if (val < 21) {
+                                        s32 set = Naibu_SetMsJyotaiIjyo(target, D_0059DEF0[val]);
+                                        if (set == 1) {
+                                            msList[nMs++] = val;
+                                            act->unk828[target][hitNo] |= bit;
+                                            if ((waza >= 0x1B && waza <= 0x1D) && act->unk174[target][hitNo] != 0) {
+                                                act->unk174[target][hitNo] = 0;
+                                            }
+                                        } else if (set == 2) {
+                                            if (val < 7) {
+                                                if (dmg.hp == 0) {
+                                                    act->unk174[target][hitNo] = 15000;
+                                                }
+                                            } else {
+                                                act->unk174[target][hitNo] = 20000;
+                                            }
+                                            if ((waza >= 0x1B && waza <= 0x1D) && (act->unkA38[target][hitNo] & 0x38)) {
+                                                act->unk174[target][hitNo] = 0;
+                                            }
+                                        } else if (set == 3) {
+                                            if (applied == 0) {
+                                                if (val == 7 || val == 9 || val == 11 || val == 13 || val == 15 || val == 17) {
+                                                    if (Naibu_MsJyotaiChk(target, D_0059DEF0[val + 1]) == 1) {
+                                                        act->unk174[target][hitNo] = 20000;
+                                                    } else {
+                                                        act->unk174[target][hitNo] = 25000;
+                                                    }
+                                                } else {
+                                                    act->unk174[target][hitNo] = 25000;
+                                                }
+                                            }
+                                            if ((waza >= 0x1B && waza <= 0x1D) && (act->unkA38[target][hitNo] & 0x38)) {
+                                                act->unk174[target][hitNo] = 0;
+                                            }
+                                        }
+                                    } else {
+                                        s32 set = Naibu_SetCharJyotaiIjyo(target, D_0059DEF0[val]);
+                                        if (set == 1) {
+                                            charList[nChar++] = val;
+                                            act->unk828[target][hitNo] |= bit;
+                                        } else if (set == 2) {
+                                            act->unk174[target][hitNo] = 20000;
+                                        } else if (set == 3 && applied == 0) {
+                                            act->unk174[target][hitNo] = 25000;
+                                        }
+                                    }
+                                }
+                                if (kaijyo & bit) {
+                                    if (val < 21) {
+                                        if (Naibu_SetMsJyotaiKaijyo(target, D_0059DF18[val]) == 1) {
+                                            msList[nMs++] = val | 0x80;
+                                            act->unkA38[target][hitNo] |= bit;
+                                            if ((waza >= 0x1B && waza <= 0x1D) && act->unk174[target][hitNo] != 0) {
+                                                act->unk174[target][hitNo] = 0;
+                                            }
+                                        } else if ((waza >= 0x1B && waza <= 0x1D) && (act->unk828[target][hitNo] & 0x38)) {
+                                            act->unk174[target][hitNo] = 0;
+                                        } else {
+                                            act->unk174[target][hitNo] = 10000;
+                                        }
+                                    } else if (Naibu_SetCharJyotaiKaijyo(target, D_0059DF18[val]) == 1) {
+                                        charList[nChar++] = val | 0x80;
+                                        act->unkA38[target][hitNo] |= bit;
+                                    } else if (waza == 0x32 && (act->unk828[target][hitNo] & 0x20000000)) {
+                                        act->unk174[target][hitNo] = 0;
+                                    } else if (act->unk174[target][hitNo] == 0) {
+                                        act->unk174[target][hitNo] = 10000;
+                                    }
+                                }
+                                val++;
+                                bit <<= 1;
+                            } while (val < 32);
+                            if (act->unk174[target][hitNo] == 10000 &&
+                                (act->unk828[target][hitNo] != 0 || act->unkA38[target][hitNo] != 0)) {
+                                act->unk174[target][hitNo] = 0;
+                            }
+                            bit = 1;
+                            val = 0;
+                            do {
+                                if (tokushu & bit) {
+                                    SentoNaibu_SetSentoTokushu(target, val);
+                                }
+                                val++;
+                                bit <<= 1;
+                            } while (val < 25);
+                            switch (tech->unk1A) {
+                            case 0:
+                            case 1:
+                            case 2:
+                                if (dmg.hp < 0) {
+                                    ACT_HIT(target, hitNo) = 0x15;
+                                }
+                                break;
+                            case 3:
+                            case 5:
+                                if (act->unk828[target][hitNo] != 0) {
+                                    ACT_HIT(target, hitNo) = 0x15;
+                                    break;
+                                }
+                                ACT_HIT(target, hitNo) = 0xC;
+                                if (act->unk174[target][hitNo] != 15000 && act->unk174[target][hitNo] != 20000 &&
+                                    act->unk174[target][hitNo] != 25000) {
+                                    act->unk174[target][hitNo] = 10000;
+                                }
+                                act->unk384[target][hitNo] = 0;
+                                act->unkED[target][hitNo] = 0;
+                                act->hp[target][hitNo] = Naibu_GetNowHp(target);
+                                act->tp[target][hitNo] = Naibu_GetNowTp(target);
+                                act->unk48C[target][hitNo] = SentoNaibu_GetNowCharge(target);
+                                break;
+                            case 4:
+                            case 6:
+                            case 11:
+                            case 12:
+                            case 13:
+                                ACT_HIT(target, hitNo) = 0x18;
+                                break;
+                            case 7:
+                            case 8:
+                            case 9:
+                            case 10:
+                                ACT_HIT(target, hitNo) = 0x17;
+                                break;
+                            case 14:
+                            case 15:
+                            case 16:
+                            case 17:
+                                break;
+                            }
+                        } else {
+                            ACT_HIT(target, hitNo) = 0x16;
+                        }
+                    } else {
+                        /* missed */
+                        ACT_HIT(target, hitNo) = 0xC;
+                        act->unk174[target][hitNo] = 10000;
+                        act->unk384[target][hitNo] = 0;
+                        act->unkED[target][hitNo] = 0;
+                        act->hp[target][hitNo] = Naibu_GetNowHp(target);
+                        act->tp[target][hitNo] = Naibu_GetNowTp(target);
+                        act->unk48C[target][hitNo] = SentoNaibu_GetNowCharge(target);
+                    }
+                }
+            }
+            act->unk30 = -tech->unk18;
+            act->unk38 = Naibu_TpZogen(cmd->unk0, act->unk30);
+            act->unk28 = -1;
+            if (chargeNow >= 0) {
+                act->unk32 = chargeNow - 1;
+            } else {
+                act->unk32 = SentoNaibu_ChargeZogen(cmd->unk0, -1);
+            }
+            act->unk2C = 0;
+            act->unk34 = Naibu_GetNowHp(cmd->unk0);
+        } else {
+            /* the technique cannot be used */
+            user = cmd->unk0;
+            act->target[0] = user;
+            ACT_HIT(user, 0) = 0x1F;
+            act->unk30 = -tech->unk18;
+            act->unk38 = Naibu_TpZogen(cmd->unk0, act->unk30);
+            act->unk28 = -1;
+            act->unk32 = SentoNaibu_ChargeZogen(cmd->unk0, -1);
+            act->unk174[user][0] = 10000;
+            act->unk384[user][0] = 0;
+            act->unkED[user][0] = 0;
+            act->hp[user][0] = Naibu_GetNowHp(user);
+            act->tp[user][0] = Naibu_GetNowTp(user);
+            act->unk48C[user][0] = SentoNaibu_GetNowCharge(user);
+            if (Naibu_MsJyotaiChk(user, 4) == 1 || Naibu_CharJyotaiChk(user, 2) == 1) {
+                act->unk68 |= 1;
+            } else if (Naibu_CharJyotaiChk(user, 0) == 1) {
+                act->unk68 |= 4;
+            }
+        }
+        break;
+
+    case 3:
+        /* charge attack */
+        waza = cmd->unkE;
+        chg = &GLB_DATA->unk12024[waza];
+        if (SentoNaibu_ChargeShiyoChk(cmd->unk0, waza) == 0 && Naibu_MsJyotaiChk(cmd->unk0, 2) != 1) {
+            ready = 1;
+            i = 0;
+            if (chg->unk1B == 1 || chg->unk1B == 4 || chg->unk1B == 6 || chg->unk1B == 10) {
+                if (cmd->unk1[0] < 6) {
+                    for (j = 0; j < 3; j++) {
+                        if (SentoNaibu_SelectChargeTaishoChk(cmd->unk0, j, waza) == 0) {
+                            cmd->unk1[i++] = j;
+                        }
+                    }
+                    cmd->unk1[i] = 0xFF;
+                } else {
+                    for (j = 6; j < 11; j++) {
+                        if (SentoNaibu_SelectChargeTaishoChk(cmd->unk0, j, waza) == 0) {
+                            cmd->unk1[i++] = j;
+                        }
+                    }
+                    cmd->unk1[i] = 0xFF;
+                }
+            } else if (chg->unk1B == 5) {
+                for (j = 0; j < 11; j++) {
+                    if (SentoNaibu_SelectChargeTaishoChk(cmd->unk0, j, waza) == 0) {
+                        cmd->unk1[i++] = j;
+                    }
+                    cmd->unk1[i] = 0xFF;
+                }
+            }
+            if (i != 0) {
+                num = i;
+            }
+            nHit = 0;
+            SK_WeaponTypeSet(cmd->unk0, weapons);
+            countered = 0;
+            for (i = 0; i < num; i++) {
+                hitMax = 1;
+                act->unk12[i] = hitMax;
+                target = cmd->unk1[i];
+                if (SK_ChargeTypeCheck(waza, cmd->unk10, 1) == 1 && chg->unk1A != 5) {
+                    /* a melee charge is taken by a covering unit unless the side can counter */
+                    start = 0;
+                    if (target < 6) {
+                        end = 3;
+                    } else {
+                        start = 6;
+                        end = 11;
+                    }
+                    for (j = start; j < end; j++) {
+                        if (SentoNaibu_SentoTokushuChk(j, 6) > 0) {
+                            break;
+                        }
+                    }
+                    if (j == end) {
+                        for (j = start; j < end; j++) {
+                            if (SentoNaibu_SentoTokushuChk(j, 4) > 0 && Naibu_MsJyotaiChk(j, 6) == 0) {
+                                target = j;
+                                if (target < 6) {
+                                    D_005EC5C0[0] = 1;
+                                } else {
+                                    D_005EC5C0[1] = 1;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+                for (hitNo = 0; hitNo < hitMax; hitNo++) {
+                    dmg.charge = 0;
+                    dmg.tp = 0;
+                    dmg.hp = 0;
+                    if (SentoNaibu_SelectChargeTaishoChk(cmd->unk0, target, waza) == -1) {
+                        if (chg->unk1B != 0 && chg->unk1B != 3) {
+                            continue;
+                        }
+                        for (j = 0; j < 11; j++) {
+                            if (order[j] != 0xFF && SentoNaibu_SelectChargeTaishoChk(cmd->unk0, order[j], waza) != -1) {
+                                if (target < 6) {
+                                    if (order[j] < 3) {
+                                        target = order[j];
+                                        break;
+                                    }
+                                } else if (order[j] >= 6) {
+                                    target = order[j];
+                                    break;
+                                }
+                            }
+                        }
+                        if (j == 11) {
+                            target = cmd->unk0;
+                        }
+                    }
+                    act->target[nHit++] = target;
+                    targetHayasa = SentoNaibu_GetHayasa(target);
+                    tokushu = 0;
+                    flags = 0;
+                    kaijyo = 0;
+                    if (chg->unk1A == 6) {
+                        /* a combination: one swing per weapon slot of the table */
+                        if (waza < 0x31) {
+                            first = D_0059DF40[waza - 0x2B];
+                            last = D_0059DF40[waza - 0x2A];
+                        } else {
+                            first = D_0059DF40[D_0059DE20[waza - 0x31] - 0x2B];
+                            last = D_0059DF40[D_0059DE20[waza - 0x31] - 0x2A];
+                        }
+                    } else {
+                        first = 0;
+                        last = 1;
+                    }
+                    nGuard = 0;
+                    nMiss = 0;
+                    nNoHit = 0;
+                    nSwing = last - first;
+                    swing = 0;
+                    crit = 0;
+                    for (; first < last; first++, swing++) {
+                        if (chg->unk1A == 6) {
+                            weapon = weapons[D_0059DF48[first]];
+                            if (weapon == 9 || weapon == 0xFFFF) {
+                                continue;
+                            }
+                        } else {
+                            weapon = cmd->unk10;
+                        }
+                        if (swing == 0) {
+                            user = cmd->unk0;
+                            if (SK_ChargeTypeCheck(waza, weapon, 1) == 1 && chg->unk1A != 5) {
+                                start = 0;
+                                if (target < 6) {
+                                    end = 3;
+                                } else {
+                                    start = 6;
+                                    end = 11;
+                                }
+                                for (j = start; j < end; j++) {
+                                    if (SentoNaibu_SentoTokushuChk(j, 6) > 0) {
+                                    if (Naibu_MsJyotaiChk(j, 4) == 0 &&
+                                        Naibu_MsJyotaiChk(j, 2) == 0 && Naibu_MsJyotaiChk(j, 6) == 0 &&
+                                        Naibu_CharJyotaiChk(j, 2) == 0 && Naibu_CharJyotaiChk(j, 1) == 0) {
+                                        act->unk1D[hitNo] = j;
+                                        act->unk174[j][hitNo] = 0;
+                                        act->unkED[j][hitNo] = 0;
+                                        act->hp[j][hitNo] = Naibu_GetNowHp(j);
+                                        act->tp[j][hitNo] = Naibu_GetNowTp(j);
+                                        act->unk48C[j][hitNo] = SentoNaibu_GetNowCharge(j);
+                                        ACT_HIT(j, hitNo) = 0x1C;
+                                        if (func_00564268(user) == 1) {
+                                            val = 1;
+                                        } else {
+                                            val = 0;
+                                        }
+                                        if (val == 0) {
+                                            if (func_005642C8(user, skCounterShotWeapon[j]) == 1) {
+                                                val = 1;
+                                            } else {
+                                                val = 0;
+                                            }
+                                        }
+                                        if (val == 0) {
+                                            if (func_005643C0(user, skCounterShotWeapon[j]) == 1) {
+                                                val = 1;
+                                            } else {
+                                                val = 0;
+                                            }
+                                        }
+                                        if (val == 0) {
+                                            res = func_005621A0(j, user, skCounterShotWeapon[j], (s32 *)&dmg, 0);
+                                            if (res & 2) {
+                                                flags |= (Naibu_CharJyotaiChk(user, 4) == 1) ? 0x01000000 : 0x02000000;
+                                            }
+                                            act->unk2C = 0;
+                                            act->unk34 = Naibu_GetNowHp(user);
+                                            act->unk30 = 0;
+                                            act->unk38 = Naibu_GetNowTp(user);
+                                            act->unk10 = weapon;
+                                            func_00562538(j, user, (s32 *)&dmg);
+                                            act->unk174[user][hitNo] = dmg.hp;
+                                            act->unk384[user][hitNo] = dmg.tp;
+                                            act->unkED[user][hitNo] = dmg.charge;
+                                            if (res & 1) {
+                                                ACT_HIT(user, hitNo) = 0xE;
+                                            } else {
+                                                ACT_HIT(user, hitNo) = 0xD;
+                                            }
+                                            bit = 1;
+                                            nChar = 0;
+                                            nMs = 0;
+                                            func_00562710(user, skCounterShotWeapon[j], &flags);
+                                            val = 0;
+                                            do {
+                                                if (flags & bit) {
+                                                    if (val < 21) {
+                                                        if (Naibu_SetMsJyotaiIjyo(user, D_0059DEF0[val]) == 1) {
+                                                            msList[nMs++] = val;
+                                                            act->unk828[user][hitNo] |= bit;
+                                                        }
+                                                    } else if (Naibu_SetCharJyotaiIjyo(user, D_0059DEF0[val]) == 1) {
+                                                        charList[nChar++] = val;
+                                                        act->unk828[user][hitNo] |= bit;
+                                                    }
+                                                }
+                                                val++;
+                                                bit <<= 1;
+                                            } while (val < 32);
+                                        } else {
+                                            dmg.hp = 0;
+                                            act->unk174[user][hitNo] = 0;
+                                            act->unk384[user][hitNo] = 0;
+                                            dmg.tp = 0;
+                                            dmg.charge = 0;
+                                            act->unkED[user][hitNo] = 0;
+                                            ACT_HIT(user, hitNo) = 0x14;
+                                        }
+                                        act->tp[user][hitNo] = Naibu_TpZogen(user, dmg.tp);
+                                        act->unk48C[user][hitNo] = SentoNaibu_ChargeZogen(user, dmg.charge);
+                                        if ((act->hp[user][hitNo] = Naibu_HpZogen(user, dmg.hp)) <= 0) {
+                                            if (res & 1) {
+                                                ACT_HIT(user, hitNo) = 0x13;
+                                            } else {
+                                                ACT_HIT(user, hitNo) = 0x12;
+                                            }
+                                        }
+                                        hitNo++;
+                                    }
+                                        break;
+                                    }
+                                }
+                            } else if (SK_ChargeTypeCheck(waza, weapon, 2) == 1) {
+                                start = 0;
+                                if (target < 6) {
+                                    end = 3;
+                                } else {
+                                    start = 6;
+                                    end = 11;
+                                }
+                                for (j = start; j < end; j++) {
+                                    if (SentoNaibu_SentoTokushuChk(j, 7) > 0) {
+                                    if (Naibu_MsJyotaiChk(j, 4) == 0 &&
+                                        Naibu_MsJyotaiChk(j, 2) == 0 && Naibu_MsJyotaiChk(j, 6) == 0 &&
+                                        Naibu_CharJyotaiChk(j, 2) == 0 && Naibu_CharJyotaiChk(j, 1) == 0) {
+                                        act->unk1D[hitNo] = j;
+                                        act->unk174[j][hitNo] = 0;
+                                        act->unkED[j][hitNo] = 0;
+                                        act->hp[j][hitNo] = Naibu_GetNowHp(j);
+                                        act->tp[j][hitNo] = Naibu_GetNowTp(j);
+                                        act->unk48C[j][hitNo] = SentoNaibu_GetNowCharge(j);
+                                        ACT_HIT(j, hitNo) = 0x1D;
+                                        if (func_00564268(user) == 1) {
+                                            val = 1;
+                                        } else {
+                                            val = 0;
+                                        }
+                                        if (val == 0) {
+                                            if (func_005642C8(user, skCounterShotWeapon[j]) == 1) {
+                                                val = 1;
+                                            } else {
+                                                val = 0;
+                                            }
+                                        }
+                                        if (val == 0) {
+                                            if (func_005643C0(user, skCounterShotWeapon[j]) == 1) {
+                                                val = 1;
+                                            } else {
+                                                val = 0;
+                                            }
+                                        }
+                                        if (val == 0) {
+                                            res = func_005621A0(j, user, skCounterShotWeapon[j], (s32 *)&dmg, 0);
+                                            if (res & 2) {
+                                                flags |= (Naibu_CharJyotaiChk(user, 4) == 1) ? 0x01000000 : 0x02000000;
+                                            }
+                                            act->unk2C = 0;
+                                            act->unk34 = Naibu_GetNowHp(user);
+                                            act->unk30 = 0;
+                                            act->unk38 = Naibu_GetNowTp(user);
+                                            act->unk10 = weapon;
+                                            func_00562538(j, user, (s32 *)&dmg);
+                                            act->unk174[user][hitNo] = dmg.hp;
+                                            act->unk384[user][hitNo] = dmg.tp;
+                                            act->unkED[user][hitNo] = dmg.charge;
+                                            if (res & 1) {
+                                                ACT_HIT(user, hitNo) = 0xE;
+                                            } else {
+                                                ACT_HIT(user, hitNo) = 0xD;
+                                            }
+                                            bit = 1;
+                                            nChar = 0;
+                                            nMs = 0;
+                                            func_00562710(user, skCounterShotWeapon[j], &flags);
+                                            val = 0;
+                                            do {
+                                                if (flags & bit) {
+                                                    if (val < 21) {
+                                                        if (Naibu_SetMsJyotaiIjyo(user, D_0059DEF0[val]) == 1) {
+                                                            msList[nMs++] = val;
+                                                            act->unk828[user][hitNo] |= bit;
+                                                        }
+                                                    } else if (Naibu_SetCharJyotaiIjyo(user, D_0059DEF0[val]) == 1) {
+                                                        charList[nChar++] = val;
+                                                        act->unk828[user][hitNo] |= bit;
+                                                    }
+                                                }
+                                                val++;
+                                                bit <<= 1;
+                                            } while (val < 32);
+                                        } else {
+                                            dmg.hp = 0;
+                                            act->unk174[user][hitNo] = 0;
+                                            act->unk384[user][hitNo] = 0;
+                                            dmg.tp = 0;
+                                            dmg.charge = 0;
+                                            act->unkED[user][hitNo] = 0;
+                                            ACT_HIT(user, hitNo) = 0x14;
+                                        }
+                                        act->tp[user][hitNo] = Naibu_TpZogen(user, dmg.tp);
+                                        act->unk48C[user][hitNo] = SentoNaibu_ChargeZogen(user, dmg.charge);
+                                        if ((act->hp[user][hitNo] = Naibu_HpZogen(user, dmg.hp)) <= 0) {
+                                            if (res & 1) {
+                                                ACT_HIT(user, hitNo) = 0x13;
+                                            } else {
+                                                ACT_HIT(user, hitNo) = 0x12;
+                                            }
+                                        }
+                                        hitNo++;
+                                    }
+                                        break;
+                                    }
+                                }
+                            }
+                            if (ACT_HIT(user, 0) != 0xFF || ACT_HIT(target, 0) != 0xFF) {
+                                countered = 1;
+                                break;
+                            }
+                        }
+                        if (func_00563C90(cmd->unk0, target, waza, weapon) == 1) {
+                        if (chg->unk20 == 0 || chg->unk20 == 4 || Naibu_MsJyotaiChk(target, 4) == 1 ||
+                            Naibu_CharJyotaiChk(target, 2) == 1) {
+                            miss = 0;
+                        } else {
+                            miss = (targetHayasa / hayasa) * 10 - 10;
+                            if (miss < 0) {
+                                miss = 0;
+                            }
+                            if (miss > 50) {
+                                miss = 50;
+                            }
+                        }
+                        if (SENTO_RND(100) >= miss) {
+                        val = 0;
+                        if (waza != 0x21 && waza != 0x1D && waza != 0x1F) {
+                            if (func_005641F8(target) == 1 && SK_ChargeTypeCheck(waza, weapon, 1) == 1) {
+                                val = 1;
+                            }
+                            if (val == 0) {
+                                if (func_00564268(target) == 1 && SK_ChargeTypeCheck(waza, weapon, 2) == 1) {
+                                    val = 1;
+                                }
+                                if (val == 0) {
+                                    if (func_005642C8(target, weapon) == 1 && func_00562130(weapon) == 1 &&
+                                        SK_ChargeTypeCheck(waza, weapon, 4) == 1) {
+                                        val = 1;
+                                    }
+                                    if (val == 0) {
+                                        if (func_005643C0(target, weapon) == 1 && func_00562130(weapon) == 1 &&
+                                            SK_ChargeTypeCheck(waza, weapon, 4) == 0) {
+                                            val = 1;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (val == 0) {
+                        res = func_00563E08(cmd->unk0, target, waza, weapon, swing, (s32 *)&dmg);
+                        if (waza != 0x21 && waza != 0x1D && waza != 0x1F && (res & 2)) {
+                            flags |= (Naibu_CharJyotaiChk(target, 4) == 1) ? 0x01000000 : 0x02000000;
+                        }
+                        if (res & 1) {
+                            crit = 1;
+                        }
+                        if (SK_ChargeTypeCheck(waza, cmd->unk10, 1) == 1 && SentoNaibu_SentoTokushuChk(target, 4) > 0) {
+                            dmg.hp /= 2;
+                            dmg.tp /= 2;
+                            dmg.charge /= 2;
+                        }
+                        if (target < 6) {
+                            resist = SENTO_MS(target).unk74;
+                            resist2 = SENTO_MS(target).unk78;
+                        } else {
+                            resist = SENTO_TEKI(target).unk5C;
+                            resist2 = SENTO_TEKI(target).unk60;
+                        }
+                        for (k = 0; k < 3 && chg->unk1C[k] != 0xFF; k++) {
+                            if (SENTO_RND(100) >= D_0059DE80[chg->unk1C[k]]) {
+                                continue;
+                            }
+                            switch (chg->unk1C[k]) {
+                            case 0x0:
+                                flags |= 0x80;
+                                break;
+                            case 0x1:
+                                flags |= 0x100;
+                                break;
+                            case 0x2:
+                                flags |= 0x200;
+                                break;
+                            case 0x3:
+                                flags |= 0x400;
+                                break;
+                            case 0x4:
+                                flags |= 0x800;
+                                break;
+                            case 0x5:
+                                flags |= 0x1000;
+                                break;
+                            case 0x6:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0 && (target < 6 || !(resist2 & 9)) &&
+                                    SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 0x2000;
+                                }
+                                break;
+                            case 0x7:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0 && (target < 6 || !(resist2 & 9)) &&
+                                    SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 0x4000;
+                                }
+                                break;
+                            case 0x8:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0 && (target < 6 || !(resist2 & 0xA)) &&
+                                    SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 0x8000;
+                                }
+                                break;
+                            case 0x9:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0 && (target < 6 || !(resist2 & 0xA)) &&
+                                    SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 0x10000;
+                                }
+                                break;
+                            case 0xA:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0 && (target < 6 || !(resist2 & 0xC)) &&
+                                    SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 0x20000;
+                                }
+                                break;
+                            case 0xB:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0 && (target < 6 || !(resist2 & 0xC)) &&
+                                    SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 0x40000;
+                                }
+                                break;
+                            case 0xC:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                    if (resist & 1) {
+                                        SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 1);
+                                        if ((RND_Godo0() >> 25) < resistCnt) {
+                                            flags |= 1;
+                                        }
+                                    } else {
+                                        flags |= 1;
+                                    }
+                                }
+                                break;
+                            case 0xD:
+                            case 0xE:
+                            case 0xF:
+                            case 0x10:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                    if (resist & 4) {
+                                        SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 4);
+                                        if ((RND_Godo0() >> 25) < resistCnt) {
+                                            flags |= 2;
+                                        }
+                                    } else {
+                                        flags |= 2;
+                                    }
+                                }
+                                break;
+                            case 0x11:
+                            case 0x12:
+                            case 0x13:
+                            case 0x14:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                    if (resist & 0x10) {
+                                        SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 0x10);
+                                        if ((RND_Godo0() >> 25) < resistCnt) {
+                                            flags |= 4;
+                                        }
+                                    } else {
+                                        flags |= 4;
+                                    }
+                                }
+                                break;
+                            case 0x15:
+                            case 0x16:
+                            case 0x17:
+                            case 0x18:
+                            case 0x19:
+                            case 0x1A:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                    if (resist & 0x40) {
+                                        SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 0x40);
+                                        if ((RND_Godo0() >> 25) >= resistCnt) {
+                                            break;
+                                        }
+                                    }
+                                    if ((u8)(chg->unk1C[k] - 0x15) < 2) {
+                                        flags |= 0x200000;
+                                    } else if (chg->unk1C[k] == 0x17) {
+                                        flags |= 0x400000;
+                                    } else {
+                                        flags |= 0x800000;
+                                    }
+                                }
+                                break;
+                            case 0x1B:
+                            case 0x1C:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xE) <= 0) {
+                                    if (resist & 0x100) {
+                                        SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 0x100);
+                                        if ((RND_Godo0() >> 25) >= resistCnt) {
+                                            break;
+                                        }
+                                    }
+                                    flags |= (Naibu_CharJyotaiChk(target, 4) == 1) ? 0x01000000 : 0x02000000;
+                                }
+                                break;
+                            case 0x1D:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 0x08000000;
+                                }
+                                break;
+                            case 0x1E:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 0x10000000;
+                                }
+                                break;
+                            case 0x1F:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 0x04000000;
+                                }
+                                break;
+                            case 0x20:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 8;
+                                }
+                                break;
+                            case 0x21:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 0x10;
+                                }
+                                break;
+                            case 0x22:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 0x20;
+                                }
+                                break;
+                            case 0x23:
+                                if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                    flags |= 0x20000000;
+                                }
+                                break;
+                            case 0x24:
+                                kaijyo |= 1;
+                                break;
+                            case 0x25:
+                                kaijyo |= 2;
+                                break;
+                            case 0x26:
+                                kaijyo |= 4;
+                                break;
+                            case 0x27:
+                                kaijyo |= 0x40;
+                                break;
+                            case 0x28:
+                                kaijyo |= 0x100000;
+                                break;
+                            case 0x29:
+                                kaijyo |= 0x200000;
+                                break;
+                            case 0x2A:
+                                kaijyo |= 0x400000;
+                                break;
+                            case 0x2B:
+                                kaijyo |= 0x800000;
+                                break;
+                            case 0x2C:
+                                if (Naibu_CharJyotaiChk(target, 5) == 1) {
+                                    kaijyo |= 0x01000000;
+                                } else {
+                                    kaijyo |= 0x02000000;
+                                }
+                                break;
+                            case 0x2D:
+                                kaijyo |= 0x40000000;
+                                break;
+                            case 0x2E:
+                                kaijyo |= 0x03E00000;
+                                break;
+                            case 0x2F:
+                                kaijyo |= 0x20001FB8;
+                                break;
+                            case 0x30:
+                                if (!(tokushu & 0xE0)) {
+                                    tokushu |= 1;
+                                }
+                                break;
+                            case 0x31:
+                                if (!(tokushu & 0xE0)) {
+                                    tokushu |= 2;
+                                }
+                                break;
+                            case 0x32:
+                                if (!(tokushu & 0xE0)) {
+                                    tokushu |= 4;
+                                }
+                                break;
+                            case 0x33:
+                                if (!(tokushu & 0xE0)) {
+                                    tokushu |= 8;
+                                }
+                                break;
+                            case 0x34:
+                                tokushu |= 0x10;
+                                break;
+                            case 0x35:
+                                tokushu |= 0x20;
+                                break;
+                            case 0x36:
+                                if (chg->unk1C[k + 1] == 0x30) {
+                                    tokushu |= 0x40;
+                                } else if (chg->unk1C[k + 1] == 0x31) {
+                                    tokushu |= 0x80;
+                                }
+                                break;
+                            case 0x37:
+                                tokushu |= 0x01000000;
+                                if (cmd->unk0 < 6) {
+                                    D_005EC5C8[0] |= 2;
+                                } else {
+                                    D_005EC5C8[1] |= 2;
+                                }
+                                break;
+                            case 0x39:
+                                tokushu |= 0x200;
+                                if (cmd->unk0 < 6) {
+                                    D_005EC5C8[0] |= 1;
+                                } else {
+                                    D_005EC5C8[1] |= 1;
+                                }
+                                break;
+                            case 0x3A:
+                                tokushu |= 0x400;
+                                if (cmd->unk0 < 6) {
+                                    D_005EC5C8[0] |= 4;
+                                } else {
+                                    D_005EC5C8[1] |= 4;
+                                }
+                                break;
+                            case 0x3B:
+                                tokushu |= 0x800;
+                                break;
+                            case 0x3C:
+                                tokushu |= 0x1000;
+                                break;
+                            case 0x3D:
+                                tokushu |= 0x2000;
+                                break;
+                            case 0x3E:
+                                tokushu |= 0x4000;
+                                break;
+                            case 0x3F:
+                                tokushu |= 0x8000;
+                                break;
+                            case 0x40:
+                                tokushu |= 0x10000;
+                                break;
+                            case 0x41:
+                                tokushu |= 0x20000;
+                                break;
+                            case 0x42:
+                                tokushu |= 0x40000;
+                                break;
+                            }
+                        }
+                        } else {
+                            nGuard++;
+                        }
+                        } else {
+                            nMiss++;
+                        }
+                        } else {
+                            nNoHit++;
+                        }
+                    }
+                    if (countered == 1) {
+                        break;
+                    }
+                    func_00562538(cmd->unk0, target, (s32 *)&dmg);
+                    if (nSwing == nNoHit) {
+                        act->unk174[target][hitNo] = 10000;
+                    } else if (nSwing == nMiss) {
+                        act->unk174[target][hitNo] = 10000;
+                    } else if (nSwing == nGuard) {
+                        act->unk174[target][hitNo] = 25000;
+                    } else {
+                        act->unk174[target][hitNo] = dmg.hp;
+                    }
+                    act->unk384[target][hitNo] = dmg.tp;
+                    act->unkED[target][hitNo] = dmg.charge;
+                    if (dmg.hp < 0) {
+                        if (crit == 1) {
+                            ACT_HIT(target, hitNo) = 0xE;
+                        } else {
+                            ACT_HIT(target, hitNo) = 0xD;
+                        }
+                    }
+                    act->tp[target][hitNo] = Naibu_TpZogen(target, dmg.tp);
+                    act->unk48C[target][hitNo] = SentoNaibu_ChargeZogen(target, dmg.charge);
+                    act->hp[target][hitNo] = Naibu_HpZogen(target, dmg.hp);
+                    if (waza == 0x21 || waza == 0x1D || waza == 0x1F) {
+                        skCounterShotWeapon[act->unit] = act->unk10;
+                    }
+                    if (act->unk174[target][hitNo] != 10000 && act->unk174[target][hitNo] != 25000) {
+                        if (waza != 0xF && waza != 0x21 && waza != 0x1D && waza != 0x1F && waza != 0x2A &&
+                            waza != 0x5B) {
+                            func_00562710(target, act->unk10, &flags);
+                        }
+                        if (act->hp[target][hitNo] > 0) {
+                            bit = 1;
+                            nChar = 0;
+                            nMs = 0;
+                            val = 0;
+                            do {
+                                if (flags & bit) {
+                                    if (val < 21) {
+                                        if (Naibu_SetMsJyotaiIjyo(target, D_0059DEF0[val]) == 1) {
+                                            msList[nMs++] = val;
+                                            act->unk828[target][hitNo] |= bit;
+                                        }
+                                    } else if (Naibu_SetCharJyotaiIjyo(target, D_0059DEF0[val]) == 1) {
+                                        charList[nChar++] = val;
+                                        act->unk828[target][hitNo] |= bit;
+                                    }
+                                }
+                                if (kaijyo & bit) {
+                                    if (val < 21) {
+                                        if (Naibu_SetMsJyotaiKaijyo(target, D_0059DF18[val]) == 1) {
+                                            msList[nMs++] = val | 0x80;
+                                            act->unkA38[target][hitNo] |= bit;
+                                        }
+                                    } else if (Naibu_SetCharJyotaiKaijyo(target, D_0059DF18[val]) == 1) {
+                                        charList[nChar++] = val | 0x80;
+                                        act->unkA38[target][hitNo] |= bit;
+                                    }
+                                }
+                                val++;
+                                bit <<= 1;
+                            } while (val < 32);
+                            if (act->unk174[target][hitNo] == 10000 &&
+                                (act->unk828[target][hitNo] != 0 || act->unkA38[target][hitNo] != 0)) {
+                                act->unk174[target][hitNo] = 0;
+                            }
+                            bit = 1;
+                            val = 0;
+                            do {
+                                if (tokushu & bit) {
+                                    if ((u32)(val - 4) < 4) {
+                                        SentoNaibu_SetSentoTokushu(user, val);
+                                    } else {
+                                        SentoNaibu_SetSentoTokushu(target, val);
+                                    }
+                                }
+                                val++;
+                                bit <<= 1;
+                            } while (val < 25);
+                            if (waza == 35) {
+                            SentoNaibu_SetSentoTokushu(target, 0x18);
+                            } else if (waza == 36) {
+                            SentoNaibu_SetSentoTokushu(target, 0x14);
+                            } else if (waza == 38) {
+                            SentoNaibu_SetSentoTokushu(target, 0x15);
+                            } else if (waza == 39) {
+                            SentoNaibu_SetSentoTokushu(target, 0x16);
+                            } else if (waza == 41) {
+                            SentoNaibu_SetSentoTokushu(target, 0x17);
+                            }
+                        } else if ((u32)(waza - 0x23) >= 2 && waza != 0x27) {
+                            if (res & 1) {
+                                ACT_HIT(target, hitNo) = 0x13;
+                            } else {
+                                ACT_HIT(target, hitNo) = 0x12;
+                            }
+                        }
+                    }
+                }
+                if (countered == 1) {
+                    break;
+                }
+            }
+            act->unk28 = -chg->unk18;
+            act->unk32 = SentoNaibu_ChargeZogen(cmd->unk0, act->unk28);
+            act->unk2C = 0;
+            act->unk34 = Naibu_GetNowHp(cmd->unk0);
+            act->unk30 = 0;
+            act->unk38 = Naibu_GetNowTp(cmd->unk0);
+        } else {
+            /* the charge attack cannot be used */
+            user = cmd->unk0;
+            act->target[0] = user;
+            ACT_HIT(user, 0) = 0x1F;
+            act->unk28 = -chg->unk18;
+            act->unk32 = SentoNaibu_ChargeZogen(cmd->unk0, act->unk28);
+            act->unk174[user][0] = 10000;
+            act->unk384[user][0] = 0;
+            act->unkED[user][0] = 0;
+            act->hp[user][0] = Naibu_GetNowHp(user);
+            act->tp[user][0] = Naibu_GetNowTp(user);
+            act->unk48C[user][0] = SentoNaibu_GetNowCharge(user);
+            if (Naibu_MsJyotaiChk(user, 4) == 1 || Naibu_CharJyotaiChk(user, 2) == 1) {
+                act->unk68 |= 1;
+            } else if (Naibu_MsJyotaiChk(user, 2) == 1) {
+                act->unk68 |= 8;
+            }
+        }
+        break;
+
+    case 4:
+        /* item */
+        waza = cmd->unkE;
+        item = &GLB_DATA->unkBC94[GLB_DATA->unk22FC[waza].unk20];
+        if (SentoNaibu_ItemShiyoChk(cmd->unk0, waza) == 0) {
+            i = 0;
+            if (item->unk2 == 1 || item->unk2 == 4 || item->unk2 == 6 || item->unk2 == 10) {
+                if (cmd->unk1[0] < 6) {
+                    for (j = 0; j < 3; j++) {
+                        if (SentoNaibu_SelectItemTaishoChk(j, waza) == 0) {
+                            cmd->unk1[i++] = j;
+                        }
+                    }
+                    cmd->unk1[i] = 0xFF;
+                } else {
+                    for (j = 6; j < 11; j++) {
+                        if (SentoNaibu_SelectItemTaishoChk(j, waza) == 0) {
+                            cmd->unk1[i++] = j;
+                        }
+                    }
+                    cmd->unk1[i] = 0xFF;
+                }
+            } else if (item->unk2 == 5) {
+                for (j = 0; j < 11; j++) {
+                    if (SentoNaibu_SelectItemTaishoChk(j, waza) == 0) {
+                        cmd->unk1[i++] = j;
+                    }
+                    cmd->unk1[i] = 0xFF;
+                }
+            }
+            chargeNow = -1;
+            if (i != 0) {
+                num = i;
+            }
+            nHit = 0;
+            ready = 1;
+            for (i = 0; i < num; i++) {
+                hitMax = 1;
+                act->unk12[i] = hitMax;
+                target = cmd->unk1[i];
+                for (hitNo = 0; hitNo < hitMax; hitNo++) {
+                    dmg.charge = 0;
+                    dmg.tp = 0;
+                    dmg.hp = 0;
+                    tokushu = 0;
+                    flags = 0;
+                    kaijyo = 0;
+                    if (SentoNaibu_SelectItemTaishoChk(target, waza) == -1 || Naibu_MsJyotaiChk(target, 6) == 1) {
+                        if (item->unk2 == 0 || item->unk2 == 3) {
+                            if (Naibu_MsJyotaiChk(target, 6) == 1) {
+                                for (j = 0; j < 2 && GLB_DATA->unkBC94[GLB_DATA->unk22FC[waza].unk20].unk3[j] != 0x27; j++) {
+                                    if (GLB_DATA->unkBC94[GLB_DATA->unk22FC[waza].unk20].unk3[j] == 0x41) {
+                                        /* revive another enemy of the same kind */
+                                        other = 11;
+                                        for (n = 0; n < 11; n++) {
+                                            if (order[n] != 0xFF && SentoNaibu_SelectItemTaishoChk(order[n], waza) != -1 &&
+                                                order[n] >= 6) {
+                                                other = order[n];
+                                                if (GLB_DATA->unk12F60[target - 6].unk0 ==
+                                                    GLB_DATA->unk12F60[other - 6].unk0) {
+                                                    target = other;
+                                                    goto found;
+                                                }
+                                            }
+                                        }
+                                        if (other != 11) {
+                                            target = other;
+                                            goto found;
+                                        }
+                                    }
+                                }
+                                if (j >= 2) {
+                                    target = cmd->unk0;
+                                }
+                            } else {
+                                target = cmd->unk0;
+                            }
+                        } else if (waza != 0x374) {
+                            continue;
+                        }
+                    }
+                found:
+                    act->target[nHit++] = target;
+                    SentoNaibu_GetHayasa(target);
+                    if (item->unk1 == 4) {
+                        if (item->unk3[0] == 0x42) {
+                            ACT_HIT(target, 0) = 8;
+                        } else if (item->unk3[0] == 0x41) {
+                            GLB_DATA->unk22463[GLB_DATA->unk12FB0[GLB_DATA->unk12F60[target - 6].unk0].unk2] = 1;
+                        }
+                    } else if (item->unk1 == 0) {
+                        if ((u16)(waza - 0x354) < 6) {
+                            dmg.hp = D_0059DEC8[waza - 0x354];
+                        }
+                        if ((u32)(waza - 0x35A) < 3 && Naibu_MsJyotaiChk(target, 6) == 1) {
+                            dmg.hp = D_0059DEC8[waza - 0x354];
+                            if (target < 6) {
+                                if (D_005EC5C8[0] != 0) {
+                                    tokushu = (D_005EC5C8[0] & 1) << 9;
+                                    if (D_005EC5C8[0] & 2) {
+                                        tokushu |= 0x01000000;
+                                    }
+                                    if (D_005EC5C8[0] & 4) {
+                                        tokushu |= 0x400;
+                                    }
+                                }
+                            } else if (D_005EC5C8[1] != 0) {
+                                tokushu = (D_005EC5C8[1] & 1) << 9;
+                                if (D_005EC5C8[1] & 2) {
+                                    tokushu |= 0x01000000;
+                                }
+                                if (D_005EC5C8[1] & 4) {
+                                    tokushu |= 0x400;
+                                }
+                            }
+                        }
+                        if ((u16)(waza - 0x368) < 3) {
+                            dmg.charge = D_0059DEE0[waza - 0x368];
+                        }
+                    } else if (item->unk1 == 3) {
+                        if ((u16)(waza - 0x370) < 3) {
+                            dmg.tp = D_0059DEE8[waza - 0x370];
+                        }
+                    }
+                    if (target < 6) {
+                        resist = SENTO_MS(target).unk74;
+                        resist2 = SENTO_MS(target).unk78;
+                    } else {
+                        resist = SENTO_TEKI(target).unk5C;
+                        resist2 = SENTO_TEKI(target).unk60;
+                    }
+                    for (k = 0; k < 2 && item->unk3[k] != 0xFF; k++) {
+                        if (SENTO_RND(100) >= D_0059DE80[item->unk3[k]]) {
+                            continue;
+                        }
+                        switch (item->unk3[k]) {
+                        case 0x0:
+                            flags |= 0x80;
+                            break;
+                        case 0x1:
+                            flags |= 0x100;
+                            break;
+                        case 0x2:
+                            flags |= 0x200;
+                            break;
+                        case 0x3:
+                            flags |= 0x400;
+                            break;
+                        case 0x4:
+                            flags |= 0x800;
+                            break;
+                        case 0x5:
+                            flags |= 0x1000;
+                            break;
+                        case 0x6:
+                            if ((target < 6 || !(resist2 & 9)) && SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 0x2000;
+                            }
+                            break;
+                        case 0x7:
+                            if ((target < 6 || !(resist2 & 9)) && SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 0x4000;
+                            }
+                            break;
+                        case 0x8:
+                            if ((target < 6 || !(resist2 & 0xA)) && SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 0x8000;
+                            }
+                            break;
+                        case 0x9:
+                            if ((target < 6 || !(resist2 & 0xA)) && SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 0x10000;
+                            }
+                            break;
+                        case 0xA:
+                            if ((target < 6 || !(resist2 & 0xC)) && SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 0x20000;
+                            }
+                            break;
+                        case 0xB:
+                            if ((target < 6 || !(resist2 & 0xC)) && SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 0x40000;
+                            }
+                            break;
+                        case 0xC:
+                            if (resist & 1) {
+                                SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 1);
+                                if ((RND_Godo0() >> 25) >= resistCnt) {
+                                    break;
+                                }
+                            }
+                            flags |= 1;
+                            break;
+                        case 0xD:
+                        case 0xE:
+                        case 0xF:
+                        case 0x10:
+                            if (resist & 4) {
+                                SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 4);
+                                if ((RND_Godo0() >> 25) >= resistCnt) {
+                                    break;
+                                }
+                            }
+                            flags |= 2;
+                            break;
+                        case 0x11:
+                        case 0x12:
+                        case 0x13:
+                        case 0x14:
+                            if (resist & 0x10) {
+                                SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 0x10);
+                                if ((RND_Godo0() >> 25) >= resistCnt) {
+                                    break;
+                                }
+                            }
+                            flags |= 4;
+                            break;
+                        case 0x15:
+                        case 0x16:
+                        case 0x17:
+                        case 0x18:
+                        case 0x19:
+                        case 0x1A:
+                            if (resist & 0x40) {
+                                SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 0x40);
+                                if ((RND_Godo0() >> 25) >= resistCnt) {
+                                    break;
+                                }
+                            }
+                            if ((u8)(item->unk3[k] - 0x15) < 2) {
+                                flags |= 0x200000;
+                            } else if (item->unk3[k] == 0x17) {
+                                flags |= 0x400000;
+                            } else {
+                                flags |= 0x800000;
+                            }
+                            break;
+                        case 0x1B:
+                        case 0x1C:
+                            if (resist & 0x100) {
+                                SENTO_RESIST_CHANCE(resistCnt, target < 6, target, 0x100);
+                                if ((RND_Godo0() >> 25) >= resistCnt) {
+                                    break;
+                                }
+                            }
+                            flags |= (Naibu_CharJyotaiChk(target, 4) == 1) ? 0x01000000 : 0x02000000;
+                            break;
+                        case 0x1D:
+                            if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 0x08000000;
+                            }
+                            break;
+                        case 0x1E:
+                            if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 0x10000000;
+                            }
+                            break;
+                        case 0x1F:
+                            if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 0x04000000;
+                            }
+                            break;
+                        case 0x20:
+                            if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 8;
+                            }
+                            break;
+                        case 0x21:
+                            if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 0x10;
+                            }
+                            break;
+                        case 0x22:
+                            if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 0x20;
+                            }
+                            break;
+                        case 0x23:
+                            if (SentoNaibu_SentoTokushuChk(target, 0xC) <= 0) {
+                                flags |= 0x20000000;
+                            }
+                            break;
+                        case 0x24:
+                            kaijyo |= 1;
+                            break;
+                        case 0x25:
+                            kaijyo |= 2;
+                            break;
+                        case 0x26:
+                            kaijyo |= 4;
+                            break;
+                        case 0x27:
+                            kaijyo |= 0x40;
+                            break;
+                        case 0x28:
+                            kaijyo |= 0x100000;
+                            break;
+                        case 0x29:
+                            kaijyo |= 0x200000;
+                            break;
+                        case 0x2A:
+                            kaijyo |= 0x400000;
+                            break;
+                        case 0x2B:
+                            kaijyo |= 0x800000;
+                            break;
+                        case 0x2C:
+                            if (Naibu_CharJyotaiChk(target, 5) == 1) {
+                                kaijyo |= 0x01000000;
+                            } else {
+                                kaijyo |= 0x02000000;
+                            }
+                            break;
+                        case 0x2D:
+                            kaijyo |= 0x40000000;
+                            break;
+                        case 0x2E:
+                            kaijyo |= 0x03E00000;
+                            break;
+                        case 0x2F:
+                            kaijyo |= 0x20001FB8;
+                            break;
+                        case 0x30:
+                            tokushu |= 1;
+                            break;
+                        case 0x31:
+                            tokushu |= 2;
+                            break;
+                        case 0x32:
+                            tokushu |= 4;
+                            break;
+                        case 0x33:
+                            tokushu |= 8;
+                            break;
+                        case 0x34:
+                            tokushu |= 0x10;
+                            break;
+                        case 0x35:
+                            tokushu |= 0x20;
+                            break;
+                        case 0x36:
+                            tokushu |= 0x40;
+                            break;
+                        case 0x37:
+                            tokushu |= 0x01000000;
+                            if (cmd->unk0 < 6) {
+                                D_005EC5C8[0] |= 2;
+                            } else {
+                                D_005EC5C8[1] |= 2;
+                            }
+                            break;
+                        case 0x38:
+                            tokushu |= 0x100;
+                            break;
+                        case 0x39:
+                            tokushu |= 0x200;
+                            if (cmd->unk0 < 6) {
+                                D_005EC5C8[0] |= 1;
+                            } else {
+                                D_005EC5C8[1] |= 1;
+                            }
+                            break;
+                        case 0x3A:
+                            tokushu |= 0x400;
+                            if (cmd->unk0 < 6) {
+                                D_005EC5C8[0] |= 4;
+                            } else {
+                                D_005EC5C8[1] |= 4;
+                            }
+                            break;
+                        case 0x3B:
+                            tokushu |= 0x800;
+                            break;
+                        case 0x3C:
+                            tokushu |= 0x1000;
+                            break;
+                        case 0x3D:
+                            tokushu |= 0x2000;
+                            break;
+                        case 0x3E:
+                            tokushu |= 0x4000;
+                            break;
+                        case 0x3F:
+                            tokushu |= 0x8000;
+                            break;
+                        case 0x40:
+                            tokushu |= 0x10000;
+                            break;
+                        case 0x41:
+                            tokushu |= 0x20000;
+                            break;
+                        case 0x42:
+                            tokushu |= 0x40000;
+                            break;
+                        }
+                    }
+                    switch (item->unk1) {
+                    case 0:
+                    case 3:
+                        if ((u32)(waza - 0x362) >= 6) {
+                            ACT_HIT(target, hitNo) = 0x19;
+                        } else {
+                            ACT_HIT(target, hitNo) = 0x1A;
+                        }
+                        break;
+                    }
+                    act->unk174[target][hitNo] = dmg.hp;
+                    act->unk384[target][hitNo] = dmg.tp;
+                    act->unkED[target][hitNo] = dmg.charge;
+                    act->tp[target][hitNo] = Naibu_TpZogen(target, dmg.tp);
+                    if (cmd->unk0 == target) {
+                        chargeNow = SentoNaibu_GetNowCharge(target);
+                        if (dmg.charge <= 0) {
+                            chargeNew = chargeNow - 1 + dmg.charge;
+                            act->unk48C[target][hitNo] = SentoNaibu_ChargeZogen(target, chargeNew - chargeNow);
+                        } else {
+                            act->unk48C[target][hitNo] = SentoNaibu_ChargeZogen(target, dmg.charge);
+                            chargeNow = dmg.charge + 1;
+                        }
+                    } else {
+                        act->unk48C[target][hitNo] = SentoNaibu_ChargeZogen(target, dmg.charge);
+                    }
+                    bit = 1;
+                    nChar = 0;
+                    nMs = 0;
+                    val = 0;
+                    act->hp[target][hitNo] = Naibu_HpZogen(target, dmg.hp);
+                    do {
+                        if (flags & bit) {
+                            if (val < 21) {
+                                s32 set = Naibu_SetMsJyotaiIjyo(target, D_0059DEF0[val]);
+
+                                if (set == 1) {
+                                    msList[nMs++] = val;
+                                    act->unk828[target][hitNo] |= bit;
+                                } else if (set == 2) {
+                                    if (val < 7) {
+                                        act->unk174[target][hitNo] = 15000;
+                                    } else {
+                                        act->unk174[target][hitNo] = 20000;
+                                    }
+                                } else if (set == 3) {
+                                    act->unk174[target][hitNo] = 20000;
+                                }
+                            } else {
+                                s32 set = Naibu_SetCharJyotaiIjyo(target, D_0059DEF0[val]);
+
+                                if (set == 1) {
+                                    charList[nChar++] = val;
+                                    act->unk828[target][hitNo] |= bit;
+                                } else if (set == 2) {
+                                    act->unk174[target][hitNo] = 15000;
+                                } else if (set == 3) {
+                                    act->unk174[target][hitNo] = 15000;
+                                }
+                            }
+                        }
+                        if (kaijyo & bit) {
+                            if (val < 21) {
+                                if (Naibu_SetMsJyotaiKaijyo(target, D_0059DF18[val]) == 1) {
+                                    msList[nMs++] = val | 0x80;
+                                    act->unkA38[target][hitNo] |= bit;
+                                } else {
+                                    act->unk174[target][hitNo] = 10000;
+                                }
+                            } else if (Naibu_SetCharJyotaiKaijyo(target, D_0059DF18[val]) == 1) {
+                                charList[nChar++] = val | 0x80;
+                                act->unkA38[target][hitNo] |= bit;
+                            } else {
+                                act->unk174[target][hitNo] = 10000;
+                            }
+                        }
+                        val++;
+                        bit <<= 1;
+                    } while (val < 32);
+                    if (act->unk174[target][hitNo] == 10000 &&
+                        (act->unk828[target][hitNo] != 0 || act->unkA38[target][hitNo] != 0)) {
+                        act->unk174[target][hitNo] = 0;
+                    }
+                    bit = 1;
+                    nOrder = 0;
+                    do {
+                        if (tokushu & bit) {
+                            SentoNaibu_SetSentoTokushu(target, nOrder);
+                        }
+                        nOrder++;
+                        bit <<= 1;
+                    } while (nOrder < 25);
+                }
+            }
+            act->unk28 = -1;
+            if (chargeNow >= 0) {
+                act->unk32 = chargeNow - 1;
+            } else {
+                act->unk32 = SentoNaibu_ChargeZogen(cmd->unk0, -1);
+            }
+            if (item->unk5 == 1) {
+                Naibu_ItemZogen(waza, -1);
+            }
+            act->unk2C = 0;
+            act->unk34 = Naibu_GetNowHp(cmd->unk0);
+            act->unk30 = 0;
+            act->unk38 = Naibu_GetNowTp(cmd->unk0);
+        } else {
+            act->target[0] = cmd->unk0;
+            act->unk12[0] = 1;
+            act->unk174[0][0] = 0;
+            act->unk384[0][0] = 0;
+            act->unkED[0][0] = 0;
+            act->hit[0][0] = 0xB;
+            act->hp[0][0] = Naibu_GetNowHp(target);
+            act->tp[0][0] = Naibu_GetNowTp(target);
+            act->unk48C[0][0] = SentoNaibu_GetNowCharge(target);
+        }
+        break;
+
+    case 5:
+        /* charge up */
+        if (SentoNaibu_GetNowCharge(cmd->unk0) >= 0) {
+            ACT_HIT(cmd->unk0, 0) = 4;
+            act->unk28 = 0;
+            act->unk48C[0][0] = act->unk32 = SentoNaibu_ChargeZogen(cmd->unk0, 0);
+            act->unk12[0] = 1;
+            D_005EC4C0[cmd->unk0] = 1;
+            act->unk174[cmd->unk0][0] = 0;
+            act->unk384[cmd->unk0][0] = 0;
+            act->unkED[cmd->unk0][0] = act->unk28;
+            act->hp[cmd->unk0][0] = Naibu_GetNowHp(cmd->unk0);
+            act->tp[cmd->unk0][0] = Naibu_GetNowTp(cmd->unk0);
+            act->unk48C[cmd->unk0][0] = act->unk32;
+        } else {
+            act->target[0] = cmd->unk0;
+            act->unk174[0][0] = 0;
+            act->unk384[0][0] = 0;
+            act->unkED[0][0] = 0;
+            act->hit[0][0] = 0xB;
+            act->hp[0][0] = Naibu_GetNowHp(target);
+            act->tp[0][0] = Naibu_GetNowTp(target);
+            act->unk48C[0][0] = SentoNaibu_GetNowCharge(target);
+        }
+        break;
+
+    case 6:
+        /* guard */
+        ACT_HIT(cmd->unk0, 0) = 5;
+        act->unk28 = 0;
+        if (act->unit < 6) {
+            resist = SENTO_MS(act->unit).unk74;
+        } else {
+            resist = SENTO_TEKI(act->unit).unk5C;
+        }
+        guardCharge = 2;
+        act->unk32 = SentoNaibu_ChargeZogen(act->unit, (resist & 0x04000000) ? guardCharge : 1);
+        act->unk12[0] = 1;
+        act->unk174[cmd->unk0][0] = 0;
+        act->unk384[cmd->unk0][0] = 0;
+        act->unkED[cmd->unk0][0] = 0;
+        act->hp[cmd->unk0][0] = Naibu_GetNowHp(cmd->unk0);
+        act->tp[cmd->unk0][0] = Naibu_GetNowTp(cmd->unk0);
+        act->unk48C[cmd->unk0][0] = SentoNaibu_GetNowCharge(cmd->unk0);
+        break;
+
+    case 7:
+        act->unk28 = 1;
+        ACT_HIT(cmd->unk0, 0) = 7;
+        act->unk12[0] = 1;
+        act->unk174[cmd->unk0][0] = 0;
+        act->unk384[cmd->unk0][0] = 0;
+        act->unkED[cmd->unk0][0] = 0;
+        act->hp[cmd->unk0][0] = Naibu_GetNowHp(cmd->unk0);
+        act->tp[cmd->unk0][0] = Naibu_GetNowTp(cmd->unk0);
+        act->unk48C[cmd->unk0][0] = SentoNaibu_GetNowCharge(cmd->unk0);
+        break;
+
+    case 8:
+        /* escape: compare the speed with the mean speed of the other side */
+        nAlive = 0;
+        targetHayasa = 0;
+        act->unk28 = -SentoNaibu_GetNowCharge(cmd->unk0);
+        act->unk32 = SentoNaibu_ChargeZogen(cmd->unk0, act->unk28);
+        if (act->unit < 6) {
+            i = 6;
+            do {
+                if (GLB_DATA->unk12F60[i - 6].unk0 != 0xFFFF && Naibu_MsJyotaiChk(i, 6) == 0) {
+                    targetHayasa += SentoNaibu_GetHayasa(i);
+                    nAlive++;
+                }
+                i++;
+            } while (i < 11);
+        } else {
+            i = 0;
+            do {
+                if (GLB_DATA->unkB89[i] != 0xFF && Naibu_MsJyotaiChk(i, 6) == 0) {
+                    targetHayasa += SentoNaibu_GetHayasa(i);
+                    nAlive++;
+                }
+                i++;
+            } while (i < 3);
+        }
+        targetHayasa /= nAlive;
+        if (hayasa < targetHayasa) {
+            ratio = targetHayasa / hayasa;
+            if (ratio > 5.0) {
+                ratio = 5.0f;
+            }
+            rate = (30.0f - ratio * 10.0f) + (f32)((act->unk28 < 0 ? -act->unk28 : act->unk28) * 10);
+        } else {
+            ratio = hayasa / targetHayasa;
+            if (ratio > 5.0) {
+                ratio = 5.0f;
+            }
+            rate = ratio * 20.0f + (f32)((act->unk28 < 0 ? -act->unk28 : act->unk28) * 10);
+        }
+        rate -= 20.0f;
+        if (rate < 0.0f) {
+            rate = 0.0f;
+        }
+        if ((f32)(u32)SENTO_RND(100) < rate) {
+            /* escaped, taking up to two allies along */
+            act->target[0] = cmd->unk0;
+            escCount = 1;
+            ACT_HIT(cmd->unk0, 0) = 8;
+            act->unk174[cmd->unk0][0] = 0;
+            act->unk384[cmd->unk0][0] = 0;
+            act->unkED[cmd->unk0][0] = act->unk28;
+            act->hp[cmd->unk0][0] = Naibu_GetNowHp(cmd->unk0);
+            act->tp[cmd->unk0][0] = Naibu_GetNowTp(cmd->unk0);
+            act->unk48C[cmd->unk0][0] = act->unk32;
+            ally = SENTO_RND(3);
+            if (ally == cmd->unk0) {
+                ally++;
+                if (ally >= 3) {
+                    ally = 0;
+                }
+            }
+            if (GLB_DATA->unkB89[ally] != 0xFF) {
+                act->target[escCount++] = ally;
+                ACT_HIT(ally, 0) = 8;
+                act->unk174[ally][0] = 0;
+                act->unk384[ally][0] = 0;
+                act->unkED[ally][0] = 0;
+                act->hp[ally][0] = Naibu_GetNowHp(ally);
+                act->tp[ally][0] = Naibu_GetNowTp(ally);
+                act->unk48C[ally][0] = SentoNaibu_GetNowCharge(ally);
+            }
+            ally++;
+            if (ally >= 3) {
+                ally = 0;
+            }
+            if (ally == cmd->unk0) {
+                ally++;
+                if (ally >= 3) {
+                    ally = 0;
+                }
+            }
+            if (GLB_DATA->unkB89[ally] != 0xFF) {
+                act->target[escCount++] = ally;
+                ACT_HIT(ally, 0) = 8;
+                act->unk174[ally][0] = 0;
+                act->unk384[ally][0] = 0;
+                act->unkED[ally][0] = 0;
+                act->hp[ally][0] = Naibu_GetNowHp(ally);
+                act->tp[ally][0] = Naibu_GetNowTp(ally);
+                act->unk48C[ally][0] = SentoNaibu_GetNowCharge(ally);
+            }
+            act->target[escCount] = 0xFF;
+        } else {
+            act->target[0] = cmd->unk0;
+            ACT_HIT(cmd->unk0, 0) = 9;
+            act->unk174[cmd->unk0][0] = 0;
+            act->unk384[cmd->unk0][0] = 0;
+            act->unkED[cmd->unk0][0] = act->unk28;
+            act->hp[cmd->unk0][0] = Naibu_GetNowHp(cmd->unk0);
+            act->tp[cmd->unk0][0] = Naibu_GetNowTp(cmd->unk0);
+            act->unk48C[cmd->unk0][0] = act->unk32;
+        }
+        act->unk12[0] = 1;
+        break;
+
+    case 0:
+        /* nothing */
+        ACT_HIT(cmd->unk0, 0) = 0x1E;
+        act->unk12[0] = 1;
+        act->unk174[cmd->unk0][0] = 0;
+        act->unk384[cmd->unk0][0] = 0;
+        act->unkED[cmd->unk0][0] = 0;
+        act->hp[cmd->unk0][0] = Naibu_GetNowHp(cmd->unk0);
+        act->tp[cmd->unk0][0] = Naibu_GetNowTp(cmd->unk0);
+        act->unk48C[cmd->unk0][0] = SentoNaibu_GetNowCharge(cmd->unk0);
+        if (Naibu_MsJyotaiChk(cmd->unk0, 4) == 1 || Naibu_CharJyotaiChk(cmd->unk0, 2) == 1) {
+            act->unk68 |= 1;
+        }
+        break;
+    }
+
+    if (counter == 1) {
+        if (target < 6) {
+            if (D_005EC5C0[1] == counter) {
+                act->unk68 |= 0x10;
+            }
+        } else if (D_005EC5C0[0] == counter) {
+            act->unk68 |= 0x10;
+        }
+    }
+    if (Naibu_MsJyotaiChk(cmd->unk0, 4) == 1 || Naibu_CharJyotaiChk(cmd->unk0, 2) == 1) {
+        D_005EC4C0[cmd->unk0] = 0;
+    }
+    for (j = 0; act->target[j] != 0xFF; j++) {
+        if (Naibu_MsJyotaiChk(act->target[j], 4) == 1 || Naibu_CharJyotaiChk(act->target[j], 2) == 1) {
+            D_005EC4C0[act->target[j]] = 0;
+        }
+    }
+    i = 0;
+    do {
+        act->unk3C[i] = func_00564490(i);
+        i++;
+    } while (i < 11);
+}
 
 /* from ovl/sento/work/n065/func_00562018.c */
 /* Returns 1 when the battle is decided after this action (one side wiped out or a hit result says so). */
@@ -33944,7 +39045,36 @@ void func_00576AD0(u8 side, u8 kind, B3dV3d *pos)
     }
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00576B48);
+/* from ovl/sento/work/q0123/func_00576B48.c */
+/* Finds a free model slot in D_005F1090, resets it and returns its index; -1 when all are used. */
+s16 func_00576B48(void)
+{
+    s16 i;
+    s16 j;
+    SefModel *model;
+
+    model = D_005F1090;
+    for (i = 0; i < 100; i++, model++) {
+        if (model->state == 0) {
+            model->unk1 = 0xFF;
+            model->flags = 0;
+            model->step = 0;
+            for (j = 0; j < 100; j++) {
+                model->sub[j] = -1;
+                model->subKind[j] = 0;
+            }
+            for (j = 0; j < 8; j++) {
+                model->partFlag[j] = 0;
+                model->nodeMode[j] = 0;
+            }
+            model->handle = -1;
+            model->txd = -1;
+            model->anim = -1;
+            return i;
+        }
+    }
+    return -1;
+}
 
 /* from ovl/sento/work/q0088/func_00576C30.c */
 /* Marks handle (0x73 and up) as used in the D_005F9EC0 bitmap. */
@@ -34207,7 +39337,33 @@ s8 func_005772B0(u8 kind, SefMoveKey *key)
     return -1;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00577420);
+/* from ovl/sento/work/q0123/func_00577420.c */
+/* Advances a node-move slot by one step and writes the node's scale (position / 100); returns 1 when the move is over. */
+s32 func_00577420(s8 slot, SefModel *model, u8 node)
+{
+    SefNodeMove *move = &((SefNodeMove *)D_005FC498)[slot];
+
+    move->elapsed += sesPlaySpeed;
+    if (move->time == 0.0f) {
+        if (!(move->flags & 2)) {
+            model->nodeScale[node - 2].x = move->target[0] / 100;
+            model->nodeScale[node - 2].y = (s16)(move->target[1] / 100);
+            model->nodeScale[node - 2].z = (s16)(move->target[2] / 100);
+        }
+        move->flags &= ~1;
+        return 1;
+    }
+    if (!(move->flags & 2)) {
+        move->pos[0] += move->step[0] * sesPlaySpeed;
+        move->pos[1] += move->step[1] * sesPlaySpeed;
+        move->pos[2] += move->step[2] * sesPlaySpeed;
+        model->nodeScale[node - 2].x = move->pos[0] / 100.0f;
+        model->nodeScale[node - 2].y = move->pos[1] / 100.0f;
+        model->nodeScale[node - 2].z = move->pos[2] / 100.0f;
+    }
+    move->time -= sesPlaySpeed;
+    return 0;
+}
 
 /* from ovl/sento/work/q0090/func_005775C8.c */
 /* Model frame callback: applies the effect model's root and node scales and turns billboard nodes to the camera. */
@@ -37092,7 +42248,17 @@ s32 SELLIST_BukiIsEnd(void)
     return func_00581890(0);
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SELLIST_BukiGetInfo);
+/* from ovl/sento/work/q0124/SELLIST_BukiGetInfo.c */
+/* Gets the weapon list's result and charge; flags 0x8000 when the selected entry is of kind 4. */
+void SELLIST_BukiGetInfo(s32 *info)
+{
+    SellistWork *work = (SellistWork *)D_00601B68[0]->state;
+
+    func_00581938(0, info);
+    if ((s16)D_006027C0[0][work->top + work->cursor] == 4) {
+        info[1] |= 0x8000;
+    }
+}
 
 /* from ovl/sento/work/q0102/func_0057E5D0.c */
 /* Task of the weapon selection list: steps its state, then draws it or deletes it when finished. */
@@ -37120,7 +42286,143 @@ void func_0057E5D0(Task *task)
     }
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_0057E658);
+/* from ovl/sento/work/q0124/func_0057E658.c */
+/* Draws the weapon selection list: header, then per entry its icon, name, attack and EN cost. */
+void func_0057E658(SellistWork *work)
+{
+    u8 colTbl[2];
+    WincmnFT4Param param;
+    u16 exParts[3];
+    u16 exTex[3] = { 0x1A, 0x1C, 0x1D };
+    u8 bright;
+    u8 alpha;
+    s32 last;
+    s32 line;
+    s32 dataIdx;
+    s32 oldCamera;
+    B3d2DDrawPrim *prim;
+    s32 i;
+    s32 j;
+    s32 top;
+    s32 primId;
+    u16 item;
+    s32 atk;
+    f32 y;
+    SellistLayout *layout;
+
+    func_00581168(work);
+    primId = D_005C7FE8[work->id] + 0xE;
+    top = work->top;
+    last = top + work->count - 1;
+    for (i = top; i <= last; i++) {
+        prim = B3D_Get2DDrawPrim(primId);
+        primId++;
+        prim->unk8 &= ~1;
+    }
+    if (work->unk8 != 0) {
+        alpha = work->unkD * 255 / 8;
+        param.x = work->x + (s16)work->w / 2;
+        bright = work->unkE * 127 / 4 - 0x80;
+        param.unk1C = 1.0f;
+        dataIdx = 2;
+        colTbl[1] = bright;
+        layout = D_005C76D8;
+        colTbl[0] = colTbl[1] / 2;
+        param.y = work->y + (s16)work->h / 2;
+        line = 0;
+        param.alpha = alpha;
+        param.prio = layout[work->id].prio;
+        /* the original called it with the width and height unconverted */
+        ((s32 (*)(s32, s32, s32, s32, s32))FSF_SetDispArea)(work->x, work->y, work->w, work->h, 0);
+        FSF_SetFont(1);
+        FSF_SetCanning(-1);
+        FSF_SetPriority(layout[work->id].prio + 3);
+        FSF_SetScale((s16)work->w / 2, (s16)work->h / 2, 1.0f);
+        primId = D_005C7FE8[work->id] + 0xE;
+        oldCamera = FSF_ChangeCamera(work->camera);
+        FSF_SetFontColor(bright, bright, bright, alpha);
+        FSF_MoveFocus(1, 31.0f, 9.0f);
+        FSF_Print("Equip");
+        FSF_MoveFocus(1, 229.0f, 9.0f);
+        FSF_Print("Attack");
+        FSF_MoveFocus(1, 286.0f, 9.0f);
+        FSF_Print("EN");
+        exParts[0] = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[SES_MIKATA_MS(work->unit).unk52[0]].unk20].unkE;
+        exParts[1] = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[SES_MIKATA_MS(work->unit).unk52[3]].unk20].unkE;
+        exParts[2] = GLB_DATA->unkF6A8[GLB_DATA->unk22FC[SES_MIKATA_MS(work->unit).unk52[4]].unk20].unkE;
+        for (i = top; i <= last; i++) {
+            item = D_006023A8[work->id][i];
+            FSF_SetFontColor(colTbl[D_00601B78[work->id][i]], colTbl[D_00601B78[work->id][i]], colTbl[D_00601B78[work->id][i]], alpha);
+            if (D_00601B78[work->id][i] != 0) {
+                param.bright = bright;
+            } else {
+                param.bright = bright >> 1;
+            }
+            param.data = &D_005C7B30[work->id][dataIdx++];
+            param.primId = primId;
+            prim = B3D_Get2DDrawPrim(primId);
+            prim->unk8 |= 1;
+            if ((s16)D_006027C0[0][i] != 5) {
+                prim->unk28 = win_texHList[GLB_DATA->unk22FC[item].unk1E + 0xC];
+            } else {
+                for (j = 0; j < 3; j++) {
+                    if (exParts[j] != 0xFFFF && exParts[j] == item) {
+                        prim->unk28 = win_texHList[win_texHIdxList[exTex[j]]];
+                        exParts[j] = 0xFFFF;
+                        break;
+                    }
+                }
+            }
+            WINCMN_DrawFT4(&param);
+            primId++;
+            y = line * 0x18 + 0x2A;
+            FSF_MoveFocus(1, 37.0f, y);
+            FSF_Print("%s", &GLB_DATA->unk22FC[D_006023A8[work->id][i]]);
+            FSF_SetRegion(0xE0, 0x30, 1);
+            FSF_MoveFocus(1, 224.0f, y);
+            /* attack: melee kinds use the unit's second bonus, shooting kinds the third */
+            if (GLB_DATA->unkBFA8[GLB_DATA->unk22FC[item].unk20].unkF != 0x1C) {
+                if ((GLB_DATA->unkBFA8[GLB_DATA->unk22FC[item].unk20].unkF >= 5 && GLB_DATA->unkBFA8[GLB_DATA->unk22FC[item].unk20].unkF <= 0x1A) || (GLB_DATA->unkBFA8[GLB_DATA->unk22FC[item].unk20].unkF >= 0x1F && GLB_DATA->unkBFA8[GLB_DATA->unk22FC[item].unk20].unkF <= 0x22) || GLB_DATA->unkBFA8[GLB_DATA->unk22FC[item].unk20].unkF == 0x24) {
+                    u8 ms;
+                    atk = (s16)GLB_DATA->unkBFA8[GLB_DATA->unk22FC[item].unk20].unk2;
+                    ms = GLB_DATA->unkB90[GLB_DATA->unkB89[work->unit]].unk0;
+                    if ((s16)GLB_DATA->unk1DA8[ms].unk16[2] >= 0) {
+                        atk += (s16)GLB_DATA->unk1DA8[ms].unk16[2];
+                    }
+                    atk += (s16)GLB_DATA->unk1880[ms].unk14[2];
+                } else {
+                    u8 ms;
+                    atk = (s16)GLB_DATA->unkBFA8[GLB_DATA->unk22FC[item].unk20].unk2;
+                    ms = GLB_DATA->unkB90[GLB_DATA->unkB89[work->unit]].unk0;
+                    if ((s16)GLB_DATA->unk1DA8[ms].unk16[1] >= 0) {
+                        atk += (s16)GLB_DATA->unk1DA8[ms].unk16[1];
+                    }
+                    atk += (s16)GLB_DATA->unk1880[ms].unk14[1];
+                }
+            } else {
+                u8 ms;
+                atk = (s16)GLB_DATA->unkBFA8[GLB_DATA->unk22FC[item].unk20].unk2;
+                ms = GLB_DATA->unkB90[GLB_DATA->unkB89[work->unit]].unk0;
+                if ((s16)GLB_DATA->unk1DA8[ms].unk16[1] >= 0) {
+                    atk += (s16)GLB_DATA->unk1DA8[ms].unk16[1];
+                }
+                atk += (s16)GLB_DATA->unk1880[ms].unk14[1];
+            }
+            if (atk >= 10000) {
+                atk = 9999;
+            } else if (atk < 0) {
+                atk = 0;
+            }
+            FSF_PrintNum(atk, 0x4000);
+            FSF_SetRegion(0, 0, 0);
+            FSF_SetRegion(0x114, 0x20, 1);
+            FSF_MoveFocus(1, 276.0f, line++ * 0x18 + 0x2A);
+            FSF_PrintNum(GLB_DATA->unkBFA8[GLB_DATA->unk22FC[item].unk20].unk0, 0x4000);
+            FSF_SetRegion(0, 0, 0);
+        }
+        FSF_ChangeCamera(oldCamera);
+    }
+}
 
 /* from ovl/sento/work/q0103/SELLIST_ItemOpen.c */
 /* Opens the battle item selection list (list 1) for unit `unit`, listing every usable item it carries (two per row). */
@@ -37925,7 +43227,76 @@ void func_00580938(SellistWork *work)
     work->oldTop = work->top;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00580BC0);
+/* from ovl/sento/work/q0125/func_00580BC0.c */
+/* Sets up selection list `id` of unit `unit`: restores the saved cursor, places the window and scroll bar. */
+void func_00580BC0(SellistWork *work, u8 id, u8 unit)
+{
+    s32 rows[4] = { 7, 8, 8, 9 };
+    s32 top;
+    s32 cursor;
+    SellistLayout *layout;
+
+    work->state = 0;
+    layout = &D_005C76D8[id];
+    if (GLB_DATA->unk22577 == 0) {
+        work->oldTop = work->top = 0;
+        work->oldCursor = work->cursor = 0;
+    } else {
+        switch (id) {
+        case 0:
+            top = (s16)GLB_DATA->unk22C8C[GLB_DATA->unkB89[unit]][0];
+            cursor = (s16)GLB_DATA->unk22C8C[GLB_DATA->unkB89[unit]][1];
+            WINCMN_CursorPosShusei1(&top, &cursor, work->count, work->total);
+            GLB_DATA->unk22C8C[GLB_DATA->unkB89[unit]][0] = top;
+            GLB_DATA->unk22C8C[GLB_DATA->unkB89[unit]][1] = cursor;
+            work->oldTop = work->top = (s16)GLB_DATA->unk22C8C[GLB_DATA->unkB89[unit]][0];
+            work->oldCursor = work->cursor = (s16)GLB_DATA->unk22C8C[GLB_DATA->unkB89[unit]][1];
+            break;
+        case 1:
+            top = (s16)GLB_DATA->unk22CD4[GLB_DATA->unkB89[unit]][0];
+            cursor = (s16)GLB_DATA->unk22CD4[GLB_DATA->unkB89[unit]][1];
+            WINCMN_CursorPosShusei2(&top, &cursor, work->count, work->total);
+            GLB_DATA->unk22CD4[GLB_DATA->unkB89[unit]][0] = top;
+            GLB_DATA->unk22CD4[GLB_DATA->unkB89[unit]][1] = cursor;
+            work->oldTop = work->top = (s16)GLB_DATA->unk22CD4[GLB_DATA->unkB89[unit]][0];
+            work->oldCursor = work->cursor = (s16)GLB_DATA->unk22CD4[GLB_DATA->unkB89[unit]][1];
+            break;
+        case 2:
+            top = (s16)GLB_DATA->unk22CA4[GLB_DATA->unkB89[unit]][0];
+            cursor = (s16)GLB_DATA->unk22CA4[GLB_DATA->unkB89[unit]][1];
+            WINCMN_CursorPosShusei2(&top, &cursor, work->count, work->total);
+            GLB_DATA->unk22CA4[GLB_DATA->unkB89[unit]][0] = top;
+            GLB_DATA->unk22CA4[GLB_DATA->unkB89[unit]][1] = cursor;
+            work->oldTop = work->top = (s16)GLB_DATA->unk22CA4[GLB_DATA->unkB89[unit]][0];
+            work->oldCursor = work->cursor = (s16)GLB_DATA->unk22CA4[GLB_DATA->unkB89[unit]][1];
+            break;
+        case 3:
+            top = (s16)GLB_DATA->unk22CBC[GLB_DATA->unkB89[unit]][0];
+            cursor = (s16)GLB_DATA->unk22CBC[GLB_DATA->unkB89[unit]][1];
+            WINCMN_CursorPosShusei1(&top, &cursor, work->count, work->total);
+            GLB_DATA->unk22CBC[GLB_DATA->unkB89[unit]][0] = top;
+            GLB_DATA->unk22CBC[GLB_DATA->unkB89[unit]][1] = cursor;
+            work->oldTop = work->top = (s16)GLB_DATA->unk22CBC[GLB_DATA->unkB89[unit]][0];
+            work->oldCursor = work->cursor = (s16)GLB_DATA->unk22CBC[GLB_DATA->unkB89[unit]][1];
+            break;
+        }
+    }
+    work->id = id;
+    work->unkC = 0;
+    work->x = layout->x;
+    work->y = layout->y;
+    work->w = layout->w;
+    work->h = layout->h - (rows[id] - work->count) * 0x18;
+    work->unkE = 4;
+    work->result = -1;
+    work->unk8 = 1;
+    work->unk4 = 0;
+    work->unkD = 0;
+    work->unk28 = D_005C7710[id][5].h - 2;
+    D_005C7710[id][7].h = work->unk2A = work->unk28 * work->count / work->total;
+    work->unit = unit;
+    work->camera = 3;
+}
 
 /* from ovl/sento/work/q0107/func_00580F08.c */
 /* Draws the window frame of selection list `id`, sized to the list's current height. */
@@ -37973,13 +43344,126 @@ void func_00580F08(u8 id)
     win_camH = savedCam;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581168);
+/* from ovl/sento/work/q0125/func_00581168.c */
+/* Draws the window frame of a selection list and its scroll bar, or hides the frame when the list is hidden. */
+void func_00581168(SellistWork *work)
+{
+    WincmnFT4Param ft4;
+    WincmnF4Param f4;
+    WincmnG4Param g4;
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    s32 g4Count;
+    s32 f4Count;
+    s32 ft4Count;
+    B3d2DDrawPrim *prim;
+    s32 step;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581670);
+    if (work->unk8 == 0) {
+        typeNo = 0;
+        i = 0;
+        id = D_005C7FE8[work->id];
+        for (; i < 14; typeNo++, i++, id++) {
+            switch (D_005C7FC8[typeNo]) {
+            case 0:
+            case 2:
+                prim = B3D_Get2DDrawPrim(id);
+                prim->unk8 &= ~1;
+                break;
+            case 1:
+                B3D_Get2DDrawPrim(id)->unk8 &= ~1;
+                break;
+            }
+        }
+        return;
+    }
+    typeNo = 0;
+    g4Count = 0;
+    f4Count = 0;
+    ft4Count = 0;
+    i = 0;
+    id = D_005C7FE8[work->id];
+    f4.bright = g4.bright = ft4.bright = (s8)work->unkE * 0x7F / 4 + 0x80;
+    f4.unk1C = g4.scale = ft4.unk1C = 1.0f;
+    f4.alpha = g4.alpha = ft4.alpha = (s8)work->unkD * 0xFF / 8;
+    f4.x = g4.x = ft4.x = work->x + (s16)work->w / 2;
+    f4.y = g4.y = ft4.y = work->y + (s16)work->h / 2;
+    f4.prio = g4.prio = ft4.prio = D_005C76D8[work->id].prio;
+    g4.offX = -(s16)work->w / 2;
+    g4.offY = -(s16)work->h / 2;
+    for (; i < 14; typeNo++, i++, id++) {
+        switch (D_005C7FC8[typeNo]) {
+        case 0:
+            f4.primId = id;
+            f4.data = (WincmnF4Data *)&D_005C7710[work->id][f4Count++];
+            WINCMN_DrawF4(&f4);
+            break;
+        case 1:
+            g4.primId = id;
+            g4.data = (WincmnG4Data *)&D_005C7950[work->id][g4Count++];
+            WINCMN_DrawG4(&g4);
+            break;
+        case 2:
+            ft4.primId = id;
+            ft4.data = &D_005C7B30[work->id][ft4Count++];
+            WINCMN_DrawFT4(&ft4);
+            break;
+        }
+    }
+    if (D_005C76D8[work->id].unkC == 1) {
+        func_00581990(work);
+    } else {
+        func_00581AE0(work);
+    }
+    if (work->count >= work->total) {
+        prim = B3D_Get2DDrawPrim(D_005C7FE8[work->id] + 8);
+        prim->unk8 &= ~1;
+        prim = B3D_Get2DDrawPrim(D_005C7FE8[work->id] + 10);
+        prim->unk8 &= ~1;
+        prim = B3D_Get2DDrawPrim(D_005C7FE8[work->id] + 9);
+        prim->unk8 &= ~1;
+        prim = B3D_Get2DDrawPrim(D_005C7FE8[work->id] + 12);
+        prim->unk8 &= ~1;
+        prim = B3D_Get2DDrawPrim(D_005C7FE8[work->id] + 13);
+        prim->unk8 &= ~1;
+    } else {
+        step = (work->unk28 - work->unk2A) * (work->top / D_005C76D8[work->id].unkC) / (work->total - work->count);
+        B3D_Get2DDrawPrim(D_005C7FE8[work->id] + 10)->unk34 =
+            -(D_005C7710[work->id][7].y + -(s16)work->h / 2 + step);
+    }
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581698);
+/* from ovl/sento/work/q0125/func_00581670.c */
+/* Suspends selection list `id` (it stops taking input). */
+void func_00581670(u8 id)
+{
+    ((SellistWork *)D_00601B68[id]->state)->unk4 = 1;
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005816D0);
+/* from ovl/sento/work/q0125/func_00581698.c */
+/* Resumes selection list `id`: clears its result and restarts input. */
+void func_00581698(u8 id)
+{
+    SellistWork *work = (SellistWork *)D_00601B68[id]->state;
+
+    work->unk4 = 0;
+    work->state = 1;
+    work->result = -1;
+}
+
+/* from ovl/sento/work/q0125/func_005816D0.c */
+/* Shows selection list `id`; restarts its input unless it is suspended. */
+void func_005816D0(u8 id)
+{
+    SellistWork *work = (SellistWork *)D_00601B68[id]->state;
+
+    work->unk8 = 1;
+    if (work->unk4 == 0) {
+        work->state = 1;
+        work->result = -1;
+    }
+}
 
 /* from ovl/sento/work/q0107/func_00581710.c */
 /* Hides selection list `id`. */
@@ -38064,11 +43548,92 @@ void func_00581938(u8 id, s32 *info)
     info[1] = D_006023A8[id][work->top + work->cursor];
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581990);
+/* from ovl/sento/work/q0125/func_00581990.c */
+/* Places the cursor bar of one-column selection list `work` on the selected line and pulses its colours. */
+void func_00581990(SellistWork *work)
+{
+    s32 y = work->y;
+    WincmnLinkG4 *def = &D_005C7950[work->id][3];
+    u8 alpha = work->unkE * 127 / 4 - 128;
+    s32 top = y + def->y + work->cursor * 24;
+    s32 center = y + (s16)work->h / 2;
+    B3d2DDrawQuad *quad = (B3d2DDrawQuad *)B3D_Get2DDrawPrim(D_005C7FE8[work->id] + 0xB);
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581AE0);
+    quad->y[1] = quad->y[0] = (f32)center + (f32)(top - center);
+    quad->y[3] = quad->y[2] = (f32)center + (f32)(top + (s16)def->h - center);
+    WIN_CursorAnim(D_005C7FE8[work->id] + 0xB, def->color, work->unkC, alpha);
+}
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00581CD0);
+/* from ovl/sento/work/q0126/func_00581AE0.c */
+/* Places the cursor of two-column selection list `work` on the selected cell and pulses its colours. */
+void func_00581AE0(SellistWork *work)
+{
+    s32 x = work->x;
+    s32 y = work->y;
+    WincmnLinkG4 *def = &D_005C7950[work->id][3];
+    u8 alpha = work->unkE * 127 / 4 - 128;
+    s32 left = x + def->x + (work->cursor & 1) * ((s16)def->w + 8);
+    s32 top = y + def->y + work->cursor / 2 * 24;
+    s32 centerX = x + (s16)work->w / 2;
+    s32 centerY = y + (s16)work->h / 2;
+    B3d2DDrawQuad *quad = (B3d2DDrawQuad *)B3D_Get2DDrawPrim(D_005C7FE8[work->id] + 0xB);
+
+    quad->x[0] = (f32)centerX + (f32)(left - centerX);
+    quad->y[0] = (f32)centerY + (f32)(top - centerY);
+    quad->x[2] = quad->x[1] = (f32)centerX + (f32)(left + (s16)def->w - centerX);
+    quad->y[1] = quad->y[0];
+    quad->y[3] = quad->y[2] = (f32)centerY + (f32)(top + (s16)def->h - centerY);
+    quad->x[3] = quad->x[0];
+    WIN_CursorAnim(D_005C7FE8[work->id] + 0xB, def->color, work->unkC, alpha);
+}
+
+/* from ovl/sento/work/q0126/func_00581CD0.c */
+/* Advances the selection list's fade, cursor pulse and open/close animation by the frames that passed. */
+void func_00581CD0(SellistWork *work)
+{
+    s32 frames = func_00581E48(work);
+    s32 i;
+    u32 rest;
+
+    for (i = 0; i < frames; i++) {
+        if (work->unk4 == 1) {
+            if (work->unkE > 0) {
+                work->unkE--;
+            }
+            work->unkC = 32;
+        } else {
+            if (work->unkE < 4) {
+                work->unkE++;
+            }
+            work->unkC = (work->unkC + 1) % 64;
+        }
+        if (work->state < 3) {
+            if (work->unkD < 8) {
+                work->unkD++;
+            }
+        } else if (work->state == 3) {
+            if (work->unkD > 0) {
+                work->unkD--;
+            }
+            if (work->unkD == 0) {
+                work->state = 4;
+            }
+        }
+        if (work->state == 4) {
+            break;
+        }
+    }
+    if ((u32)SYS_GetVsyncCnt() < (u32)work->startVsync) {
+        rest = (u32)(SYS_GetVsyncCnt() - work->startVsync) % SYS_GetVsyncVal();
+    } else {
+        rest = (u32)(SYS_GetVsyncCnt() - work->startVsync) % SYS_GetVsyncVal();
+    }
+    if (rest == 0) {
+        work->startVsync = SYS_GetVsyncCnt();
+    } else {
+        work->startVsync = SYS_GetVsyncCnt() - rest;
+    }
+}
 
 /* from ovl/sento/work/q0108/func_00581E48.c */
 /* Returns the number of frames that passed since the selection list's last update. */
@@ -39152,7 +44717,94 @@ void func_00584798(SntResultWork *work)
     FSF_ChangeCamera(camera);
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00584CD8);
+/* from ovl/sento/work/q0127/func_00584CD8.c */
+/* Animates the "level up" marks of the battle result window (text flash-in, then the blinking arrows). */
+void func_00584CD8(SntResultWork *work)
+{
+    s16 textPrim[6] = { 0x3C9, 0x3D2, 0x3DB, 0x3E4, 0x3ED, 0x3F6 };
+    s16 arrowPrim[6] = { 0x3C6, 0x3CF, 0x3D8, 0x3E1, 0x3EA, 0x3F3 };
+    SntResultMark *mark;
+    B3d2DDrawPrim *prim;
+    s32 i;
+    s32 j;
+    s32 id;
+    s32 alpha;
+
+    for (i = 0; i < work->unk1 + work->unk2; i++) {
+        mark = &work->mark[i];
+        switch (mark->levelUp) {
+        case 0:
+            break;
+        case 1:
+            SNDDRV_StartSound(0x101);
+            id = textPrim[i];
+            for (j = 0; j < 5; j++) {
+                prim = B3D_Get2DDrawPrim(id++);
+                (&prim->color)[0].a = 0xFF;
+                (&prim->color)[1].a = 0xFF;
+                (&prim->color)[2].a = 0xFF;
+                (&prim->color)[3].a = 0xFF;
+                prim->unk8 &= ~1;
+            }
+            id = arrowPrim[i];
+            for (j = 0; j < 2; j++) {
+                prim = B3D_Get2DDrawPrim(id++);
+                (&prim->color)[0].a = 0;
+                (&prim->color)[1].a = 0;
+                (&prim->color)[2].a = 0;
+                (&prim->color)[3].a = 0;
+                prim->unk8 |= 1;
+            }
+            mark->step = 0;
+            mark->wait = 0;
+            mark->levelUp = j;
+            break;
+        case 2:
+            id = textPrim[i];
+            for (j = 0; j < mark->step - 1; j++) {
+                prim = B3D_Get2DDrawPrim(id + j);
+                if (prim->color.a != 0) {
+                    alpha = prim->color.a - 0x20;
+                    if (alpha < 0) {
+                        alpha = 0;
+                    }
+                    prim->color.a = alpha;
+                }
+                (&prim->color)[3].a = prim->color.a;
+                (&prim->color)[2].a = prim->color.a;
+                (&prim->color)[1].a = prim->color.a;
+            }
+            id = arrowPrim[i];
+            prim = B3D_Get2DDrawPrim(id);
+            if ((s8)(&prim->color)[1].a >= 0) {
+                alpha = (&prim->color)[1].a + 0x20;
+                if (alpha > 0x80) {
+                    alpha = 0x80;
+                }
+                (&prim->color)[1].a = alpha;
+                (&prim->color)[2].a = alpha;
+            }
+            prim = B3D_Get2DDrawPrim(id + 1);
+            if ((s8)prim->color.a >= 0) {
+                alpha = prim->color.a + 0x20;
+                if (alpha > 0x80) {
+                    alpha = 0x80;
+                }
+                prim->color.a = alpha;
+                (&prim->color)[3].a = alpha;
+            }
+            if (mark->step < 5) {
+                if (mark->wait == 0 || --mark->wait == 0) {
+                    prim = B3D_Get2DDrawPrim(textPrim[i] + mark->step);
+                    prim->unk8 |= 1;
+                    mark->wait = 4;
+                    mark->step++;
+                }
+            }
+            break;
+        }
+    }
+}
 
 /* from ovl/sento/work/q0114/esc_alloc/func_00584FE0.c */
 /* Prints one member line of the battle result window: name, level and the experience to the next level (or "Immobile"). */
@@ -40516,17 +46168,571 @@ void func_00587ED0(Task *task)
     func_00587FD8(work);
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00587FD8);
+/* from ovl/sento/work/q0128/func_00587FD8.c */
+/* Vanguard window per-frame update and draw: animates each member's HP/TP/charge counters, draws the panels with status icons and names, and slides in the relief (koei) panel, swapping it into the member slot when the slide ends. */
+void func_00587FD8(SntZeneiWinWork *work)
+{
+    WinDrawParam param;
+    SntZeneiWinChara *chara;
+    s32 bright;
+    u8 alpha;
+    s32 stat;
+    s32 dim;
+    s32 dark;
+    s32 i;
+    s32 color;
+    SntZeneiWinKoei *koei;
+    B3d2DDrawPrim *prim;
+    B3d2DDrawPrim *panel;
+    SnttekiwIcon *icon;
+    s8 *status;
+    s32 camera;
+    s32 mark;
+    s32 numPrim;
+    s32 found;
+    s32 j;
+    s32 n;
+    s32 idx;
+    s32 k;
+    s32 low;
+    s32 high;
+    s32 id;
+    u8 state;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00589358);
+    bright = work->unk10 * 127 / 4 + 0x80;
+    dim = bright / 3;
+    dark = bright / 3;
+    stat = Sento_GetSentoStat();
+    for (i = 0; i < work->num; i++) {
+        chara = &work->chara[i];
+        if (chara->state == 0) {
+            if (chara->unk14 < 0) {
+                chara->unk14++;
+            } else {
+                chara->state = 1;
+            }
+        }
+        state = chara->state;
+        if (state == 0 || state == 4) {
+            continue;
+        }
+        if (state < 2) {
+            chara->unk14 = 8;
+        } else if (state == 3) {
+            chara->state = 4;
+            chara->unk14 = 0;
+        }
+        if (chara->state == 4) {
+            continue;
+        }
+        if (chara->state == 2 && work->unkC < 20) {
+            work->unkC++;
+        }
+        if (chara->unk2A > 0) {
+            chara->unk28 += chara->unk24;
+            if (chara->unk28 >= chara->unk22) {
+                chara->unk28 -= chara->unk22;
+                chara->nowHp += chara->unk2C * (chara->unk26 + 1);
+            } else {
+                chara->nowHp += chara->unk2C * chara->unk26;
+            }
+            chara->unk2A--;
+            if (chara->unk2C > 0) {
+                low = chara->unk3A;
+                high = chara->nowHp;
+            } else {
+                high = chara->unk3A;
+                low = chara->nowHp;
+            }
+            if (low < high) {
+                chara->nowHp = chara->unk3A;
+                chara->unk2A = 0;
+            }
+        }
+        if (chara->unk36 > 0) {
+            chara->unk34 += chara->unk30;
+            if (chara->unk34 >= chara->unk2E) {
+                chara->unk34 -= chara->unk2E;
+                chara->nowTp += chara->unk38 * (chara->unk32 + 1);
+            } else {
+                chara->nowTp += chara->unk38 * chara->unk32;
+            }
+            chara->unk36--;
+            if (chara->unk38 > 0) {
+                low = chara->unk3C;
+                high = chara->nowTp;
+            } else {
+                high = chara->unk3C;
+                low = chara->nowTp;
+            }
+            if (low < high) {
+                chara->nowTp = chara->unk3C;
+                chara->unk36 = 0;
+            }
+        }
+        if ((s8)chara->unk48 > 0) {
+            if (chara->nowCharge < chara->maxCharge) {
+                chara->nowCharge++;
+            }
+        } else if ((s8)chara->unk48 < 0) {
+            if (chara->nowCharge > 0) {
+                chara->nowCharge--;
+            }
+        }
+        alpha = chara->unk14 * 255 / 8;
+        if (stat == 0) {
+            if (work->unk1 == i || work->chara[i].unkF == 1) {
+                color = bright;
+            } else if (chara->nowHp == 0) {
+                color = dark;
+            } else {
+                color = dim;
+                for (k = 0; k < 6 && chara->msStatus[k] != -1; k++) {
+                    if (chara->msStatus[k] == 4) {
+                        color = dark;
+                        break;
+                    }
+                }
+            }
+        } else {
+            if (chara->nowHp == 0) {
+                color = dark;
+            } else {
+                color = bright;
+                for (k = 0; k < 6 && chara->msStatus[k] != -1; k++) {
+                    if (chara->msStatus[k] == 4) {
+                        color = dark;
+                        break;
+                    }
+                }
+            }
+        }
+        if (work->kotaiId == i) {
+            chara->y = func_00589358(work->unkC);
+            alpha = ~(work->unkC * 255 / 20);
+        }
+        param.unk0 = chara->prim;
+        param.unk4 = 0x35;
+        param.unk8 = chara->x;
+        param.unkC = chara->y;
+        param.unk10 = 0xA6;
+        param.unk14 = 0x52;
+        param.unk18 = color;
+        param.unk1C = alpha;
+        param.unk20 = 0x8A;
+        param.unk24 = D_005C8DE0;
+        param.unk28 = (s32)D_005C8E70;
+        param.unk2C = (s32)sdata_005C9038;
+        param.unk30 = 0;
+        param.unk38 = D_005C9228;
+        param.unk34 = (s32)D_005C8CC8;
+        WIN_Draw(&param);
+        found = 0;
+        for (k = 0; k < 6 && chara->msStatus[k] != -1; k++) {
+            if (chara->msStatus[k] == 2) {
+                found = 1;
+                break;
+            }
+        }
+        if (!found) {
+            panel = B3D_Get2DDrawPrim(chara->prim + 0x20);
+            panel->unk8 &= ~1;
+        }
+        if (work->chara[i].unkF == 0) {
+            for (j = 0; j < 8; j++) {
+                prim = B3D_Get2DDrawPrim(chara->prim + 0x2D + j);
+                prim->unk8 &= ~1;
+            }
+        }
+        status = chara->charaStatus;
+        for (j = 0; j < 4; j++) {
+            prim = B3D_Get2DDrawPrim(chara->prim + 0x1B + j);
+            if (status[j] == -1) {
+                prim->unk8 &= ~1;
+            } else {
+                icon = &D_005C8CFA[status[j]];
+                prim->unk28 = win_texHList[icon->tex];
+                prim->unk2A = icon->u;
+                prim->unk2C = icon->v;
+                prim->unk2E = icon->w;
+                prim->unk30 = icon->h;
+                prim->unk8 |= 1;
+            }
+        }
+        for (j = chara->nowCharge; j < 10; j++) {
+            prim = B3D_Get2DDrawPrim(chara->prim + 0xE + j);
+            prim->unk8 &= ~1;
+        }
+        func_005893F8(chara->prim + 0x22, chara->nowHp, 4);
+        numPrim = chara->prim + 0x22;
+        if (Naibu_GetMaxHp(i) / 3 >= chara->nowHp && chara->nowHp > 0) {
+            prim = B3D_Get2DDrawPrim(chara->prim + 0x21);
+            prim->color.r = color;
+            prim->color.g = color * 128 / 255;
+            prim->color.b = 0;
+            WINCMN_GetKetasu(chara->nowHp);
+            for (n = 0; n < 4; n++) {
+                prim = B3D_Get2DDrawPrim(n + numPrim);
+                prim->color.r = color;
+                prim->color.g = color * 128 / 255;
+                prim->color.b = 0;
+            }
+        } else if (chara->nowHp == 0) {
+            prim = B3D_Get2DDrawPrim(chara->prim + 0x21);
+            prim->color.r = color * 128 / 255;
+            prim->color.g = color * 128 / 255;
+            prim->color.b = color * 128 / 255;
+            WINCMN_GetKetasu(chara->nowHp);
+            for (n = 0; n < 4; n++) {
+                prim = B3D_Get2DDrawPrim(n + numPrim);
+                prim->color.r = color * 128 / 255;
+                prim->color.g = color * 128 / 255;
+                prim->color.b = color * 128 / 255;
+            }
+        }
+        if (work->kotaiId == -1) {
+            prim = B3D_Get2DDrawPrim(chara->prim + 0xC);
+            if (chara->nowHp != 0) {
+                u8 *party = (u8 *)0x01FDDB89;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005893A8);
+                prim->unk28 = win_texHList[party[i]];
+            } else {
+                u8 *party = (u8 *)0x01FDDB89;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_005893F8);
+                prim->unk28 = win_texHList[party[i] + 6];
+            }
+        }
+        func_005893F8(chara->prim + 0x27, chara->nowTp, 3);
+        func_005893F8(chara->prim + 0x2A, chara->nowCharge, 2);
+        prim = B3D_Get2DDrawPrim(chara->prim + 0x2A);
+        if (chara->nowCharge >= 10) {
+            prim->unk32 = 0x12;
+        } else {
+            prim->unk32 = 0x17;
+        }
+        if ((s8)chara->unk48 <= 0) {
+            prim = B3D_Get2DDrawPrim(chara->prim + 0x18);
+            prim->unk8 &= ~1;
+        }
+        if ((s8)chara->unk48 > 0) {
+            SntZeneiWinGauge *gauge = &D_005C90F8;
+            s32 pos;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00589538);
+            prim = B3D_Get2DDrawPrim(chara->prim + 0x18);
+            prim->unk8 |= 1;
+            pos = chara->nowCharge * 8 - 0x5B;
+            prim->unk32 = -(gauge->unk6 + pos);
+            chara->unk48--;
+        } else if ((s8)chara->unk48 < 0) {
+            chara->unk48++;
+        }
+        mark = -1;
+        status = chara->charaStatus;
+        for (j = 0; j < 4; j++) {
+            if (status[j] == 2) {
+                mark = 2;
+                break;
+            }
+            if (status[j] == 1) {
+                mark = 1;
+            } else if (status[j] == 0) {
+                if (mark != 1) {
+                    mark = 0;
+                }
+            }
+        }
+        {
+            s16 no = chara->prim;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", func_00589610);
+            prim = B3D_Get2DDrawPrim(no + 0x1F);
+        }
+        if (mark != -1) {
+            icon = &D_005C8CFA[mark];
+            prim->unk28 = win_texHList[icon->tex];
+            prim->unk2A = icon->u;
+            prim->unk2C = icon->v;
+            prim->unk2E = icon->w;
+            prim->unk30 = icon->h;
+            prim->unk8 |= 1;
+            FSF_SetDispArea(chara->x, chara->y, 0xA6, 0x14, 0);
+            FSF_SetFont(1);
+            FSF_SetCanning(-1);
+            FSF_SetPriority(0x8B);
+            camera = FSF_ChangeCamera(work->unk140);
+            FSF_SetFontColor(color, color, color, alpha);
+            FSF_SetFont(1);
+            FSF_MoveFocus(0, chara->x + 24.0f, chara->y + 2.0f);
+            FSF_Print(sntwin_chStatusStr[mark]);
+            FSF_ChangeCamera(camera);
+            prim = B3D_Get2DDrawPrim(chara->prim + 0xC);
+            prim->color.r = 0xFA;
+            prim->color.g = 0x49;
+            prim->color.b = 0x3F;
+        } else {
+            prim->unk8 &= ~1;
+            FSF_SetDispArea(chara->x, chara->y, 0xA6, 0x14, 0);
+            FSF_SetFont(1);
+            FSF_SetCanning(-1);
+            FSF_SetPriority(0x8B);
+            camera = FSF_ChangeCamera(work->unk140);
+            FSF_SetFontColor(color, color, color, alpha);
+            FSF_SetFont(1);
+            FSF_MoveFocus(0, chara->x + 3.0f, chara->y + 2.0f);
+            FSF_Print(chara->name);
+            FSF_ChangeCamera(camera);
+        }
+    }
+    if (work->kotaiId != -1) {
+        koei = &work->koei;
+        koei->y = func_005893A8(work->unkC);
+        param.unk0 = koei->prim;
+        param.unk4 = 0x35;
+        param.unk8 = koei->x;
+        param.unkC = koei->y;
+        param.unk10 = 0xA6;
+        param.unk14 = 0x52;
+        param.unk18 = dim;
+        param.unk1C = work->unkC * 255 / 20;
+        param.unk20 = 0x94;
+        param.unk24 = D_005C8DE0;
+        param.unk28 = (s32)D_005C8E70;
+        param.unk2C = (s32)sdata_005C9038;
+        param.unk30 = 0;
+        param.unk38 = D_005C9228;
+        param.unk34 = (s32)D_005C8CC8;
+        WIN_Draw(&param);
+        for (j = 0; j < 8; j++) {
+            prim = B3D_Get2DDrawPrim(koei->prim + 0x2D + j);
+            prim->unk8 &= ~1;
+        }
+        mark = -1;
+        for (j = 0, status = koei->charaStatus; j < 4; j++) {
+            if (status[j] == 2) {
+                mark = 2;
+                break;
+            }
+            if (status[j] == 1) {
+                mark = 1;
+            } else if (status[j] == 0) {
+                if (mark != 1) {
+                    mark = 0;
+                }
+            }
+        }
+        prim = B3D_Get2DDrawPrim(koei->prim + 0x1F);
+        if (mark != -1) {
+            icon = &D_005C8CFA[mark];
+            prim->unk28 = win_texHList[icon->tex];
+            prim->unk2A = icon->u;
+            prim->unk2C = icon->v;
+            prim->unk2E = icon->w;
+            prim->unk30 = icon->h;
+            prim->unk8 |= 1;
+            FSF_SetDispArea(koei->x, koei->y, 0xA6, 0x14, 0);
+            FSF_SetFont(1);
+            FSF_SetCanning(-1);
+            FSF_SetPriority(0x95);
+            camera = FSF_ChangeCamera(work->unk140);
+            FSF_SetFontColor(dim, dim, dim, work->unkC * 255 / 20);
+            FSF_SetFont(1);
+            FSF_MoveFocus(0, koei->x + 24.0f, koei->y + 2.0f);
+            FSF_Print(sntwin_chStatusStr[mark]);
+            FSF_ChangeCamera(camera);
+            prim = B3D_Get2DDrawPrim(koei->prim + 0xC);
+            prim->color.r = 0xFA;
+            prim->color.g = 0x49;
+            prim->color.b = 0x3F;
+        } else {
+            prim->unk8 &= ~1;
+            FSF_SetDispArea(koei->x, koei->y, 0xA6, 0x14, 0);
+            FSF_SetFont(1);
+            FSF_SetCanning(-1);
+            FSF_SetPriority(0x95);
+            FSF_SetFontColor(dim, dim, dim, work->unkC * 255 / 20);
+            camera = FSF_ChangeCamera(work->unk140);
+            FSF_MoveFocus(0, koei->x + 3.0f, koei->y + 2.0f);
+            FSF_Print(koei->name);
+            FSF_ChangeCamera(camera);
+        }
+        for (j = 0; j < 4; j++) {
+            prim = B3D_Get2DDrawPrim(koei->prim + 0x1B + j);
+            if (status[j] == -1) {
+                prim->unk8 &= ~1;
+            } else {
+                icon = &D_005C8CFA[status[j]];
+                prim->unk28 = win_texHList[icon->tex];
+                prim->unk2A = icon->u;
+                prim->unk2C = icon->v;
+                prim->unk2E = icon->w;
+                prim->unk30 = icon->h;
+            }
+        }
+        for (j = koei->nowCharge; j < 10; j++) {
+            prim = B3D_Get2DDrawPrim(koei->prim + 0xE + j);
+            prim->unk8 &= ~1;
+        }
+        prim = B3D_Get2DDrawPrim(koei->prim + 0x18);
+        prim->unk8 &= ~1;
+        found = 0;
+        for (k = 0; k < 6 && koei->msStatus[k] != -1; k++) {
+            if (koei->msStatus[k] == 2) {
+                found = 1;
+                break;
+            }
+        }
+        if (!found) {
+            panel = B3D_Get2DDrawPrim(koei->prim + 0x20);
+            panel->unk8 &= ~1;
+        }
+        func_005893F8(koei->prim + 0x22, koei->nowHp, 4);
+        func_005893F8(koei->prim + 0x27, koei->nowTp, 3);
+        prim = B3D_Get2DDrawPrim(koei->prim + 0x2A);
+        if (koei->nowCharge >= 10) {
+            prim->unk32 = 0x12;
+        } else {
+            prim->unk32 = 0x17;
+        }
+        func_005893F8(work->koei.prim + 0x2A, work->koei.nowCharge, 2);
+        if (work->unkC == 20) {
+            koei = &work->koei;
+            chara = &work->chara[work->kotaiId];
+            {
+                s16 tmp = chara->prim;
+
+                chara->prim = koei->prim;
+                koei->prim = tmp;
+            }
+            chara->x = koei->x;
+            chara->y = koei->y;
+            id = koei->prim;
+            for (idx = 0, j = 0; j < 0x35; j++) {
+                switch (D_005C9228[idx++]) {
+                case 1:
+                case 3:
+                    panel = B3D_Get2DDrawPrim(id++);
+                    panel->unk8 &= ~1;
+                    break;
+                case 0:
+                case 2:
+                    prim = B3D_Get2DDrawPrim(id++);
+                    prim->unk8 &= ~1;
+                    break;
+                }
+            }
+            strcpy(chara->name, koei->name);
+            chara->nowHp = koei->nowHp;
+            chara->maxHp = koei->maxHp;
+            chara->nowTp = koei->nowTp;
+            chara->maxTp = koei->maxTp;
+            chara->nowCharge = koei->nowCharge;
+            chara->maxCharge = koei->maxCharge;
+            for (i = 0; i < 4; i++) {
+                chara->charaStatus[i] = koei->charaStatus[i];
+            }
+            for (i = 0; i < 6; i++) {
+                chara->msStatus[i] = koei->msStatus[i];
+            }
+            chara->state = 1;
+            SNTKOEIW_UpdateCharaData(koei->charaNo);
+            SNTSTW_UpdateStatus2(work->kotaiId);
+            work->kotaiId = -1;
+        }
+    }
+}
+
+/* from ovl/sento/work/q0129/func_00589358.c */
+/* Ease-out position of a window sliding in over 20 frames (336 -> 418). */
+f32 func_00589358(s32 frame)
+{
+    s32 rest = 20 - frame;
+
+    return (1.0f - (f32)(rest * rest) / 400.0f) * 82.0f + 336.0f;
+}
+
+/* from ovl/sento/work/q0129/func_005893A8.c */
+/* Ease-out position of a window sliding out over 20 frames (418 -> 336). */
+f32 func_005893A8(s32 frame)
+{
+    s32 rest = 20 - frame;
+
+    return 418.0f - (1.0f - (f32)(rest * rest) / 400.0f) * 82.0f;
+}
+
+/* from ovl/sento/work/q0129/func_005893F8.c */
+/* Shows a number in a row of digit prims with the battle window's digit table; unused prims are hidden. */
+void func_005893F8(s32 prim, s32 value, s32 digits)
+{
+    B3d2DDrawPrim *p;
+    WinNoUvwh *uv;
+    s32 ketasu;
+    s32 i;
+    s32 digit;
+    s32 rest;
+
+    ketasu = WINCMN_GetKetasu(value);
+    for (i = 0, rest = value; i < ketasu; i++, rest /= 10) {
+        digit = rest % 10;
+        p = B3D_Get2DDrawPrim(prim + i);
+        uv = &D_005C8D72[digit];
+        p->unk28 = win_texHList[uv->tex];
+        p->unk2A = uv->u;
+        p->unk2C = uv->v;
+        p->unk2E = uv->w;
+        p->unk30 = uv->h;
+    }
+    for (i = ketasu; i < digits; i++) {
+        p = B3D_Get2DDrawPrim(prim + i);
+        p->unk8 &= ~1;
+    }
+}
+
+/* from ovl/sento/work/q0129/func_00589538.c */
+/* Number of steps a rolling gauge counter takes to cover a difference (more steps per decimal digit). */
+s32 func_00589538(s32 diff)
+{
+    s32 dist = diff;
+
+    if (dist >= 0) {
+        dist = diff;
+    } else {
+        dist = -dist;
+    }
+
+    if (dist >= 0 && dist < 10) {
+        return dist;
+    }
+    if (dist >= 10 && dist < 100) {
+        return dist / 10 + 9;
+    }
+    if (dist >= 100 && dist < 1000) {
+        return dist / 100 + 18;
+    }
+    if (dist >= 1000 && dist < 10000) {
+        return dist / 1000 + 27;
+    }
+    if (dist >= 10000 && dist < 100000) {
+        return dist / 10000 + 36;
+    }
+    return 0;
+}
+
+/* from ovl/sento/work/q0129/func_00589610.c */
+/* Unlinks the prims of the four party status panels and forgets the window task. */
+void func_00589610(void)
+{
+    s32 i;
+    s32 j;
+    s32 id;
+
+    id = 0x417;
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 0x35; j++) {
+            B3D_UnLink2DDrawPrim(id);
+            id++;
+        }
+    }
+    D_00602874 = NULL;
+}
 
 /* from ovl/sento/work/port/FADE_SetFlag.c */
 /* Sets the flag of the running fade task. */
@@ -40737,7 +46943,15 @@ s32 func_00589BB8(void *file, s32 index)
     return ((s32 *)file)[index + 3];
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", WINCMN_GetCharaName);
+/* from ovl/sento/work/q0129/WINCMN_GetCharaName.c */
+/* Copies the name of a character into `dst`. */
+void WINCMN_GetCharaName(u8 charaNo, char *dst)
+{
+    u8 *chara;
+
+    RpgNaibu_GetMikataData(charaNo, (void **)&chara);
+    strcpy(dst, (char *)(0x01FDE880 + chara[0] * 0x78));
+}
 
 /* from ovl/sento/work/port/WINCMN_GetZeneiNum.c */
 /* Counts the occupied front-row (zenei) party slots. */
@@ -40819,9 +47033,60 @@ void WINCMN_DelTexture(void)
     }
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", WINCMN_GetCharaStatus);
+/* from ovl/sento/work/q0129/WINCMN_GetCharaStatus.c */
+/* Fills `list` (4 entries, -1 terminated) with the status ailments of a character. */
+void WINCMN_GetCharaStatus(u8 charaNo, s8 *list)
+{
+    s32 count;
+    s32 i;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", WINCMN_GetMSStatus);
+    count = Naibu_GetCharJyotaiIjyo(charaNo, list);
+    for (i = count; i < 4; i++) {
+        list[i] = -1;
+    }
+    if (Naibu_MsJyotaiChk(charaNo, 6) == 1) {
+        return;
+    }
+    if (Naibu_CharJyotaiChk(charaNo, 8) != 1) {
+        if (Naibu_GetMsTokushu(charaNo, 7) == 1) {
+            list[count] = 8;
+            count++;
+        }
+    }
+    if (Naibu_GetMsTokushu(charaNo, 9) == 1) {
+        list[count] = 9;
+    }
+}
+
+/* from ovl/sento/work/q0129/WINCMN_GetMSStatus.c */
+/* Fills `list` (6 entries, -1 terminated) with the status ailments of a mobile suit. */
+void WINCMN_GetMSStatus(u8 msNo, s8 *list)
+{
+    s32 count;
+    s32 i;
+
+    count = Naibu_GetMsJyotaiIjyo(msNo, list);
+    for (i = count; i < 6; i++) {
+        list[i] = -1;
+    }
+    if (Naibu_MsJyotaiChk(msNo, 1) != 1) {
+        if (Naibu_GetMsTokushu(msNo, 1) == 1) {
+            list[count] = 1;
+            count++;
+        }
+    }
+    if (Naibu_MsJyotaiChk(msNo, 3) != 1) {
+        if (Naibu_GetMsTokushu(msNo, 3) == 1) {
+            list[count] = 3;
+            count++;
+        }
+    }
+    if (Naibu_MsJyotaiChk(msNo, 5) != 1) {
+        if (Naibu_GetMsTokushu(msNo, 5) == 1) {
+            list[count] = 5;
+        }
+    }
+}
 
 /* from ovl/sento/work/port/WINCMN_GetTechnicSortList.c */
 /* Sorts a list of technique numbers into ascending order. */
@@ -41117,7 +47382,23 @@ void WINCMN_DrawG4(WincmnG4Param *param)
     ((B3d2DDrawPrim *)quad)->unkE = (u8)param->prio - data->prio;
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", WINCMN_DrawFT4);
+/* from ovl/sento/work/q0130/WINCMN_DrawFT4.c */
+/* Sets up a flat-coloured window sprite prim: tinted colour, position and priority. */
+void WINCMN_DrawFT4(WincmnFT4Param *param)
+{
+    B3d2DDrawPrim *prim = B3D_Get2DDrawPrim(param->primId);
+
+    prim->unk8 |= 1;
+    prim->unk38 = param->unk1C;
+    prim->color.r = param->data->color.r * param->bright / 255;
+    prim->color.g = param->data->color.g * param->bright / 255;
+    prim->color.b = param->data->color.b * param->bright / 255;
+    prim->color.a = param->data->color.a * param->alpha / 255;
+    prim->x = param->x;
+    prim->y = param->y;
+    prim->unk48 = 65535.0f;
+    prim->unkE = (u8)param->prio - param->data->prio;
+}
 
 /* from ovl/sento/work/port/WINCMN_DrawGT4.c */
 /* Sets up a textured gouraud window quad prim: tinted corner colours, texture-sized rectangle (upside down when the prim is flipped) and priority. */
@@ -41538,9 +47819,105 @@ void WIN_TitleDraw(WinNormalParam *param)
     }
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", WIN_ScrollDraw);
+/* from ovl/sento/work/q0130/WIN_ScrollDraw.c */
+/* Updates the eight prims of a battle window with scroll bar and places (or hides) the scroll bar knob. */
+void WIN_ScrollDraw(WinNormalParam *param)
+{
+    WincmnF4Param f4;
+    WincmnG4Param g4;
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    s32 g4Count;
+    s32 f4Count;
+    B3d2DDrawPrim *prim;
+    s32 knobHeight;
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", WIN_NormalDraw);
+    typeNo = 0;
+    g4Count = 0;
+    f4Count = 0;
+    i = 0;
+    id = param->unk4;
+    f4.bright = g4.bright = param->unk18;
+    f4.unk1C = g4.scale = 1.0f;
+    f4.alpha = g4.alpha = param->unk1C;
+    f4.x = g4.x = param->unk8 + param->unk10 / 2;
+    f4.y = g4.y = param->unkC + param->unk14 / 2;
+    f4.prio = g4.prio = param->unk20;
+    g4.offX = -param->unk10 / 2;
+    g4.offY = -param->unk14 / 2;
+    for (; i < 8; typeNo++, i++, id++) {
+        switch (D_005CA028[typeNo]) {
+        case 0:
+            f4.primId = id;
+            f4.data = (WincmnF4Data *)param->unk38 + f4Count;
+            WINCMN_DrawF4(&f4);
+            f4Count++;
+            break;
+        case 1:
+            g4.primId = id;
+            g4.data = (WincmnG4Data *)param->unk3C + g4Count;
+            WINCMN_DrawG4(&g4);
+            g4Count++;
+            break;
+        }
+    }
+    if (param->unk30 == param->unk2C) {
+        prim = B3D_Get2DDrawPrim(param->unk4 + 5);
+        prim->unk8 &= ~1;
+        prim = B3D_Get2DDrawPrim(param->unk4 + 6);
+        prim->unk8 &= ~1;
+        prim = B3D_Get2DDrawPrim(param->unk4 + 7);
+        prim->unk8 &= ~1;
+    } else {
+        prim = B3D_Get2DDrawPrim(param->unk4 + 7);
+        knobHeight = (s16)((WincmnLinkF4 *)param->unk38)[6].h + 8;
+        prim->unk34 = -((u16)((WincmnLinkF4 *)param->unk38)[6].y + -param->unk14 / 2 + (param->unk28 - knobHeight) * param->unk34 / (param->unk30 - param->unk2C));
+    }
+}
+
+/* from ovl/sento/work/q0130/WIN_NormalDraw.c */
+/* Updates the five prims of a battle window: position (centre of the window), brightness, alpha and priority. */
+void WIN_NormalDraw(WinNormalParam *param)
+{
+    WincmnF4Param f4;
+    WincmnG4Param g4;
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    s32 g4Count;
+    s32 f4Count;
+
+    typeNo = 0;
+    g4Count = 0;
+    f4Count = 0;
+    i = 0;
+    id = param->unk4;
+    f4.bright = g4.bright = param->unk18;
+    f4.unk1C = g4.scale = 1.0f;
+    f4.alpha = g4.alpha = param->unk1C;
+    f4.x = g4.x = param->unk8 + param->unk10 / 2;
+    f4.y = g4.y = param->unkC + param->unk14 / 2;
+    f4.prio = g4.prio = param->unk20;
+    g4.offX = -param->unk10 / 2;
+    g4.offY = -param->unk14 / 2;
+    for (; i < 5; typeNo++, i++, id++) {
+        switch (D_005CA020[typeNo]) {
+        case 0:
+            f4.primId = id;
+            f4.data = (WincmnF4Data *)param->unk38 + f4Count;
+            WINCMN_DrawF4(&f4);
+            f4Count++;
+            break;
+        case 1:
+            g4.primId = id;
+            g4.data = (WincmnG4Data *)param->unk3C + g4Count;
+            WINCMN_DrawG4(&g4);
+            g4Count++;
+            break;
+        }
+    }
+}
 
 /* from ovl/sento/work/port/WIN_TitleScrollDispON_OFF.c */
 /* Shows or hides the eleven draw prims of a title window with scroll bar. */
@@ -41576,7 +47953,39 @@ void WIN_TitleScrollDispON_OFF(WinNormalParam *param, s32 on)
     }
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", WIN_NormalDispON_OFF);
+/* from ovl/sento/work/q0130/WIN_NormalDispON_OFF.c */
+/* Shows or hides the five draw prims of a battle window. */
+void WIN_NormalDispON_OFF(WinNormalParam *param, s32 on)
+{
+    s32 id;
+    s32 i;
+    s32 typeNo;
+    B3d2DDrawPrim *prim;
+
+    typeNo = 0;
+    i = 0;
+    id = param->unk4;
+    for (; i < 5; typeNo++, i++, id++) {
+        switch (D_005CA020[typeNo]) {
+        case 0:
+            prim = B3D_Get2DDrawPrim(id);
+            if (on) {
+                prim->unk8 |= 1;
+            } else {
+                prim->unk8 &= ~1;
+            }
+            break;
+        case 1:
+            prim = B3D_Get2DDrawPrim(id);
+            if (on) {
+                prim->unk8 |= 1;
+            } else {
+                prim->unk8 &= ~1;
+            }
+            break;
+        }
+    }
+}
 
 /* from ovl/sento/work/port/WIN_NormalDrawEnd.c */
 /* Unlinks the five draw prims of a normal window. */

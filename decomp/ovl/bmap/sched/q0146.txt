@@ -1,0 +1,6 @@
+func_005345C0 0x005345C0 592 retry ovl/bmap/work/n051/nonmatching/func_005345C0.c
+func_00534E18 0x00534E18 384 fix ovl/bmap/work/n052/func_00534E18.c
+func_00535010 0x00535010 648 fix ovl/bmap/work/n052/func_00535010.c
+func_00535298 0x00535298 776 fix ovl/bmap/work/n052/func_00535298.c
+FMAP_playKihonMotionModel 0x00536AA0 216 fix ovl/bmap/work/n055/FMAP_playKihonMotionModel.c
+FMAP_seekMotionModel 0x00536B78 384 fix ovl/bmap/work/n055/FMAP_seekMotionModel.c

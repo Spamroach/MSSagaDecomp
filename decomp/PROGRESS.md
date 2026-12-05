@@ -1,16 +1,16 @@
 # MS Saga decompilation progress
 
-Last cycle: 2026-12-05 12:06 (written by `tools/cycle.py`). Counts include each module's libgcc/SDK objects.
+Last cycle: 2026-12-05 16:54 (written by `tools/cycle.py`). Counts include each module's libgcc/SDK objects. "Non-matching C" are functions kept as readable C that does not match byte for byte (`config/nonmatching.txt`, `tools/accept.py`); they are not in the matching counts.
 
-| Module | Verified | Functions | Code bytes | Done |
-|---|---|---|---|---|
-| main executable | OK | 693 / 706 | 188960 / 190784 | 99.0% |
-| staff | OK | 53 / 53 | 12080 / 12080 | 100.0% |
-| title | OK | 279 / 279 | 97872 / 97872 | 100.0% |
-| emov | OK | 142 / 142 | 54748 / 54748 | 100.0% |
-| sub | OK | 585 / 585 | 188144 / 188144 | 100.0% |
-| sento | OK | 832 / 896 | 397752 / 494280 | 80.5% |
-| bmap | OK | 1113 / 1216 | 342344 / 455768 | 75.1% |
-| fmap | OK | 734 / 1034 | 243520 / 394624 | 61.7% |
-| tmap | OK | 945 / 1243 | 300316 / 443988 | 67.6% |
-| **total** | OK | 5376 / 6154 | 1825736 / 2332288 | 78.3% |
+| Module | Verified | Matching functions | Non-matching C | Code bytes | Done |
+|---|---|---|---|---|---|
+| main executable | OK | 693 / 706 | 1 | 188960 / 190784 | 99.0% |
+| staff | OK | 53 / 53 | 0 | 12080 / 12080 | 100.0% |
+| title | OK | 279 / 279 | 0 | 97872 / 97872 | 100.0% |
+| emov | OK | 142 / 142 | 0 | 54748 / 54748 | 100.0% |
+| sub | OK | 585 / 585 | 0 | 188144 / 188144 | 100.0% |
+| sento | OK | 894 / 896 | 0 | 492044 / 494156 | 99.6% |
+| bmap | OK | 1172 / 1216 | 0 | 399156 / 455660 | 87.6% |
+| fmap | OK | 765 / 1034 | 0 | 277504 / 394560 | 70.3% |
+| tmap | OK | 980 / 1243 | 0 | 329188 / 443924 | 74.2% |
+| **total** | OK | 5563 / 6154 | 1 | 2039696 / 2331928 | 87.5% |

@@ -1,0 +1,1 @@
+func_00530F40 0x00530F40 1724 fix ovl/bmap/work/n044/func_00530F40.c

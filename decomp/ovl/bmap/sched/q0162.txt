@@ -1,0 +1,4 @@
+MSDispWindow_Open 0x00572B50 1432 retry ovl/bmap/work/n136/nonmatching/MSDispWindow_Open.c
+MSF_SetupForm 0x00573690 608 fix ovl/bmap/work/port/MSF_SetupForm.c
+MSF_Setup2DColWnd 0x00573AA0 136 fix ovl/bmap/work/port/MSF_Setup2DColWnd.c
+MSF_Remove2D 0x00573E38 92 fix ovl/bmap/work/port/MSF_Remove2D.c

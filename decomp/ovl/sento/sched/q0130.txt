@@ -1,0 +1,4 @@
+WINCMN_DrawFT4 0x0058AB68 256 fix ovl/sento/work/port/WINCMN_DrawFT4.c
+WIN_ScrollDraw 0x0058BCC8 584 fix ovl/sento/work/port/WIN_ScrollDraw.c
+WIN_NormalDraw 0x0058BF10 380 fix ovl/sento/work/port/WIN_NormalDraw.c
+WIN_NormalDispON_OFF 0x0058C168 216 fix ovl/sento/work/port/WIN_NormalDispON_OFF.c

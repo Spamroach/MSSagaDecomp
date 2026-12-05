@@ -1,0 +1,8 @@
+func_00589358 0x00589358 76 new
+func_005893A8 0x005893A8 76 new
+func_005893F8 0x005893F8 316 new
+func_00589538 0x00589538 216 new
+func_00589610 0x00589610 112 new
+WINCMN_GetCharaName 0x00589BC8 80 fix ovl/sento/work/port/WINCMN_GetCharaName.c
+WINCMN_GetCharaStatus 0x00589D90 224 fix ovl/sento/work/port/WINCMN_GetCharaStatus.c
+WINCMN_GetMSStatus 0x00589E70 280 fix ovl/sento/work/port/WINCMN_GetMSStatus.c

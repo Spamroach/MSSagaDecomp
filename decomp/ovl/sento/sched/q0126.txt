@@ -1,0 +1,3 @@
+func_00581AE0 0x00581AE0 496 fix ovl/sento/work/q0108/func_00581AE0.c
+func_00581CD0 0x00581CD0 376 fix ovl/sento/work/q0108/func_00581CD0.c
+func_00582E60 0x00582E60 2064 retry ovl/sento/work/q0111/nonmatching/func_00582E60.c
