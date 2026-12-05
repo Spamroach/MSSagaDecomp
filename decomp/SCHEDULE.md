@@ -11,7 +11,7 @@ Run every command from `decomp/` with `py -3`.
   `tools/merge.py` or `tools/shortloop.py` to make something pass. If a module that was OK no longer verifies
   and the cause is not obvious and local, stop and report; do not "repair" by reverting other people's work.
 - Git: the user asked (2026-11-28) for each run to commit and push its verified progress to
-  `origin` (`github.com/Spamroach/MSSagaRecomp`, branch `main`). Do it only in step 6b, only after
+  `origin` (`github.com/Spamroach/MSSagaDecomp`, branch `main`). Do it only in step 6b, only after
   `tools/cycle.py` exited 0 with every row `OK`, and only this way. Never force-push, amend or
   reset (the one rebase allowed is the pull in step 6b); never `git add -f` an ignored file; never put
   the user's real name or email in a commit.
