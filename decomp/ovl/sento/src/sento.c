@@ -40252,7 +40252,13 @@ void SNTANALYSEW_Init(void)
     SNTANALYSEW_SetEnemyInfo();
 }
 
-INCLUDE_ASM("ovl/sento/asm/nonmatchings/sento", SNTANALYSE_Start);
+/* from ovl/sento/work/q0123/SNTANALYSE_Start.c */
+/* Opens the analyse window for a unit (closed with the Circle/Cross buttons) without the active flag. */
+void SNTANALYSE_Start(s32 unit)
+{
+    SNTANALYSEW_Open(unit, 0x60);
+    ((Sub6A2358Work *)D_00601750->state)->active = 0;
+}
 
 /* from ovl/sento/work/q0094/SNTANALYSEW_Open.c */
 /* Starts the analyse camera on a unit and opens the analyse window task (or reopens the existing one). */

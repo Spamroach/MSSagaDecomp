@@ -1261,7 +1261,7 @@ extern s8 D_005960A0[];
 extern s16 D_0059C7F8[][2];
 extern u8 D_0059C848[];
 extern u8 D_0059C850[];
-extern void SNTANALYSE_Start(u8 unit);
+extern void SNTANALYSE_Start(s32 unit);
 extern void SNTANALYSEW_SetCharaStatus(s32 id, s8 *list);
 extern void SNTANALYSEW_SetEnemyEN(u8 id, s8 en);
 extern void SNTANALYSEW_SetEnemyHP(u8 id, s32 hp);
