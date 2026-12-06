@@ -41335,7 +41335,7 @@ s32 func_00573E98(MsfFormElem *elem, s32 primId, s32 type, s32 texture, u16 w, u
 /* Starts the message system: registers its task and marks both message contexts free. */
 void MSF_Init(void)
 {
-    MsfSystem *sys = (MsfSystem *)&D_0059ABC8;
+    MsfSystem *sys = &D_0059ABC8;
     MsfMsgContext *ctx;
     s32 i;
 
@@ -41356,12 +41356,12 @@ void MSF_Exit(void)
 {
     s32 i;
 
-    if (((MsfSystem *)&D_0059ABC8)->task != NULL) {
+    if (D_0059ABC8.task != NULL) {
         for (i = 0; i < 2; i++) {
             MSF_MsgDestroy(i);
         }
-        SYS_DelTask(((MsfSystem *)&D_0059ABC8)->task);
-        ((MsfSystem *)&D_0059ABC8)->task = NULL;
+        SYS_DelTask(D_0059ABC8.task);
+        D_0059ABC8.task = NULL;
     }
 }
 
@@ -41390,7 +41390,7 @@ s32 MSF_MsgCreate(s32 id, u8 font, MsfMsgDef *def, void *msgData)
     if ((u32)id >= 2) {
         return -1;
     }
-    ctx = &((MsfSystem *)&D_0059ABC8)->ctx[id];
+    ctx = &D_0059ABC8.ctx[id];
     if (ctx->msg >= 0) {
         return -1;
     }
@@ -41800,7 +41800,7 @@ MsfMsgContext *MSF_MsgGetContext(s32 msg)
     if ((u32)msg >= 2) {
         return 0;
     }
-    ctx = &D_0059ABC8[msg];
+    ctx = &D_0059ABC8.ctx[msg];
     if (ctx->msg < 0) {
         return 0;
     }
@@ -42111,7 +42111,7 @@ s32 MSF_MsgGetSizeMax(s32 msg, s32 unused, s16 *width, s16 *height)
     if (text == 0) {
         return 0;
     }
-    *width = lineWidth + func_005776A0(ctx, text, 0xFF, &lines, &D_00657950, &lineWidth, 0);
+    *width = lineWidth + func_005776A0(ctx, text, 0xFF, &lines, D_00657950, &lineWidth, 0);
     height0 = lines * ctx->lineHeight;
     *height = height0;
     *height = (lines - 1) * ctx->lineGap + height0;
@@ -42191,7 +42191,7 @@ s32 MSF_MsgGetLetterNum(s32 msg)
                 break;
             case 0xF6:
                 if (ctx->insertCallBack != NULL) {
-                    buf = (u8 *)((char *)&D_00657950);
+                    buf = (u8 *)D_00657950;
                     ret = ((MsfInsertCallBack)ctx->insertCallBack)(ctx->msg, ctx->text, p[0] | (p[1] << 8), insertNo++, &str);
                     if (ret == 1) {
                         sprintf((char *)buf, "%d", *(s32 *)str);
@@ -42241,7 +42241,7 @@ s32 MSF_MsgGetLetterNum(s32 msg)
 /* Message system task: starts pending texts and runs the window animation and text output of each window. */
 void func_00575980(Task *task)
 {
-    MsfMsgContext *ctx = D_0059ABC8;
+    MsfMsgContext *ctx = D_0059ABC8.ctx;
     s32 i;
 
     for (i = 0; i < 2; i++) {
@@ -42417,7 +42417,7 @@ s32 func_00575EB0(MsfMsgContext *ctx)
 /* Parses the message script from ctx->textPtr up to the current reveal position and builds the display string. */
 void func_00575F90(MsfMsgContext *ctx)
 {
-    char *out = ((char *)&D_00657950);
+    char *out = D_00657950;
     s32 shown = 0;
     s32 newline;
     s32 stop;
@@ -43240,7 +43240,7 @@ s32 func_005776A0(MsfMsgContext *ctx, u8 *text, s32 endCode, s32 *linesOut, void
             case 0xF6:
                 if (linesOut != NULL && ctx->insertCallBack != NULL) {
                     r = ((MsfInsertFunc)ctx->insertCallBack)(ctx->msg, ctx->text, text[0] | (text[1] << 8), insertIdx++, &str);
-                    out = (u8 *)&D_00657950;
+                    out = (u8 *)D_00657950;
                     if (r == 1) {
                         sprintf((char *)out, D_005A5A20, *(s32 *)str);
                         str = out;
@@ -43469,7 +43469,7 @@ void func_00577E58(MsfMsgContext *ctx)
     s16 w;
     s16 h;
     B3d2DDrawPrim *prim;
-    char *buf = ((char *)&D_00657950);
+    char *buf = D_00657950;
 
     flags = ctx->flags;
     if (flags == 0) {
