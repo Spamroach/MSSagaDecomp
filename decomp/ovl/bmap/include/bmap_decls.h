@@ -2295,6 +2295,11 @@ extern const B3dRGBA D_005A5160;
 extern const B3dQuat D_005A5168;
 extern const B3dQuat D_005A5178;
 extern const MsDispPanel D_005A5218[75];
+typedef struct HFaceAnimChannel { u16 node; u16 numKeys; u16 offset; u8 isPos; u8 stride; } HFaceAnimChannel;
+typedef struct HFaceAnimHeader { u8 pad0[0xC]; u16 numChannels; u8 padE[2]; HFaceAnimChannel channel[1]; } HFaceAnimHeader;
+extern const s32 D_005A23B0[];
+extern B3dQuat D_005A2420[];
+extern B3dV3d D_005A2460[][3];
 /* END */
 
 #endif

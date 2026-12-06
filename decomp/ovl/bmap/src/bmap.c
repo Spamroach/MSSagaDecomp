@@ -33321,7 +33321,177 @@ s32 HFaceAnimDelTask(void)
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00562350);
+/* from ovl/bmap/work/codex_20261206/func_00562350.c */
+/* Face animation task: samples every active face animation into its model's joint buffer, then advances the animation clocks. */
+void func_00562350(Task *task)
+{
+    s32 c;
+    HFaceAnimBuf *buf;
+    LFaceAnimBuf *lbuf;
+    LFaceAnimJoint *joint;
+    HFaceAnimHeader *anim;
+    HFaceAnimChannel *ch;
+    HFacePakAnim *pak;
+    s16 *keys;
+    HFacePakAnim *pak2;
+    s16 *from;
+    s16 *to;
+    B3dRwFrame *frame;
+    void *userData;
+    f32 scale[3];
+    f32 start;
+    f32 duration;
+    f32 time;
+    f32 dt;
+    s32 i;
+    u32 n;
+    s32 k;
+    s32 pk;
+    s32 key;
+    s32 jointNo;
+    s32 count;
+    s32 shapeFrom;
+    s32 shapeTo;
+    u8 *shapes;
+
+    buf = D_006549D8;
+    for (i = 0; i < sizeof(D_006549D8) / sizeof(D_006549D8[0]); i++, buf++) {
+        if (!(buf->flags & 0x40000000)) {
+            continue;
+        }
+        lbuf = &D_00649658[buf->handle];
+        B3D_GetModel(lbuf->handle)->unk54 = (s32)LFaceAnimCallbackFunc;
+        anim = (HFaceAnimHeader *)buf->anim;
+        ch = anim->channel;
+        for (c = 0; c < anim->numChannels; c++, ch++) {
+            jointNo = D_005A23B0[ch->node];
+            if (!(buf->flags & (1 << jointNo))) {
+                continue;
+            }
+            joint = &lbuf->joint[jointNo];
+            if (buf->time >= buf->duration) {
+                key = ch->numKeys - 2;
+            } else {
+                key = 0;
+                keys = (s16 *)((u8 *)anim + ch->offset);
+                for (k = 0; k < ch->numKeys; k++) {
+                    if (buf->time > *keys * (1.0f / 512)) {
+                        key = k;
+                    } else {
+                        break;
+                    }
+                    keys += ch->stride;
+                }
+            }
+            keys = (s16 *)(buf->anim + ch->offset);
+            from = &keys[ch->stride * key];
+            to = &keys[(key + 1) * ch->stride];
+            start = from[0] * (1.0f / 512);
+            joint->duration = to[0] * (1.0f / 512) - start;
+            joint->time = buf->time - start;
+            if (ch->isPos == 0) {
+                joint->rotFrom.real = from[4] * (1.0f / 16384);
+                joint->rotFrom.imag.x = from[1] * (1.0f / 16384);
+                joint->rotFrom.imag.y = from[2] * (1.0f / 16384);
+                joint->rotFrom.imag.z = from[3] * (1.0f / 16384);
+                joint->rotTo.real = to[4] * (1.0f / 16384);
+                joint->rotTo.imag.x = to[1] * (1.0f / 16384);
+                joint->rotTo.imag.y = to[2] * (1.0f / 16384);
+                joint->rotTo.imag.z = to[3] * (1.0f / 16384);
+            } else {
+                joint->posFrom.x = from[1] * (1.0f / 16384);
+                joint->posFrom.y = from[2] * (1.0f / 16384);
+                joint->posFrom.z = from[3] * (1.0f / 16384);
+                joint->posTo.x = to[1] * (1.0f / 16384);
+                joint->posTo.y = to[2] * (1.0f / 16384);
+                joint->posTo.z = to[3] * (1.0f / 16384);
+                if ((u32)(jointNo - 6) < 8) {
+                    frame = B3D_ModelGetFrame(lbuf->handle, ch->node);
+                    count = RwFrameGetUserDataArrayCount(frame);
+                    for (k = 0; k < count; k++) {
+                        userData = RwFrameGetUserDataArray(frame, k);
+                        if (strcmp(RpUserDataArrayGetName(userData), "eyescale") == 0) {
+                            scale[0] = RpUserDataArrayGetReal(userData, 0);
+                            scale[1] = RpUserDataArrayGetReal(userData, 1);
+                            scale[2] = RpUserDataArrayGetReal(userData, 2);
+                            if (joint->posFrom.x < 0.0f) {
+                                joint->posFrom.x *= scale[0];
+                                joint->posFrom.y *= scale[1];
+                                joint->posFrom.z *= scale[2];
+                            }
+                            if (joint->posTo.x < 0.0f) {
+                                joint->posTo.x *= scale[0];
+                                joint->posTo.y *= scale[1];
+                                joint->posTo.z *= scale[2];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (buf->flags & 0x08000000) {
+            pak = buf->pak;
+            if (buf->pakDuration <= buf->pakTime) {
+                key = pak->numKeys - 2;
+            } else {
+                keys = (s16 *)pak->keys;
+                for (pk = 0; pk < pak->numKeys; pk++) {
+                    if (((u16 *)keys)[pk] / pak->fps < buf->pakTime) {
+                        key = pk;
+                    } else {
+                        break;
+                    }
+                }
+            }
+            pak2 = buf->pak;
+            keys = (s16 *)pak2->keys;
+            duration = (((u16 *)keys)[key + 1] - ((u16 *)keys)[key]) / pak->fps;
+            time = buf->pakTime - ((u16 *)keys)[key] / pak->fps;
+            shapes = (u8 *)&pak2->keys[pak->numKeys];
+            if (key & 1) {
+                shapeFrom = shapes[key >> 1] & 0xF;
+                shapeTo = shapes[(key + 1) / 2] >> 4;
+            } else {
+                shapeFrom = shapes[key >> 1] >> 4;
+                shapeTo = shapes[(key + 1) >> 1] & 0xF;
+            }
+            joint = &lbuf->joint[16];
+            lbuf->joint[16].rotFrom = D_005A2420[shapeFrom];
+            lbuf->joint[16].rotTo = D_005A2420[shapeTo];
+            joint->duration = duration;
+            joint->time = time;
+            for (i = 0; i < 3; i++) {
+                joint = &lbuf->joint[17 + i];
+                joint->posFrom = D_005A2460[i][shapeFrom];
+                joint->posTo = D_005A2460[i][shapeTo];
+                joint->duration = duration;
+                joint->time = time;
+            }
+        }
+    }
+
+    dt = (s32)B3D_GetVSyncInterval() / 60.0f;
+    for (n = 0; n < 32; n++) {
+        if ((D_006549D8[n].flags & 0x40000000) && (D_006549D8[n].flags & 0x10000000)) {
+            D_006549D8[n].time += dt;
+            if (D_006549D8[n].duration < D_006549D8[n].time) {
+                if (D_006549D8[n].flags & 0x20000000) {
+                    do {
+                        D_006549D8[n].time -= D_006549D8[n].duration;
+                    } while (D_006549D8[n].duration < D_006549D8[n].time);
+                } else {
+                    D_006549D8[n].time = D_006549D8[n].duration;
+                }
+            }
+        }
+        if (D_006549D8[n].flags & 0x08000000) {
+            D_006549D8[n].pakTime += dt;
+            if (D_006549D8[n].pakDuration < D_006549D8[n].pakTime) {
+                D_006549D8[n].pakTime = D_006549D8[n].pakDuration;
+            }
+        }
+    }
+}
 
 /* from ovl/bmap/work/n107/func_00562BD0.c */
 /* Returns the matrix of the hierarchy node with the given node ID (pMatrixArray sits at +8). */
