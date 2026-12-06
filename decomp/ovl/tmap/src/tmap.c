@@ -381,7 +381,181 @@ s32 sceneMsModel(s16 id, s16 camera)
     return ret;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", TownNaibu_TopMenuSelectChk);
+/* from ovl/tmap/work/named/TownNaibu_TopMenuSelectChk.c */
+/* Builds the bit masks of a town facility's top menu: which entries exist and which can be selected now. */
+s32 TownNaibu_TopMenuSelectChk(s8 kind, s8 shopNo, u8 *exist, u8 *enable)
+{
+    s32 cost[3];
+    s32 i;
+    s32 credit;
+
+    *exist = 0;
+    *enable = 0;
+    switch (kind) {
+    case 0:
+        credit = glb_yadoya[shopNo].stayCredit;
+        *exist = 0x20;
+        *enable = 0x20;
+        if (credit >= 0) {
+            *exist |= 1;
+            if (GLB_DATA->unk0 >= credit) {
+                *enable |= 1;
+            }
+        }
+        credit = glb_yadoya[shopNo].restCredit;
+        if (credit >= 0) {
+            *exist |= 2;
+            if (GLB_DATA->unk0 >= credit) {
+                *enable |= 2;
+            }
+        }
+        if (glb_yadoya[shopNo].unk4 != 0) {
+            *exist |= 0x18;
+            for (i = 0; i < 11; i++) {
+                if (TownNaibu_AddGuestChk(i) == 1) {
+                    *enable |= 8;
+                }
+                if (TownNaibu_SubPtMemberChk(i) == 1) {
+                    *enable |= 0x10;
+                }
+            }
+        }
+        *exist |= 4;
+        *enable |= 4;
+        return 0;
+    case 1:
+        *exist = 7;
+        *enable = 5;
+        for (i = 0; i < 983; i++) {
+            if (i >= 0x10C && i < 0x15F) {
+                continue;
+            }
+            if (i >= 0x23D && i < 0x354) {
+                continue;
+            }
+            if ((s8)GLB_DATA->unk7B2[i] != sobiChuItemCnt(i)) {
+                *enable |= 2;
+                break;
+            }
+        }
+        return 0;
+    case 2:
+        *exist = 7;
+        *enable = 5;
+        for (i = 0; i < 983; i++) {
+            if (i >= 0x10C && i < 0x15F) {
+                continue;
+            }
+            if (i >= 0x23D && i < 0x354) {
+                continue;
+            }
+            if ((s8)GLB_DATA->unk7B2[i] != sobiChuItemCnt(i)) {
+                *enable |= 2;
+                break;
+            }
+        }
+        return 0;
+    case 3:
+        *exist = 0x20;
+        *enable = 0x20;
+        if (glb_garage[shopNo].unk0 != 0) {
+            *exist |= 1;
+            for (i = 0; i < 6; i++) {
+                if (GLB_DATA->unkB89[i] != 0xFF) {
+                    s32 charaNo = GLB_DATA->unkB90[GLB_DATA->unkB89[i]].unk0;
+
+                    if (GLB_DATA->unk1DA8[charaNo].unk12 < 8) {
+                        TownNaibu_MsKyokaCostLevel(charaNo, shopNo, cost);
+                        if (cost[0] <= GLB_DATA->unk0) {
+                            *enable |= 1;
+                            break;
+                        }
+                    }
+                    if (GLB_DATA->unk1DA8[charaNo].unk13 < 8) {
+                        TownNaibu_MsKyokaCostLevel(charaNo, shopNo, cost);
+                        if (cost[1] <= GLB_DATA->unk0) {
+                            *enable |= 1;
+                            break;
+                        }
+                    }
+                    if (GLB_DATA->unk1DA8[charaNo].unk14 < 8) {
+                        TownNaibu_MsKyokaCostLevel(charaNo, shopNo, cost);
+                        if (cost[2] <= GLB_DATA->unk0) {
+                            *enable |= 1;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!(*enable & 1)) {
+                for (i = 0; GLB_DATA->unkBD8[i].unk20[0] != 0xFFFF && i < 45; i++) {
+                    if (GLB_DATA->unkBD8[i].unk12 < 8) {
+                        TownNaibu_MsKyokaCostLevel(-(i + 1), shopNo, cost);
+                        if (cost[0] <= GLB_DATA->unk0) {
+                            *enable |= 1;
+                            break;
+                        }
+                    }
+                    if (GLB_DATA->unkBD8[i].unk13 < 8) {
+                        TownNaibu_MsKyokaCostLevel(-(i + 1), shopNo, cost);
+                        if (cost[1] <= GLB_DATA->unk0) {
+                            *enable |= 1;
+                            break;
+                        }
+                    }
+                    if (GLB_DATA->unkBD8[i].unk14 < 8) {
+                        TownNaibu_MsKyokaCostLevel(-(i + 1), shopNo, cost);
+                        if (cost[2] <= GLB_DATA->unk0) {
+                            *enable |= 1;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if (glb_garage[shopNo].unk2 != 0) {
+            *exist |= 2;
+            for (i = 0; i < 983; i++) {
+                if ((s8)GLB_DATA->unk7B2[i] > 0 && GLB_DATA->unk22FC[i].unk1F == 2) {
+                    *enable |= 2;
+                    break;
+                }
+            }
+        }
+        if (glb_garage[shopNo].unk4 != 0) {
+            *exist |= 4;
+            *enable |= 4;
+        }
+        if (glb_garage[shopNo].unk6 != 0) {
+            *exist |= 8;
+            *enable |= 8;
+        }
+        if (glb_garage[shopNo].unk8 != 0) {
+            *exist |= 0x10;
+            *enable |= 0x10;
+        }
+        return 0;
+    case 5:
+        if (EvtGetHensu(6) >= 0xFB) {
+            if (glb_yadoya[shopNo].unk4 != 0) {
+                *exist |= 6;
+                for (i = 0; i < 11; i++) {
+                    if (TownNaibu_AddGuestChk(i) == 1) {
+                        *enable |= 2;
+                    }
+                    if (TownNaibu_SubPtMemberChk(i) == 1) {
+                        *enable |= 4;
+                    }
+                }
+            }
+        }
+        *exist |= 9;
+        *enable |= 9;
+        return 0;
+    default:
+        return -1;
+    }
+}
 
 /* from ovl/tmap/work/port/TownNaibu_GetSellPrice.c */
 /* Returns the price a shop pays for an item (half its value), or -1 when it cannot be sold. */
@@ -493,7 +667,55 @@ void TownNaibu_SellStokcUnit(u8 stockNo)
     unit->unk44 = 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", TownNaibu_KonyujiSobiChk);
+/* from ovl/tmap/work/named/TownNaibu_KonyujiSobiChk.c */
+/* Checks whether an equipment item's shape (8x8 bit pattern) fits the character's equipment grid when bought. */
+s32 TownNaibu_KonyujiSobiChk(u8 charaNo, s16 itemNo)
+{
+    u8 shape[8];
+    s32 shapeNo;
+    u8 gridW;
+    u8 gridH;
+    s32 i;
+    s32 bit;
+    s32 run;
+    s32 used;
+    u8 width;
+    u8 height;
+    shapeNo = GLB_DATA->unkBFA8[GLB_DATA->unk22FC[itemNo].unk20].unk1C;
+    for (i = 0; i < 8; i++) {
+        shape[i] = D_6BFA70[shapeNo][i];
+    }
+    width = 0;
+    height = 0;
+    for (i = 0; i < 8; i++) {
+        run = 0;
+        used = 0;
+        for (bit = 0; bit < 8; bit++) {
+            if ((D_6BFA70[shapeNo][i] >> bit) & 1) {
+                run++;
+                used = 1;
+            } else {
+                if (width < run) {
+                    width = run;
+                }
+                run = 0;
+            }
+        }
+        if (width < run) {
+            width = run;
+        }
+        if (!used) {
+            break;
+        }
+        height++;
+    }
+    gridW = GLB_DATA->unk1DA8[charaNo].unk20;
+    gridH = GLB_DATA->unk1DA8[charaNo].unk21;
+    if (gridW < width) {
+        return 0;
+    }
+    return gridH >= height;
+}
 
 /* from ovl/tmap/work/port/TownNaibu_GetYadoyaCredit.c */
 /* Returns the inn's two prices (stay and rest) for inn number no. */
@@ -684,7 +906,55 @@ s32 TownNaibu_MakeGuestSubList(u8 *msList, u8 *lockFlag, u8 *selFlag)
     return count;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", TownNaibu_MsKyokaCostLevel);
+/* from ovl/tmap/work/named/TownNaibu_MsKyokaCostLevel.c */
+/* Fills cost[3] with the upgrade prices of a unit (no >= 0) or stocked MS (~no) from its three upgrade levels. */
+s32 TownNaibu_MsKyokaCostLevel(s16 no, s8 unused, s32 *cost)
+{
+    u8 *level;
+    s32 price;
+    s32 i;
+
+    if (no >= 0) {
+        level = &GLB_DATA->unk1DA8[no].unk12;
+        price = GLB_DATA->unk22FC[GLB_DATA->unk1DA8[no].unk52[0]].unk24;
+    } else {
+        /* stock MS ~no: price first, then its level bytes (&unkBD8[-no - 1].unk12) */
+        price = GLB_DATA->unk22FC[GLB_DATA->unkBD8[~no].unk20[0]].unk24;
+        level = &GLB_DATA->unkBD8[-1].unk12 + -sizeof(GlbRecBD8) * no;
+    }
+    for (i = 0; i < 3; i++) {
+        switch (level[i]) {
+        case 0:
+            cost[i] = price / 20;
+            break;
+        case 1:
+            cost[i] = price * 3 / 40;
+            break;
+        case 2:
+            cost[i] = price / 10;
+            break;
+        case 3:
+            cost[i] = price * 3 / 20;
+            break;
+        case 4:
+            cost[i] = price / 5;
+            break;
+        case 5:
+            cost[i] = price / 4;
+            break;
+        case 6:
+            cost[i] = price * 6 / 20;
+            break;
+        case 7:
+            cost[i] = price * 8 / 20;
+            break;
+        default:
+            cost[i] = -1;
+            break;
+        }
+    }
+    return 24;
+}
 
 /* from ovl/tmap/work/port/TownNaibu_GetMsKaizoParam.c */
 /* Works out the status values a unit's MS (stock == 0) or a stocked MS would have after one more upgrade of the given kind (0 HP, 2 mobility, 3 attack). */
@@ -1905,7 +2175,22 @@ void func_0051CA68(EvtScene *scene)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0051CAC0);
+/* from ovl/tmap/work/bmap_port/func_0051CAC0.c */
+/* At scene end, applies every remaining scheduled fade screen effect (kinds 11..19) at once. */
+void func_0051CAC0(EvtScene *scene, EvtSceneWork *work)
+{
+    s32 id;
+
+    for (; work->unk21 < D_005A0520; work->unk21++) {
+        id = D_005A03E0[work->unk21].id;
+        if (id < 100) {
+            id--;
+            if ((u32)(id - 11) < 9) {
+                func_0051D510(id);
+            }
+        }
+    }
+}
 
 /* from ovl/tmap/work/port/func_0051CB70.c */
 /* Swaps between the scene's own lights and the two default lights during the light-switch periods that start or end at the current frame. */
@@ -2657,7 +2942,11 @@ void FMAP_ChengGet(FmapChengInfo *info)
     info->rot[2] = FMAP_glb_player.rot[2];
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_PlayerMode);
+/* from ovl/tmap/work/named/FMAP_PlayerMode.c */
+void FMAP_PlayerMode(s16 bgNo)
+{
+    FMAP_glb_player.unk0 = bgNo;
+}
 
 /* from ovl/tmap/work/port/FMAP_TaskModeSet.c */
 /* Sets mode bits in the field map task's state. */
@@ -2688,7 +2977,7 @@ s32 FMAP_TaskOpen(void)
     if (FMAP_glb_task_info == NULL) {
         for (i = 0; i < 6; i++) {
             FMAP_glb_customMsReload[i] = 0;
-            FMAP_glb_customMsModel[i].unk0 = 0;
+            FMAP_glb_customMsModel[i].used = 0;
             FMAP_glb_customMsEye[i] = -1;
         }
         task = SYS_RgstTask(func_00530080, sizeof(FmapTaskWork), 0x18);
@@ -2728,12 +3017,12 @@ s32 FMAP_TaskOpen(void)
         for (i = 0; i < 1; i++) {
             work->unk58[i] = -1;
         }
-        FMAP_glb_encount.unkC = -1;
+        FMAP_glb_encount.team.unkC = -1;
         FMAP_glb_encount.unk1B = -1;
         FMAP_glb_encount.unkE = -1;
         FMAP_glb_encount.unk1A = 1;
         for (i = 0; i < 5; i++) {
-            FMAP_glb_encount.unk2[i] = 0xFFFF;
+            FMAP_glb_encount.team.unk2[i] = 0xFFFF;
             FMAP_glb_encount.unk10[i] = -1;
         }
         FMAP_glb_task_info = task;
@@ -2917,13 +3206,177 @@ void FMAP_CameraAngle2(s16 dist, s16 angle, s16 speed, s16 fov)
     FMAP_glb_camera.fov = fovf / 100.0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_MsReload);
+/* from ovl/tmap/work/named/FMAP_MsReload.c */
+/* Reloads the model of every custom MS slot: frees the old one, sets the new MS model and restarts its animation. */
+void FMAP_MsReload(void)
+{
+    FmapTaskWork *work;
+    FmapCustomMs *slot;
+    B3dModelParam *model;
+    u16 msNo;
+    s16 modelId;
+    s32 flags;
+    s16 i;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0051EE78);
+    if (FMAP_glb_task_info != NULL) {
+        work = (FmapTaskWork *)FMAP_glb_task_info->state;
+        for (i = 0; i < 6; i++) {
+            slot = &FMAP_glb_customMsModel[i];
+            if (slot->used == 0 || slot->msNo == -1) {
+                continue;
+            }
+            switch (LDMS_GetMSStat(slot->model)) {
+            case 0:
+                break;
+            case 1:
+            case 2:
+            case 3:
+                FMAP_LDMS_RemoveModel(slot->model);
+                break;
+            }
+            msNo = slot->msNo;
+            if ((u16)(msNo - 0x44C) < 6) {
+                flags = 7;
+                modelId = msNo - 0x44C;
+            } else if ((u16)(msNo - 0x446) < 6) {
+                flags = 0x17;
+                modelId = msNo - 0x446;
+            } else if (msNo >= 0x401 && msNo < 0x40C) {
+                flags = 7;
+                modelId = msNo - 0x3FB;
+            } else if (msNo >= 0x40C && msNo < 0x417) {
+                flags = 0x27;
+                modelId = msNo - 0x406;
+            } else if (msNo >= 0x41A && msNo < 0x447) {
+                flags = 7;
+                modelId = msNo - 0x400;
+            } else if ((u16)(msNo - 0x2EE) < 0x10F) {
+                flags = 7;
+                modelId = msNo - 0x2A7;
+            }
+            FMAP_LDMS_SetModel(slot->model, modelId, 1, flags);
+            model = (B3dModelParam *)B3D_GetModel(slot->model);
+            model->flags |= 3;
+            /* D_0058ADB0 is read as a struct member: the load stays behind the flags store, as in the original. */
+            model->world = work->unk58[((FmapWorldSelect *)&D_0058ADB0)->index];
+            if (slot->anim != -1 && slot->nextAnim != -1) {
+                model->flags |= 2;
+                model->animHn[0] = slot->anim & 0x7FFF;
+                model->animHn[1] = slot->nextAnim & 0x7FFF;
+                model->animParam[0] = slot->animTime;
+                model->animParam[1] = slot->nextAnimTime;
+                model->animParam[2] = slot->animScale / slot->animSpeed;
+                model->animParam[3] = 1.0f;
+            } else if (slot->anim != -1) {
+                model->flags |= 2;
+                model->animHn[0] = slot->anim & 0x7FFF;
+                model->animHn[1] = -1;
+                model->animParam[0] = 0.0f;
+                model->animParam[1] = B3D_GetAnimationDuration(model->animHn[0]);
+                model->animParam[2] = slot->animTime;
+                model->animParam[3] = 1.0f;
+            } else if (slot->nextAnim != -1) {
+                model->flags |= 2;
+                model->animHn[0] = slot->nextAnim & 0x7FFF;
+                model->animHn[1] = -1;
+                model->animParam[0] = 0.0f;
+                model->animParam[1] = B3D_GetAnimationDuration(model->animHn[0]);
+                model->animParam[2] = slot->nextAnimTime;
+                model->animParam[3] = 1.0f;
+            } else {
+                model->animHn[1] = model->animHn[0] = -1;
+            }
+            FMAP_glb_customMsReload[i] = 1;
+        }
+    }
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_chkMsReloadIsEnd);
+/* from ovl/tmap/work/bmap_port/func_0051EE78.c */
+/* Waits for the reloaded custom MS models; shows each one once it is loaded (stops at the first one still loading). */
+void func_0051EE78(void)
+{
+    FmapTaskWork *work;
+    FmapCustomMs *slot;
+    B3dModelParam *model;
+    s32 idx;
+    s16 i;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_MsFree);
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    for (i = 0; i < 6; i++) {
+        if (((s8 *)FMAP_glb_customMsReload)[i] == 0) {
+            continue;
+        }
+        slot = &FMAP_glb_customMsModel[i];
+        if (slot->used == 0 || slot->msNo == -1) {
+            continue;
+        }
+        switch (LDMS_GetMSStat(slot->model)) {
+        case 1:
+            return;
+        case 0:
+        case 2:
+            FMAP_glb_customMsReload[i] = 0;
+            break;
+        case 3:
+            model = (B3dModelParam *)B3D_GetModel(slot->model);
+            FMAP_LDMS_LightModelDisp(slot->model, slot->msNo, model->world, FMAP_glb_customMsEye[i] == 1 ? 2 : 1);
+            LDMS_SceneSetModel(slot->model, model->world);
+            if ((u16)slot->msNo >= 0x446 && (u16)slot->msNo < 0x44C) {
+                idx = slot->msNo - 0x446;
+                if (work->unk10C[idx] != GLB_DATA->unkB89[idx]
+                    && func_00528CF0(FMAP_maddress(work->unk68)->unk88, -1, slot->msNo, -1, -1) != 0) {
+                    func_005298A8(slot->msNo + 0x2C84, slot->msNo);
+                }
+            }
+            FMAP_glb_customMsReload[i] = 0;
+            break;
+        }
+    }
+}
+
+/* from ovl/tmap/work/named/FMAP_chkMsReloadIsEnd.c */
+/* Steps the custom MS reload; returns 1 once no slot is still loading its model. */
+s32 FMAP_chkMsReloadIsEnd(void)
+{
+    FmapCustomMs *slot;
+    s16 i;
+
+    func_0051EE78();
+    if (FMAP_glb_task_info != NULL) {
+        slot = FMAP_glb_customMsModel;
+        for (i = 0; i < 6; i++, slot++) {
+            if (slot->used != 0 && slot->msNo != -1 && LDMS_GetMSStat(slot->model) == 1) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+/* from ovl/tmap/work/named/FMAP_MsFree.c */
+/* Removes the loaded models of all custom MS slots. */
+void FMAP_MsFree(void)
+{
+    FmapCustomMs *slot;
+    s16 i;
+
+    if (FMAP_glb_task_info != NULL) {
+        slot = FMAP_glb_customMsModel;
+        for (i = 0; i < 6; i++, slot++) {
+            if (slot->used != 0 && slot->msNo != -1) {
+                switch (LDMS_GetMSStat(slot->model)) {
+                case 0:
+                    break;
+                case 1:
+                case 2:
+                case 3:
+                    FMAP_LDMS_RemoveModel(slot->model);
+                    break;
+                }
+            }
+        }
+    }
+}
 
 /* from ovl/tmap/work/port/FMAP_TaskPad.c */
 /* Returns the pad value the field map task works with (0 while the task is not running). */
@@ -2938,7 +3391,12 @@ s32 FMAP_TaskPad(void)
     return work->unkC;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_TaskTrg);
+/* from ovl/tmap/work/named/FMAP_TaskTrg.c */
+s32 FMAP_TaskTrg(void)
+{
+    if (FMAP_glb_task_info == NULL) return 0;
+    return ((s32 *)FMAP_glb_task_info->state)[4];
+}
 
 /* from ovl/tmap/work/port/FMAP_TaskInit.c */
 /* Clears the info window task pointer. */
@@ -2947,7 +3405,19 @@ void FMAP_TaskInit(void)
     FMAP_glb_task_info = NULL;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_Encount);
+/* from ovl/tmap/work/named/FMAP_Encount.c */
+/* Runs the encounter check and copies the pending enemy team, if any; returns 1 when there is one. */
+s32 FMAP_Encount(FmapEncountTeam *team)
+{
+    if (FMAP_glb_task_info != NULL) {
+        func_0051F6F8(0, 1);
+        if (FMAP_glb_encount.team.unkC != -1) {
+            *team = FMAP_glb_encount.team;
+            return 1;
+        }
+    }
+    return 0;
+}
 
 /* from ovl/tmap/work/port/FMAP_EncountTeam.c */
 /* Finds the encounter area the player stands in and copies enemy team `teamNo` from it; returns 1 if found. */
@@ -2993,7 +3463,35 @@ s32 FMAP_EncountTeam(s16 teamNo, FmapEncountTeam *team)
     return 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_EncountChk);
+/* from ovl/tmap/work/named/FMAP_EncountChk.c */
+/* Checks for a pending encounter and copies its enemy team: 1 = forced, 2 = random, 0 = none. */
+s32 FMAP_EncountChk(FmapEncountTeam *team)
+{
+    FmapTaskWork *work;
+
+    if (FMAP_glb_task_info == NULL) {
+        return 0;
+    }
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (work->unk84 != 0) {
+        if (func_00520260() != 0) {
+            return 0;
+        }
+        *team = FMAP_glb_encount.team;
+        return 1;
+    }
+    if (FMAP_glb_encount.team.unkC == -1 || *(s8 *)&FMAP_glb_encount.unk1A != 1) {
+        return 0;
+    }
+    if (func_00520260() != 0) {
+        work->unk6C = 0;
+        work->unk70 = 10.0f;
+        work->unk78 = 0;
+        return 0;
+    }
+    *team = FMAP_glb_encount.team;
+    return 2;
+}
 
 /* from ovl/tmap/work/port/FMAP_EncountHendou.c */
 /* Sets the encounter rate modifiers in the game data (count 0 restores the defaults). */
@@ -3046,9 +3544,279 @@ void func_0051F6A8(void)
     D_00654B22 = 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0051F6B8);
+/* from ovl/tmap/work/bmap_port/func_0051F6B8.c */
+/* Clears the encounter state and the field map's encounter flags. */
+void func_0051F6B8(void)
+{
+    FmapTaskWork *work;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0051F6F8);
+    FMAP_glb_encount.unk1B = -1;
+    FMAP_glb_encount.unk1A = 0;
+    FMAP_glb_encount.unkE = -1;
+    FMAP_glb_encount.unk1C = -1;
+    FMAP_glb_encount.unk20 = -1;
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    work->unk80 = 0;
+    work->unk84 = 0;
+}
+
+/* from ovl/tmap/work/port/func_0051F6F8.c */
+/* Per-frame encounter check: finds the encounter area under the player, picks the pending enemy team and decides when the battle starts. */
+void func_0051F6F8(s32 arg0, s32 arg1)
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    FmapEncArea *area;
+    FmapEncCell *cell;
+    FmapEncGroup *groups;
+    FmapEncTeam *teams;
+    s16 count;
+    s16 zokusei;
+    s16 group;
+    s16 num;
+    s16 i;
+    s16 teamNo;
+    s16 noEntry = 0; /* "none" value for the area, attribute and group ids */
+    s8 noState = 0;  /* "none" value for the encounter state */
+    s32 steps;
+    s32 sel;
+    s32 handle;
+    s32 limit;
+    f32 minDist;
+    f32 maxDist;
+
+    FMAP_glb_encount.team.unk0 = 0xFF;
+    FMAP_glb_encount.team.unkC = -1;
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    work->unk84 = 0;
+    map = FMAP_maddress(work->unk68);
+    if (map->type == 1) {
+        return;
+    }
+    if (GLB_DATA->unkB8F & 0x80) {
+        FMAP_glb_encount.unk1B = -1;
+        FMAP_glb_encount.unkE = -1;
+        FMAP_glb_encount.unk1C = -1;
+        FMAP_glb_encount.unk20 = -1;
+        work->unk88 = 0;
+        work->unk80 = 0;
+        work->unk84 = 0;
+        return;
+    }
+    zokusei = FMAP_GetTikeiZokusei(FMAP_glb_player.pos);
+    if (FMAP_glb_encount.unkE != zokusei) {
+        FMAP_glb_encount.unk1B = -1;
+        FMAP_glb_encount.unkE = -1;
+        FMAP_glb_encount.unk1C = -1;
+        FMAP_glb_encount.unk20 = -1;
+        work->unk80 = 0;
+        work->unk84 = 0;
+    }
+    if (zokusei != -1) {
+        count = 0;
+        if (!func_00532AB8(work->unk68)) {
+            for (handle = map->unk90; !func_00532AB8(handle); handle = func_00532AC0(handle)) {
+                area = func_00532A78(handle);
+                if (area->tag != 0x434E45) {
+                    continue;
+                }
+                count++;
+                if (!(FMAP_glb_player.pos[1] <= area->yMax) || !(area->yMin <= FMAP_glb_player.pos[1])
+                    || !(area->x <= FMAP_glb_player.pos[0]) || !(FMAP_glb_player.pos[0] < area->x + area->width)
+                    || !(area->z <= FMAP_glb_player.pos[2]) || !(FMAP_glb_player.pos[2] < area->z + area->depth)) {
+                    continue;
+                }
+                cell = &area->grid[(s16)(area->unk38 * (FMAP_glb_player.pos[0] - area->x) / area->width) * area->unk3A
+                                   + (s16)(area->unk3A * (FMAP_glb_player.pos[2] - area->z) / area->depth)];
+                if (map->type == 0) {
+                    group = cell->group[zokusei - 1];
+                } else if (map->type >= 0) {
+                    if (map->type < 3) {
+                        group = cell->group[EvtGetHensu(0x1F)];
+                    }
+                }
+                if (group == -1 || FMAP_glb_encount.unk20 != count || FMAP_glb_encount.unk1C != group) {
+                    /* the reset inside the area loop goes through the two locals: with plain -1 constants the
+                       compiler keeps -1 in a saved register for the whole loop, which the original does not */
+                    noState = -1;
+                    FMAP_glb_encount.unk1B = noState;
+                    noEntry = -1;
+                    FMAP_glb_encount.unkE = noEntry;
+                    FMAP_glb_encount.unk1C = noEntry;
+                    FMAP_glb_encount.unk20 = noEntry;
+                    work->unk80 = 0;
+                    work->unk84 = 0;
+                }
+                if (group == -1 || FMAP_glb_encount.unkE != -1) {
+                    continue;
+                }
+                groups = (FmapEncGroup *)((u32)&area->grid[area->unk38 * area->unk3A] + 1 & ~1);
+                teams = (FmapEncTeam *)((u32)&groups[area->unk1A] + 1 & ~1);
+                num = 0;
+                for (i = 0; i < 8; i++) {
+                    if (groups[group].team[i] != -1) {
+                        num++;
+                    }
+                }
+                sel = ((RND_Godo0() >> 8) * 100) >> 24;
+                if (groups[group].team[8] != -1 && groups[group].team[9] != -1) {
+                    if (sel < 5) {
+                        sel = 8;
+                    } else if (sel < 7) {
+                        sel = 9;
+                    } else {
+                        sel = num * (sel - 7) / 93;
+                    }
+                } else if (groups[group].team[8] != -1) {
+                    if (sel < 5) {
+                        sel = 8;
+                    } else {
+                        sel = num * (sel - 5) / 95;
+                    }
+                } else if (groups[group].team[9] != -1) {
+                    if (sel < 2) {
+                        sel = 9;
+                    } else {
+                        sel = num * (sel - 2) / 98;
+                    }
+                } else {
+                    sel = num * sel / 100;
+                }
+                if (sel < 8) {
+                    num = sel + 1;
+                    for (i = 0; i < 8; i++) {
+                        if (groups[group].team[i] != -1) {
+                            num--;
+                            if (num <= 0) {
+                                sel = i;
+                                break;
+                            }
+                        }
+                    }
+                }
+                teamNo = groups[group].team[sel];
+                for (i = 0; i < 5; i++) {
+                    FMAP_glb_encount.unk10[i] = teams[teamNo].member[i];
+                }
+                FMAP_glb_encount.unk1C = group;
+                FMAP_glb_encount.unk1B = 1;
+                FMAP_glb_encount.unk1E = teamNo;
+                FMAP_glb_encount.unk20 = count;
+                FMAP_glb_encount.unkE = zokusei;
+                break;
+            }
+        }
+        if (count == 0) {
+            FMAP_glb_encount.unk1B = -1;
+            FMAP_glb_encount.unkE = -1;
+            FMAP_glb_encount.unk1C = -1;
+            FMAP_glb_encount.unk20 = -1;
+            work->unk80 = 0;
+            work->unk84 = 0;
+        }
+    }
+    work->unk6C += work->moveDistance;
+    if ((s16)GLB_DATA->unk22D1C > 0) {
+        work->unk74 += work->moveDistance;
+        while (work->unk74 > 1.0) {
+            work->unk74 -= 1.0;
+            if ((s16)--GLB_DATA->unk22D1C <= 0) {
+                FMAP_EncountHendou(100, 100, 0, 0);
+                GLB_DATA->unk22D20 |= 0x80;
+                break;
+            }
+        }
+    } else {
+        GLB_DATA->unk22D1C = 0;
+    }
+    if (FMAP_glb_encount.unk1B == -1) {
+        return;
+    }
+    count = 0;
+    if (!func_00532AB8(work->unk68)) {
+        map = FMAP_maddress(work->unk68);
+        for (handle = map->unk90; !func_00532AB8(handle); handle = func_00532AC0(handle)) {
+            area = func_00532A78(handle);
+            if (area->tag != 0x434E45) {
+                continue;
+            }
+            count++;
+            if (!(FMAP_glb_player.pos[1] <= area->yMax) || !(area->yMin <= FMAP_glb_player.pos[1])
+                || !(area->x <= FMAP_glb_player.pos[0]) || !(FMAP_glb_player.pos[0] < area->x + area->width)
+                || !(area->z <= FMAP_glb_player.pos[2]) || !(FMAP_glb_player.pos[2] < area->z + area->depth)) {
+                continue;
+            }
+            if (zokusei < 13) {
+                minDist = area->rate[zokusei - 1].dist * (s16)GLB_DATA->unk22D1E / 100 - 40;
+                if (minDist < 10.0f) {
+                    minDist = 10.0f;
+                }
+                maxDist = area->rate[zokusei - 1].dist * (s16)GLB_DATA->unk22D1E / 100;
+                limit = area->rate[zokusei - 1].limit;
+            } else {
+                minDist = area->rate[0].dist * (s16)GLB_DATA->unk22D1E / 100 - 40;
+                if (minDist < 10.0f) {
+                    minDist = 10.0f;
+                }
+                maxDist = area->rate[0].dist * (s16)GLB_DATA->unk22D1E / 100;
+                limit = area->rate[0].limit;
+            }
+            break;
+        }
+    }
+    if (count == 0) {
+        if (map->type == 0) {
+            minDist = 50.0f;
+            maxDist = 150.0f;
+            limit = 400;
+        } else if (map->type >= 0) {
+            if (map->type < 3) {
+                minDist = 10.0f;
+                limit = 300;
+                maxDist = 50.0f;
+            }
+        }
+    }
+    if ((s16)GLB_DATA->unk22D1C > 0) {
+        limit = limit * 100 / (s16)GLB_DATA->unk22D1A;
+    }
+    if (work->unk78 > 0) {
+        work->unk88 = work->unk78 * 100.0f / limit;
+    } else {
+        work->unk88 = 0;
+    }
+    if (maxDist < work->unk6C) {
+        work->unk70 += work->moveDistance;
+        while (work->unk70 > 10.0) {
+            work->unk70 -= 10.0;
+            steps = (u16)work->unk78 + 1;
+            work->unk78 = steps;
+            if (func_0051F650(limit) < (s16)steps) {
+                work->unk80 = 1;
+                work->unk84 = 0;
+                FMAP_glb_encount.team.unk0 = func_00522000(FMAP_glb_encount.unkE);
+                FMAP_glb_encount.team.unkC = FMAP_glb_encount.unk1B;
+                for (i = 0; i < 5; i++) {
+                    FMAP_glb_encount.team.unk2[i] = FMAP_glb_encount.unk10[i];
+                }
+                FMAP_glb_encount.unk22 = maxDist;
+                FMAP_glb_encount.unk24 = limit;
+                return;
+            }
+        }
+    }
+    if (minDist < work->unk6C && work->unk80 == 0 && FMAP_glb_encount.unk1B != -1) {
+        work->unk80 = 1;
+        work->unk84 = 1;
+        FMAP_glb_encount.team.unk0 = func_00522000(FMAP_glb_encount.unkE);
+        FMAP_glb_encount.team.unkC = FMAP_glb_encount.unk1B;
+        for (i = 0; i < 5; i++) {
+            FMAP_glb_encount.team.unk2[i] = FMAP_glb_encount.unk10[i];
+        }
+        FMAP_glb_encount.unk24 = limit;
+        FMAP_glb_encount.unk22 = maxDist;
+    }
+}
 
 /* from ovl/tmap/work/port/func_00520260.c */
 /* Returns 1 when the party's best level reaches the strongest pending enemy's level plus the signed 7-bit level offset at 0x01FFFD20. */
@@ -6892,7 +7660,18 @@ void FMAP_setNpcRoteto(FmapNpc *npc, f32 rx, f32 ry, f32 rz)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_setNpcRotetoY);
+/* from ovl/tmap/work/named/FMAP_setNpcRotetoY.c */
+void FMAP_setNpcRotetoY(FmapNpc *npc, f32 angle)
+{
+    if (npc != NULL) {
+        s32 type = npc->type;
+        if (type < 3) {
+            if (type >= 0) {
+                npc->rot[1] = angle;
+            }
+        }
+    }
+}
 
 /* from ovl/tmap/work/port/FMAP_calcNpcRotetoYV.c */
 /* Turns the NPC's y rotation a step (rate) towards a point; returns 0 once it faces it. */
@@ -6947,9 +7726,82 @@ s32 FMAP_calcNpcRotetoYR(FmapNpc *npc, f32 angle, f32 rate)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_getNpcRoteto);
+/* from ovl/tmap/work/named/FMAP_getNpcRoteto.c */
+s32 FMAP_getNpcRoteto(FmapNpc *npc, f32 *x, f32 *y, f32 *z)
+{
+    s32 type;
+    if (npc == NULL) return 0;
+    type = npc->type;
+    if (type < 3) {
+        if (type >= 0) {
+            if (x != NULL) *x = npc->rot[0];
+            if (y != NULL) *y = npc->rot[1];
+            if (z != NULL) *z = npc->rot[2];
+        }
+    }
+    return 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_getNpcRoteto2);
+/* from ovl/tmap/work/named/FMAP_getNpcRoteto2.c */
+/* Reads the NPC's rotation; when it is set to face a target (flag 2), the y angle is the one towards it. */
+s32 FMAP_getNpcRoteto2(FmapNpc *npc, f32 *rx, f32 *ry, f32 *rz)
+{
+    s32 type;
+    f32 dir[4];
+    f32 angle;
+    FmapTaskWork *work;
+    FmapNpc *other;
+
+    if (npc == NULL) {
+        return 0;
+    }
+    type = npc->type;
+    if (type < 3) {
+        if (type >= 0) {
+            if (rx != NULL) {
+                *rx = npc->rot[0];
+            }
+            if (rz != NULL) {
+                *rz = npc->rot[2];
+            }
+            if (!(npc->flags & 2)) {
+                if (ry != NULL) {
+                    *ry = npc->rot[1];
+                }
+                return 1;
+            }
+            switch (npc->linkNo) {
+            case -1:
+                dir[0] = npc->target[0] - npc->pos[0];
+                dir[1] = 0.0f;
+                dir[2] = npc->target[2] - npc->pos[2];
+                dir[3] = 1.0f;
+                angle = func_00526868(D_005849E0, dir);
+                break;
+            case -2:
+                angle = npc->target[1];
+                break;
+            default:
+                work = (FmapTaskWork *)FMAP_glb_task_info->state;
+                other = (FmapNpc *)func_00528CF0(FMAP_maddress(work->unk68)->unk88, -1, npc->linkNo, -1, -1);
+                if (other != NULL) {
+                    dir[0] = other->pos[0] - npc->pos[0];
+                    dir[1] = 0.0f;
+                    dir[2] = other->pos[2] - npc->pos[2];
+                    dir[3] = 1.0f;
+                    angle = func_00526868(D_005849E0, dir);
+                } else {
+                    angle = npc->rot[1];
+                }
+                break;
+            }
+            if (ry != NULL) {
+                *ry = angle;
+            }
+        }
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/FMAP_setNpcAnime.c */
 /* Starts an animation on the NPC and returns the one that was playing. */
@@ -7552,7 +8404,43 @@ s32 FMAP_setNpcLookAtNpc(FmapNpc *npc, s16 targetId, f32 rate)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_setNpcLookAtNpc2);
+/* from ovl/tmap/work/named/FMAP_setNpcLookAtNpc2.c */
+/* Turns the NPC towards the NPC targetId; once roughly facing it (within 45 degrees) the NPC starts following it. */
+s32 FMAP_setNpcLookAtNpc2(FmapNpc *npc, s16 targetId, f32 rate)
+{
+    FmapMapData *map;
+    FmapNpc *target;
+    f32 vec[4];
+    f32 angle;
+
+    if (npc == NULL) {
+        return 0;
+    }
+    map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    if (func_00528CF0(map->unk88, -1, -1, targetId, -1) == 0) {
+        return 0;
+    }
+    npc->turnSpeed = rate;
+    npc->linkNo = targetId;
+    npc->flags |= 0x802;
+    target = (FmapNpc *)func_00528CF0(map->unk88, -1, targetId, -1, -1);
+    if (target != NULL) {
+        vec[0] = target->pos[0] - npc->pos[0];
+        vec[1] = 0.0f;
+        vec[2] = target->pos[2] - npc->pos[2];
+        vec[3] = 1.0f;
+        angle = func_00526990(npc->rot[1], func_00526868(D_005849E0, vec));
+        if (angle > -0.7853981633974483 && angle < 0.7853981633974483) {
+            npc->flags &= ~2;
+            FMAP_setNpcFollowOnNpc(npc, targetId);
+            return 1;
+        }
+        if (angle > -0.017453292519943295 && angle < 0.017453292519943295) {
+            npc->flags &= ~2;
+        }
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/FMAP_setNpcLookAtPos.c */
 /* Starts turning the NPC towards the point (x, y, z) at the given rate. */
@@ -8906,7 +9794,179 @@ s32 func_0052D2A0(FmapAnimBlend *anim, s32 id, s32 mode, f32 speed, f32 blendTim
     return anim->cur;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0052D4F0);
+/* from ovl/tmap/work/bmap_port/func_0052D4F0.c */
+/* Handles one chunk of a loaded field-map file by its tag (MDL, HIT, NPC, MOV, ENC, FGM, DGM, LFD, NAC, FAC): copies it to its buffer and links it into the current map. */
+void func_0052D4F0(u8 *data, s32 size, s16 mapNo, s16 newId)
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    u8 *block;
+    FmapModelObj *mdl;
+    FmapNpcBlock *npcs;
+    FmapNpcEntry *entry;
+    s32 copySize;
+    s32 i;
+    s16 handle;
+    s16 id;
+    s32 index;
+    s32 npc;
+    s32 result;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    map = FMAP_maddress(work->unk68);
+    if (func_0051E320(data, "MDL")) {
+        copySize = 0x84;
+    } else if (func_0051E320(data, "FGM")) {
+        copySize = 0;
+    } else if (func_0051E320(data, "DGM")) {
+        copySize = 0;
+    } else if (func_0051E320(data, "NAC")) {
+        block = D_006205A0;
+        for (i = 0; i < size - sizeof(u32); i += sizeof(u32)) {
+            *(u32 *)(block + i) = *(u32 *)(data + i);
+        }
+        for (; i < size; i++) {
+            block[i] = data[i];
+        }
+        copySize = 0;
+    } else if (func_0051E320(data, "FAC")) {
+        block = D_00627DA0;
+        for (i = 0; i < size - sizeof(u32); i += sizeof(u32)) {
+            *(u32 *)(block + i) = *(u32 *)(data + i);
+        }
+        for (; i < size; i++) {
+            block[i] = data[i];
+        }
+        copySize = 0;
+    } else {
+        copySize = size;
+    }
+    if (copySize > 0) {
+        handle = func_00532670(copySize, -1);
+        block = (u8 *)FMAP_maddress(handle);
+        for (i = 0; i < copySize - sizeof(u32); i += sizeof(u32)) {
+            *(u32 *)(block + i) = *(u32 *)(data + i);
+        }
+        for (; i < copySize; i++) {
+            block[i] = data[i];
+        }
+    }
+    if (func_0051E320(data, "HIT")) {
+        func_00532AE0(&map->hitList, handle);
+        ((FmapBlockHead *)block)->cond[2] = mapNo;
+    } else if (func_0051E320(data, "MDL")) {
+        mdl = (FmapModelObj *)block;
+        mdl->cond[2] = mapNo;
+        if (newId != -1) {
+            if (mdl->animeInit == (mdl->animNo & 0x7FFF)) {
+                mdl->animeInit = newId;
+            }
+            mdl->texNo = newId;
+            mdl->cond[1] = newId | (mdl->cond[1] & 0x8000);
+            mdl->cond[0] = newId;
+            mdl->id = newId;
+            mdl->animNo = newId | (mdl->animNo & 0x8000);
+        }
+        func_0052AED8(mdl, data);
+        func_00532AE0(&map->mdlList, handle);
+        result = FMAP_ChkID(mdl->id);
+        switch (result) {
+        case 3:
+            id = mdl->id;
+            index = id - 2000;
+            if (index < 0x100) {
+                result = EvtGetHairetsu(0x60, index);
+            } else if (index < 0x200) {
+                result = EvtGetHairetsu(0x61, id - 0x8D0);
+            } else {
+                result = EvtGetHairetsu(0x62, id - 0x9D0);
+            }
+            if (result == 1) {
+                npc = func_00528CF0(map->unk88, -1, mdl->id, -1, -1);
+                if (npc != 0) {
+                    func_0052D2A0((FmapAnimBlend *)(npc + 0x54), mdl->id, 1, 1000.0f, 0.0f);
+                } else {
+                    func_0052D2A0((FmapAnimBlend *)&mdl->animWork, mdl->id, 1, 1000.0f, 0.0f);
+                }
+            }
+            break;
+        case 5:
+            break;
+        case 6:
+            mdl->cond[0] = 0;
+            mdl->cond[1] = 0x8000;
+            break;
+        }
+    } else if (func_0051E320(data, "NPC")) {
+        npcs = (FmapNpcBlock *)block;
+        func_00532AE0(&map->unk88, handle);
+        entry = npcs->entry;
+        npcs->cond[2] = mapNo;
+        for (i = 0; i < npcs->entryNum; i++) {
+            entry->face1 = -1;
+            if (map->type == 0) {
+                if (entry->pos[0] > D_0062A5A0) {
+                    do {
+                        entry->pos[0] -= D_0062A5A0;
+                    } while (D_0062A5A0 < entry->pos[0]);
+                }
+                while (entry->pos[0] < 0.0) {
+                    entry->pos[0] += D_0062A5A0;
+                }
+                while (D_0062A5A0 < entry->pos[2]) {
+                    entry->pos[2] -= D_0062A5A0;
+                }
+                while (entry->pos[2] < 0.0) {
+                    entry->pos[2] += D_0062A5A0;
+                }
+            }
+            switch (entry->type) {
+            case 0:
+            case 1:
+            case 2:
+                if ((work->flags & 0x80) && func_00537370(entry->id, FMAP_glb_player.unk4) == 0) {
+                    entry->cond = 0;
+                    entry->flags = 0x8000;
+                    entry->id = -1;
+                    entry->msNo = -1;
+                }
+                break;
+            }
+            switch (entry->type) {
+            case 0:
+            case 1:
+            case 2:
+                entry = (FmapNpcEntry *)((u8 *)entry + 0xAC);
+                break;
+            case 3:
+                entry = (FmapNpcEntry *)((u8 *)entry + 8);
+                break;
+            }
+        }
+    } else if (func_0051E320(data, "MOV")) {
+        func_00532AE0(&map->unk8C, handle);
+        ((FmapBlockHead *)block)->cond[2] = mapNo;
+    } else if (func_0051E320(data, "ENC")) {
+        func_00532AE0(&map->unk90, handle);
+        ((FmapEncBlock *)block)->mapNo = mapNo;
+    } else if (func_0051E320(data, "FGM")) {
+        if (!(FMAP_glb_player.unk0 & 1)) {
+            ((void (*)(u8 *data))func_0) /* GM_SetFGMap */(data);
+            work->unkF4 = 1;
+        }
+    } else if (func_0051E320(data, "DGM")) {
+        if (!(FMAP_glb_player.unk0 & 1)) {
+            ((void (*)(f32 *src, s32 mapId))func_0) /* GM_SetDGMap */((f32 *)data, *(u16 *)0x01FFF57A);
+            work->unkF4 = 2;
+        }
+    } else if (func_0051E320(data, "LFD")) {
+        if (!(FMAP_glb_player.unk0 & 1)) {
+            ESEF_LFilterMakeChunk(data);
+        }
+    } else if (func_0051E320(data, "NAC")) {
+    } else if (func_0051E320(data, "FAC")) {
+    }
+}
 
 /* from ovl/tmap/work/port/func_0052DBA0.c */
 /* Finds the first run of `num` free split-model slots (from slot 6 on); returns its first slot or -1. */
@@ -8930,7 +9990,149 @@ s16 func_0052DBA0(s16 num)
     return -1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0052DC80);
+/* from ovl/tmap/work/bmap_port/func_0052DC80.c */
+/* Steps split-load slot `slot`: reads its file into memory and hands the pieces over, then sets up its MS model and eye model. */
+void func_0052DC80(FmapBunkatsu *slot)
+{
+    FmapTaskWork *work;
+    FmapBunkatsuFile *file;
+    FmapCustomMs *cms;
+    B3dModel *model;
+    B3dModelParam *param;
+    s32 readId;
+    s32 count;
+    s32 i;
+    s32 start;
+    s32 size;
+    s16 eye;
+    s32 handle;
+    u8 *data;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+next:
+    switch (slot->state) {
+    case 0:
+    case 4:
+        return;
+    case 1:
+        if (slot->fileNo == -1) {
+            if (slot->msSlot == slot->fileNo) {
+                slot->state = 0;
+                return;
+            }
+            slot->state = 6;
+            goto next;
+        }
+        if (func_005336E8(slot->fileNo)) {
+            return;
+        }
+        if (FIFO_CheckID(DISC_GetFifoId(slot->fileNo), 0) != 1) {
+            readId = FMAP_DISC_RegistReadFile(slot->fileNo, 4, 0xFFFFFFFF);
+            if (readId < 0) {
+                if (readId >= -2) {
+                    return;
+                }
+            }
+            slot->readId = readId;
+            slot->state = 2;
+            goto next;
+        }
+        FIFO_CloseMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        FIFO_LockMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        slot->index = 0;
+        slot->state = 3;
+        goto next;
+    case 2:
+        if (DISC_ReadEndChk(slot->readId) != 1) {
+            return;
+        }
+        FIFO_LockMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        slot->index = 0;
+        slot->state = 3;
+        /* fallthrough */
+    case 3:
+        file = FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        count = file->count;
+        FMAP_maddress(work->unk68);
+        for (i = slot->index; i < count; i++) {
+            start = *(file->ofs + i);
+            data = (u8 *)file + start;
+            if (i != count - 1) {
+                size = *(file->ofs + 1 + i) - start;
+            } else {
+                size = file->size - start;
+            }
+            if (work->state == 9 && work->unk108 != 0 && work->unk108 + size > 0x20000) {
+                slot->index = i;
+                i = -1;
+                break;
+            }
+            func_0052D4F0(data, size, slot->group, slot->unk4);
+            work->unk108 += size;
+        }
+        if (i == -1) {
+            return;
+        }
+        FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        slot->state = 4;
+        return;
+    case 6:
+        if (!waitMsModel(slot->msSlot)) {
+            return;
+        }
+        slot->model = cutMsModel(slot->msSlot);
+        ((B3dModelParam *)B3D_GetModel(slot->model))->flags &= ~1;
+        FMAP_glb_customMsModel[slot->msSlot] = FMAP_glb_gBornModel;
+        cms = &FMAP_glb_customMsModel[slot->msSlot];
+        cms->group = slot->group;
+        cms->msNo = slot->msNo;
+        cms->model = slot->model;
+        cms->eyeModel = -1;
+        cms->anim = -1;
+        cms->nextAnim = -1;
+        func_00532AE0(&FMAP_maddress(work->unk68)->mdlList, (s32)cms);
+        if (cms->msNo >= 0x446 && cms->msNo <= 0x44B) {
+            FMAP_setEyeLightModel(cms->msNo, 0);
+        } else {
+            FMAP_setEyeLightModel(cms->msNo, 1);
+        }
+        slot->state = 8;
+        /* fallthrough */
+    case 8:
+        cms = &FMAP_glb_customMsModel[slot->msSlot];
+        eye = cms->eyeModel;
+        if (eye != -1) {
+            return;
+        }
+        handle = FMAP_MlHandleSerch(0x3015);
+        if (handle == eye) {
+            return;
+        }
+        cms->eyeModel = func_00531C70(handle, -1);
+        if (cms->msNo >= 0x2EE && cms->msNo <= 0x3FC) {
+            cms->eyeLight = eye;
+            cms->eyeScale = 0.1f;
+        } else {
+            cms->eyeLight = -0x7FFF;
+            cms->eyeScale = 0.1f;
+        }
+        model = B3D_GetModel(cms->eyeModel & 0x7FFF);
+        param = (B3dModelParam *)model;
+        param->world = work->unk58[0];
+        param->flags = 0;
+        param->animHn[0] = -1;
+        param->animHn[1] = -1;
+        param->animParam[0] = 0.0f;
+        param->animParam[1] = 0.0f;
+        param->animParam[2] = 0.0f;
+        param->animParam[3] = 1.0f;
+        model->matrix->pos.y = -999999.0f;
+        return;
+    default:
+        return;
+    }
+}
 
 /* from ovl/tmap/work/port/func_0052E178.c */
 /* Resets the split-load byte counter and steps every split-load slot once. */
@@ -8965,7 +10167,137 @@ void func_0052E228(s16 no, s16 msNo)
     func_0052E258(no, -1, msNo, -1);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0052E258);
+/* from ovl/tmap/work/bmap_port/func_0052E258.c */
+/* Releases what split-load slot `no` holds (file, objects of its group, MS model) and sets it up for file `fileNo` / MS `msNo`. */
+void func_0052E258(s16 no, s32 fileNo, s16 msNo, s16 arg3)
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    FmapBunkatsu *slot;
+    FmapGroupObj *obj;
+    FmapCustomMs *cms;
+    B3dModelParam *model;
+    s32 handle;
+    s16 i;
+    s16 flags;
+    s32 ms;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    map = FMAP_maddress(work->unk68);
+    slot = &FMAP_glb_bunkatsu[no];
+    switch (slot->state) {
+    case 2:
+        if (DISC_ReadEndChk(slot->readId) != 1) {
+            FMAP_DISC_ReadCancel(slot->readId, slot->fileNo);
+        } else {
+            FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        }
+        slot->state = 1;
+        break;
+    case 3:
+        FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        /* fallthrough */
+    case 4:
+        for (handle = map->hitList; !func_00532AB8(handle); ) {
+            obj = func_00532A78(handle);
+            handle = func_00532AC0(handle);
+            if (obj->group == slot->group) {
+                func_00532B48(&map->hitList, (s32)obj);
+                func_00532770((s32)obj);
+            }
+        }
+        for (handle = map->unk8C; !func_00532AB8(handle); ) {
+            obj = func_00532A78(handle);
+            handle = func_00532AC0(handle);
+            if (obj->group == slot->group) {
+                func_00532B48(&map->unk8C, (s32)obj);
+                func_00532770((s32)obj);
+            }
+        }
+        for (handle = map->mdlList; !func_00532AB8(handle); ) {
+            obj = func_00532A78(handle);
+            handle = func_00532AC0(handle);
+            if (obj->group == slot->group) {
+                func_00532B48(&map->mdlList, (s32)obj);
+                func_0052CA10((FmapModelObj *)obj);
+                func_00532770((s32)obj);
+            }
+        }
+        for (handle = map->unk88; !func_00532AB8(handle); ) {
+            obj = func_00532A78(handle);
+            handle = func_00532AC0(handle);
+            if (obj->group == slot->group) {
+                func_00532B48(&map->unk88, (s32)obj);
+                FMAP_NpcDelete((FmapNpcBlock *)obj);
+                func_00532770((s32)obj);
+            }
+        }
+        for (handle = map->unk90; !func_00532AB8(handle); ) {
+            obj = func_00532A78(handle);
+            handle = func_00532AC0(handle);
+            if (obj->encGroup == slot->group) {
+                func_00532B48(&map->unk90, (s32)obj);
+                func_00532770((s32)obj);
+            }
+        }
+        /* fallthrough */
+    case 0:
+        slot->state = 1;
+        break;
+    case 8:
+        model = (B3dModelParam *)B3D_GetModel(slot->model);
+        model->flags &= ~3;
+        model->animHn[0] = -1;
+        model->animHn[1] = -1;
+        model->animParam[0] = 0.0f;
+        model->animParam[1] = 0.0f;
+        model->animParam[2] = 0.0f;
+        model->animParam[3] = 0.0f;
+        LDMS_SceneSetModel(slot->model, -1);
+        if (slot->model != 1) {
+            if (slot->model > 0) {
+                if (slot->model < 4) {
+                    FMAP_LDMS_RemoveModel(slot->model);
+                }
+            }
+        }
+        cms = &FMAP_glb_customMsModel[slot->msSlot];
+        if (cms->eyeModel != -1) {
+            func_00531DA0(cms->eyeModel & 0x7FFF);
+            cms->eyeModel = -1;
+        }
+        func_00532B48(&FMAP_maddress(work->unk68)->mdlList, (s32)&FMAP_glb_customMsModel[slot->msSlot]);
+        FMAP_glb_customMsModel[slot->msSlot].used = 0;
+        FMAP_glb_customMsModel[slot->msSlot].msNo = -1;
+        FMAP_glb_customMsEye[slot->msSlot] = -1;
+        slot->state = 1;
+        FMAP_glb_customMsModel[slot->msSlot].model = -1;
+        break;
+    }
+    slot->fileNo = fileNo;
+    slot->unk4 = arg3;
+    if (msNo != -1) {
+        for (i = 0; i < 3 && FMAP_glb_customMsModel[i].used; i++) {
+        }
+        if ((u16)(msNo - 0x40C) <= 10) {
+            flags = 0x27;
+        } else if ((u16)(msNo - 0x446) <= 5) {
+            flags = 0x17;
+        } else {
+            flags = 7;
+        }
+        ms = openMsModel2(i, msNo, work->unk58[0], flags);
+        slot->msNo = msNo;
+        slot->msSlot = ms;
+        FMAP_glb_customMsModel[(s8)ms].used = 0x4D;
+    } else {
+        slot->msSlot = msNo;
+    }
+    if (slot->fileNo == -1 && slot->msSlot == -1) {
+        slot->state = 0;
+    }
+}
 
 /* from ovl/tmap/work/port/func_0052E720.c */
 /* Releases split-load slots 63 down to 0 (mode 0) or down to 1 (mode 1). */
@@ -9576,7 +10908,337 @@ void func_0052F9C0(void)
     B3D_SetMatrixLookAt(camera->matrix, &target, &D_0058B070);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00530080);
+/* from ovl/tmap/work/bmap_port/func_00530080.c */
+/* Field map main task: loads the map file, places the player and objects, runs the map each frame
+ * and tears everything down when the map is left. */
+void func_00530080(Task *task)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    FmapMapData *map = FMAP_maddress(work->unk68);
+    FmapStartPoint *start;
+    FmapGatePoint *gate;
+    FmapMsObj *obj;
+    B3dLightSlot *light;
+    u8 *src;
+    u8 *dst;
+    s32 size;
+    s16 readId;
+    s16 i;
+    f32 angleY;
+    f32 groundY;
+    f32 rotMatrix[4][4];
+
+    D_0058519E = 0;
+    func_00524948();
+again:
+    switch (work->state) {
+    case 1:
+        func_0052E810();
+        work->state = 2;
+        work->unk2 = FMAP_glb_map2fileId[(s16)D_005851A4];
+        work->unkF4 = 0;
+        FMAP_glb_camera.target = -1;
+        FMAP_glb_camera.mode = 0;
+        FMAP_glb_camera.speed = 1.0f;
+        FMAP_glb_camera.angle = 0;
+        FMAP_glb_camera.blend = 0.0f;
+        FMAP_glb_camera.moved = 0;
+        EvtSetHensu(0x1F, 0);
+        goto again;
+    case 2:
+        if (func_00533820() == 0) {
+            return;
+        }
+        readId = ((s32 (*)(u16, u8, u32))FMAP_DISC_RegistReadFile)(work->unk2, 4, 0xFFFFFFFF);
+        if (readId < 0) {
+            if (readId >= -2) {
+                return;
+            }
+        }
+        work->unk4 = readId;
+        work->state = 3;
+        goto again;
+    case 3:
+        if (DISC_ReadEndChk(work->unk4) != 1) {
+            break;
+        }
+        FIFO_LockMemory(FIFO_GetHandle(DISC_GetFifoId(work->unk2)));
+        work->state = 4;
+        goto again;
+    case 4:
+        work->moveDistance = 0.0f;
+        map = FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(work->unk2)));
+        D_0062A5A0 = map->cellW * map->width;
+        D_0062A5A4 = map->cellH * map->height;
+        D_0062A5A8 = D_0062A5A0 * 0.5f;
+        D_0062A5AC = D_0062A5A4 * 0.5f;
+        size = map->dataSize;
+        src = (u8 *)map;
+        work->unk68 = func_00532670(size, work->unk6);
+        dst = (u8 *)FMAP_maddress(work->unk68);
+        for (i = 0; i < size; i++) {
+            *dst++ = *src++;
+        }
+        map = FMAP_maddress(work->unk68);
+        FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(work->unk2)));
+        FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(work->unk2)));
+        func_005311D0();
+        FMAP_effect_init();
+        for (i = 0; i < 4; i++) {
+            FMAP_glb_MapBuff[i] = -1;
+        }
+        light = B3D_GetLight(work->unk5C[0]);
+        light->unk8 = work->unk58[0];
+        B3D_QuatConvertToMatrix((B3dMatrix *)light->unk14, map->quat[0], map->quat[1], map->quat[2], map->quat[3]);
+        B3D_MatrixUpdate((B3dMatrix *)light->unk14);
+        func_00533898();
+        if (FMAP_glb_player.unk6 != -1) {
+            start = (FmapStartPoint *)((s32)&map->grid[map->width * map->height] + 3 & ~3U);
+            for (i = 0; i < map->objNum; i++, start++) {
+                if (FMAP_glb_player.unk6 == -2 || start->id == FMAP_glb_player.unk6) {
+                    if (!(start->flags & 1)) {
+                        /* both branches are the same in the original */
+                        if (start->flags & 4) {
+                            FMAP_glb_player.rot[0] = start->rot[0];
+                            FMAP_glb_player.rot[1] = start->rot[1];
+                        } else {
+                            FMAP_glb_player.rot[0] = start->rot[0];
+                            FMAP_glb_player.rot[1] = start->rot[1];
+                        }
+                        FMAP_glb_player.rot[2] = start->rot[2];
+                    }
+                    if (!(start->flags & 2)) {
+                        FMAP_glb_player.pos[0] = start->pos[0];
+                        FMAP_glb_player.pos[1] = start->pos[1];
+                        FMAP_glb_player.pos[2] = start->pos[2];
+                    }
+                    break;
+                }
+            }
+            if (i >= map->objNum) {
+                FMAP_glb_player.pos[0] = FMAP_glb_player.pos[1] = FMAP_glb_player.pos[2] = FMAP_glb_player.rot[0] = FMAP_glb_player.rot[1] = FMAP_glb_player.rot[2] = 0.0f;
+            }
+        }
+        switch (map->type) {
+        case 0:
+            FMAP_glb_player.stickLatch = 0;
+            switch (GLB_DATA->unkB8F) {
+            case 0:
+                FMAP_CreateObj(0x44C);
+                FMAP_glb_player.unk10 = 0x44C;
+                break;
+            case 1:
+            case 2:
+                FMAP_CreateObj(0x44C);
+                FMAP_glb_player.unk10 = 0x44C;
+                FMAP_CreateObj(func_005368E0());
+                obj = (FmapMsObj *)func_00528CF0(map->unk88, -1, func_005368E0(), -1, -1);
+                if (obj != NULL) {
+                    obj->pos[0] = SL_FIELD_POS->playerPos[0];
+                    obj->pos[1] = SL_FIELD_POS->playerPos[1];
+                    obj->pos[2] = SL_FIELD_POS->playerPos[2];
+                    obj->rot[0] = SL_FIELD_POS->playerRot[0];
+                    obj->rot[1] = SL_FIELD_POS->playerRot[1];
+                    obj->rot[2] = SL_FIELD_POS->playerRot[2];
+                }
+                FMAP_glb_player.movementState = 4;
+                break;
+            case 0x81:
+            case 0x82:
+                FMAP_glb_player.unk10 = func_005368E0();
+                FMAP_CreateObj(func_005368E0());
+                obj = (FmapMsObj *)func_00528CF0(map->unk88, -1, func_005368E0(), -1, -1);
+                if (obj != NULL) {
+                    obj->pos[0] = SL_FIELD_POS->playerPos[0];
+                    obj->pos[1] = SL_FIELD_POS->playerPos[1];
+                    obj->pos[2] = SL_FIELD_POS->playerPos[2];
+                    obj->rot[0] = SL_FIELD_POS->playerRot[0];
+                    obj->rot[1] = SL_FIELD_POS->playerRot[1];
+                    obj->rot[2] = SL_FIELD_POS->playerRot[2];
+                }
+                FMAP_glb_player.pos[0] = SL_FIELD_POS->playerPos[0];
+                FMAP_glb_player.pos[1] = SL_FIELD_POS->playerPos[1];
+                FMAP_glb_player.pos[2] = SL_FIELD_POS->playerPos[2];
+                FMAP_glb_player.rot[0] = SL_FIELD_POS->playerRot[0];
+                FMAP_glb_player.rot[1] = SL_FIELD_POS->playerRot[1];
+                FMAP_glb_player.rot[2] = SL_FIELD_POS->playerRot[2];
+                FMAP_glb_player.movementState = 2;
+                break;
+            }
+            break;
+        case 1:
+            FMAP_glb_player.unk10 = 1;
+            break;
+        case 2:
+            FMAP_glb_player.unk10 = 0x44C;
+            break;
+        }
+        work->state = 5;
+    case 5:
+        if (func_00533820() == 0) {
+            break;
+        }
+        if (map->unkA4 > 0) {
+            func_0052E200(0, map->unkA4 + 0x43CB);
+        }
+        if (map->unkA6 > 0) {
+            func_0052E200(1, map->unkA6 + 0x43CB);
+        }
+        work->state = 6;
+    case 6:
+        work->flags |= 0x80;
+        func_0052E178();
+        work->flags &= 0x7F;
+        if (func_0052E7A0() == 0) {
+            break;
+        }
+        func_00528A18(1);
+        if (FMAP_glb_player.unk6 >= 0) {
+            gate = func_00528E38(map->unk88, FMAP_glb_player.unk6, -1);
+            if (gate != NULL) {
+                FMAP_glb_player.pos[0] = gate->pos[0];
+                FMAP_glb_player.pos[1] = gate->pos[1];
+                FMAP_glb_player.pos[2] = gate->pos[2];
+                FMAP_glb_player.rot[0] = gate->rotX;
+                FMAP_glb_player.rot[1] = gate->rotY;
+                FMAP_glb_player.rot[2] = gate->rotZ;
+                obj = (FmapMsObj *)func_00528CF0(map->unk88, -1, FMAP_glb_player.unk10, -1, -1);
+                if (obj != NULL) {
+                    obj->pos[0] = gate->pos[0];
+                    obj->pos[1] = gate->pos[1];
+                    obj->pos[2] = gate->pos[2];
+                    obj->rot[0] = gate->rotX;
+                    obj->rot[1] = gate->rotY;
+                    obj->rot[2] = gate->rotZ;
+                }
+            }
+        }
+        for (i = 0; i < D_0058519C; i++) {
+            FMAP_CreateObj(D_0062A5B0[i]);
+            D_0062A5B0[i] = -1;
+        }
+        D_0058519C = 0;
+        func_00537550();
+        if (FMAP_glb_player.stickLatch == 1) {
+            angleY = FMAP_glb_player.rot[1] - FMAP_glb_player.unk40;
+            while (angleY > 3.141592653589793) {
+                angleY -= 6.283185307179586;
+            }
+            while (angleY < -3.141592653589793) {
+                angleY += 6.283185307179586;
+            }
+            sceVu0UnitMatrix(rotMatrix);
+            sceVu0RotMatrixY(rotMatrix, rotMatrix, angleY);
+            sceVu0MulMatrix(D_00654C30, D_00654C30, rotMatrix);
+        }
+        work->state = 7;
+        break;
+    case 7:
+        /* called without a prototype in the original: the map handle is passed as a full word */
+        ((void (*)(s32))func_0052E848)(work->unk68);
+        func_0052E178();
+        func_00528A18(1);
+        func_00525D50(1);
+        ((void (*)(s32))func_0052ECD8)(1);
+        func_0052C860();
+        func_0052C7E8();
+        func_005378F8();
+        FMAP_effect_task();
+        if (map->type == 0) {
+            switch (GLB_DATA->unkB8F) {
+            case 0x81:
+            case 0x82:
+                if (func_00520700(D_005851C0, 0, &groundY, 4) != 0) {
+                    D_005851C0[1] = groundY;
+                }
+                break;
+            }
+        }
+        if (func_0052E7A0() == 0 || MEFFECT_SozaiGetStat(-1) == 0 || SNDDRV_ReadAdxDataEndChk() == 0) {
+            break;
+        }
+        if (FMAP_glb_player.unk6 != -1) {
+            switch (FMAP_maddress(work->unk68)->type) {
+            case 0:
+            case 2:
+                func_005298A8(FMAP_glb_player.unk6, 0x44C);
+                break;
+            case 1:
+                func_005298A8(FMAP_glb_player.unk6, 1);
+                break;
+            }
+        }
+        work->flags |= 1;
+        func_005222A0();
+        func_0052A218(-1);
+        ((void (*)(s32))func_005299D8)(1);
+        work->state = 9;
+        break;
+    case 9:
+        if (work->flags & 4) {
+            work->flags &= ~4;
+            work->state = 10;
+            goto again;
+        }
+        func_00522678();
+        work->unkC = sys_pad[0];
+        work->unk10 = sys_padTrig[0];
+        ((void (*)(s32))func_0052E848)(work->unk68);
+        func_0052E178();
+        if (work->flags & 1) {
+            func_00528A18(1);
+            ((void (*)(s32))func_005299D8)(1);
+            func_00525D50(1);
+            ((void (*)(s32))func_0052ECD8)(1);
+            func_005226E8(1);
+        } else {
+            func_00528A18(0);
+            ((void (*)(s32))func_005299D8)(0);
+            func_00525D50(0);
+            ((void (*)(s32))func_0052ECD8)(0);
+            func_005226E8(0);
+            func_0051F6F8(0, 0);
+        }
+        func_0052C860();
+        func_0052C7E8();
+        func_005378F8();
+        FMAP_effect_task();
+        break;
+    case 10:
+        FMAP_glb_player.stickLatch = 1;
+        FMAP_glb_player.unk40 = FMAP_glb_player.rot[1];
+        work->state = 11;
+    case 11:
+        FMAP_effect_close();
+        func_0052E720(0);
+        func_00533660();
+        if (work->unkF4 == 1) {
+            ((void (*)(void))func_0) /* GM_EndFGMap */();
+        } else if (work->unkF4 == 2) {
+            ((void (*)(void))func_0) /* GM_EndDGMap */();
+        }
+        work->state = 12;
+        SNDDRV_AllStopADXSE();
+    case 12:
+        func_0052E178();
+        if (func_0052C860() == 0 && func_0052E7A0() != 0 && FMAP_DISC_ReadCancelIsEnd() != 0
+            && func_00533820() != 0 && MEFFECT_GetStat() == 0 && SNDDRV_EndChkAllStopADXSE() != 0) {
+            func_005319E8();
+            func_00532770(work->unk6);
+            func_00532668();
+            SNDDRV_DelAdxData_All();
+            work->state = 0xFF;
+            SYS_DelTask(FMAP_glb_task_info);
+            FMAP_glb_task_info = NULL;
+            return;
+        }
+        break;
+    case 0:
+    case 8:
+        break;
+    }
+    func_00532898();
+}
 
 /* from ovl/tmap/work/port/func_00530CC8.c */
 /* Evaluates a map condition (flag id in cond[0], bit 15 = negate; cond[1] bit 15 = never): 1 if it holds. */
@@ -9716,7 +11378,25 @@ s16 FMAP_TxHandleSerch(s16 tex)
     return -1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_MlHandleSerch);
+/* from ovl/tmap/work/named/FMAP_MlHandleSerch.c */
+/* Returns the handle of the current map's model object whose id is tex, or -1. */
+s32 FMAP_MlHandleSerch(s16 tex)
+{
+    s32 list;
+    FmapModelObj *obj;
+
+    if (tex == -1) {
+        return -1;
+    }
+    list = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68)->mdlList;
+    for (; func_00532AB8(list) == 0; list = func_00532AC0(list)) {
+        obj = func_00532A78(list);
+        if (obj->id == tex) {
+            return obj->handle;
+        }
+    }
+    return -1;
+}
 
 /* from ovl/tmap/work/port/FMAP_getModelTaikei.c */
 /* Returns the body type (taikei) of model id, or -1 when the id is not a plain model id. */
@@ -10096,7 +11776,14 @@ s32 func_00532008(B3dChunkHeader *data, s32 handle)
     return B3D_SetTextureDictionary(data, handle + 0x42);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00532138);
+/* from ovl/tmap/work/near/func_00532138.c */
+s32 func_00532138(s32 handle)
+{
+    handle -= 0x42;
+    D_0062A648[(s16)(handle / 8)] &= ~(1 << (handle - handle / 8 * 8));
+    D_00585090[handle]--;
+    return B3D_DelTextureDictionary(handle + 0x42);
+}
 
 /* from ovl/tmap/work/port/FMAP_B3D_SetAnimation.c */
 /* Registers an animation under a free (or the given) handle from the 0x17.. pool. */
@@ -11537,7 +13224,30 @@ void FMAP_setLocateModelXYZ(s16 id, f32 x, f32 y, f32 z)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_setRotetoModelXYZ);
+/* from ovl/tmap/work/named/FMAP_setRotetoModelXYZ.c */
+/* Rotates NPC/model `id` of the current field map to angles (x, y, z). */
+void FMAP_setRotetoModelXYZ(s16 id, f32 x, f32 y, f32 z)
+{
+    FmapMapData *map;
+    FmapNpc *npc;
+    FmapModelObj *mdl;
+
+    map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    npc = (FmapNpc *)func_00528CF0(map->unk88, -1, id, -1, -1);
+    if (npc != NULL) {
+        npc->rot[0] = x;
+        npc->rot[1] = y;
+        npc->rot[2] = z;
+        npc->flags |= 0xA00;
+    }
+    mdl = (FmapModelObj *)FMAP_MdlSerch(map->mdlList, -1, id, -1);
+    if (mdl != NULL) {
+        mdl->rot[0] = x;
+        mdl->rot[1] = y;
+        mdl->rot[2] = z;
+        func_0052B548(mdl, 1);
+    }
+}
 
 /* from ovl/tmap/work/port/FMAP_setRotetoModelQut.c */
 /* Sets the rotation of NPC/model `id` of the current field map from the quaternion (qx, qy, qz, qw). */
@@ -11916,7 +13626,36 @@ void FMAP_setWalkModel(s16 model, s16 gate)
     npc->flags |= 0x300;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_setRunModel);
+/* from ovl/tmap/work/named/FMAP_setRunModel.c */
+/* Makes NPC `model` run to gate point `gate` at the running speed of its area. */
+void FMAP_setRunModel(s16 model, s16 gate)
+{
+    FmapMapData *map;
+    FmapNpc *npc;
+    FmapGatePoint *point;
+    f32 speed;
+
+    map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    npc = (FmapNpc *)func_00528CF0(map->unk88, -1, model, -1, -1);
+    if (npc == NULL) {
+        return;
+    }
+    point = func_00528E38(map->unk88, gate, -1);
+    if (point == NULL) {
+        return;
+    }
+    switch (FMAP_ChkID(model)) {
+    case 0:
+        speed = 0.180000007f;
+        break;
+    case 1:
+    case 10:
+        speed = 1.48114276f;
+        break;
+    }
+    FMAP_setNpcMoveXZ(npc, point->pos[0], point->pos[2], speed);
+    npc->flags |= 0x300;
+}
 
 /* from ovl/tmap/work/port/FMAP_setFlyModel.c */
 /* Makes NPC `model` (-1 = the player's model) fly to gate point `gate` (or entrance `gate`) at its area's flying speed. */
@@ -12006,7 +13745,17 @@ void FMAP_setFlyModel4(s16 model, f32 x, f32 z)
     npc->flags |= 0x300;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_statMoveModel);
+/* from ovl/tmap/work/named/FMAP_statMoveModel.c */
+s32 FMAP_statMoveModel(s16 model)
+{
+    FmapNpc *npc;
+
+    npc = (FmapNpc *)func_00528CF0(FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68)->unk88, -1, model, -1, -1);
+    if (npc != NULL) {
+        return FMAP_chkNpcMoveIsEnd(npc) == 0;
+    }
+    return 0;
+}
 
 /* from ovl/tmap/work/port/FMAP_setFaceModel.c */
 /* Sets the face of NPC `model` to face number `face` (stored relative to 0x1324). */
@@ -12487,7 +14236,30 @@ s32 FMAP_IventStatToujyo(s16 msNo)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", FMAP_IventSetRiriku);
+/* from ovl/tmap/work/named/FMAP_IventSetRiriku.c */
+void FMAP_IventSetRiriku(s16 msNo)
+{
+    FmapNpc *npc;
+
+    if (msNo == -1) {
+        msNo = func_005368E0();
+    }
+    switch (GLB_DATA->unkB8F) {
+    case 0x81:
+    case 0x82:
+        D_005851A2 = 1;
+        break;
+    case 0:
+    case 1:
+    case 2:
+    default:
+        npc = (FmapNpc *)func_00528CF0(FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68)->unk88, -1, msNo, -1, -1);
+        if (npc != NULL) {
+            npc->flags |= 0xa40;
+        }
+        break;
+    }
+}
 
 /* from ovl/tmap/work/port/FMAP_IventStatRiriku.c */
 /* Returns 1 once the take-off of ship `msNo` (default: the current ship) has finished. */
@@ -13048,7 +14820,158 @@ void func_00537EE8(void)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00538090);
+/* from ovl/tmap/work/bmap_port/func_00538090.c */
+/* Per-frame water animation: scrolls the water textures, keeps the water planes centred on the camera's 105-unit cell, and cycles the wave textures wt100j17..26. */
+void func_00538090(void)
+{
+    FmapMapData *map;
+    FmapMdlObj *mdl;
+    FmapMdlObj *next;
+    FmapCamera *cam;
+    s16 cellX;
+    s16 cellZ;
+    f32 posX;
+    f32 posZ;
+    register f32 u __asm__("$f12");
+    register f32 v __asm__("$f13");
+    register f32 zero __asm__("$f20");
+    register f32 speed __asm__("$f21");
+    register s32 handle __asm__("$4");
+    register s32 channel __asm__("$5");
+    s32 alpha;
+    s32 texDic;
+    const char *texName;
+
+    map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    if (map->type == 1) {
+        return;
+    }
+    next = (FmapMdlObj *)map->mdlList;
+    while (mdl = next = (FmapMdlObj *)FMAP_MdlSerch((s32)next, -1, 0x30C9, -1), !func_0053B610(mdl)) {
+        zero = 0.0f;
+        speed = 0.01f;
+        B3D_TransformGeometryTextureUV(mdl->model, 1, zero, 0.005f);
+        handle = mdl->model;
+        __asm__ ("mov.s %0, %2\n\tmov.s %1, %3" : "=f"(u), "=f"(v) : "f"(zero), "f"(speed));
+        channel = 2;
+        B3D_TransformGeometryTextureUV(handle, channel, u, v);
+        B3D_TransformGeometryTextureUV(mdl->model, 3, zero, speed);
+        next = (FmapMdlObj *)func_0053B618(mdl);
+    }
+
+    cam = &FMAP_glb_camera;
+    cellX = cam->unk20[0] * 8400.0f / 8400.0f;
+    cellZ = cam->unk20[2] * 4725.0f / 4800.0f;
+    posX = (f32)(cellX - cellX % 105) + (cam->unk20[0] * 0.0f) / 8400.0 + 52.5;
+    posZ = (f32)(cellZ - cellZ % 105) + (cam->unk20[2] * 75.0f) / 4800.0 + 24.0 + 10.0 + 32.0 + 10.0;
+
+    if (++D_0058BF50 >= 120) {
+        D_0058BF50 = 0;
+    }
+
+    alpha = ((D_0058BF50 < 60) ? D_0058BF50 : 120 - D_0058BF50) / 60;
+    alpha = 200;
+    next = (FmapMdlObj *)map->mdlList;
+    while (mdl = next = (FmapMdlObj *)FMAP_MdlSerch((s32)next, -1, 0x3011, -1), !func_0053B610(mdl)) {
+        B3D_TransformGeometryTextureUV(mdl->model, 1, 0.0f, 1.0f / 900.0f);
+        B3D_ModelSetMaterialAlpha(alpha, mdl->model, -1);
+        mdl->pos[0] = posX;
+        mdl->pos[1] = 3.5f;
+        mdl->pos[2] = posZ;
+        next = (FmapMdlObj *)func_0053B618(mdl);
+    }
+    alpha = ((D_0058BF50 < 60) ? D_0058BF50 : 120 - D_0058BF50) / 60;
+    alpha = 1;
+    next = (FmapMdlObj *)map->mdlList;
+    while (mdl = next = (FmapMdlObj *)FMAP_MdlSerch((s32)next, -1, 0x3012, -1), !func_0053B610(mdl)) {
+        B3D_TransformGeometryTextureUV(mdl->model, 1, 0.0f, 1.0f / 990.0f);
+        B3D_ModelSetMaterialAlpha(alpha, mdl->model, -1);
+        mdl->pos[0] = posX;
+        mdl->pos[1] = 3.5f;
+        mdl->pos[2] = posZ;
+        next = (FmapMdlObj *)func_0053B618(mdl);
+    }
+    alpha = ((D_0058BF50 < 60) ? D_0058BF50 : 120 - D_0058BF50) / 60;
+    alpha = 1;
+    next = (FmapMdlObj *)map->mdlList;
+    while (mdl = next = (FmapMdlObj *)FMAP_MdlSerch((s32)next, -1, 0x3013, -1), !func_0053B610(mdl)) {
+        B3D_TransformGeometryTextureUV(mdl->model, 1, 0.0f, 1.0f / 1080.0f);
+        B3D_ModelSetMaterialAlpha(alpha, mdl->model, -1);
+        mdl->pos[0] = posX;
+        mdl->pos[1] = 3.5f;
+        mdl->pos[2] = posZ;
+        next = (FmapMdlObj *)func_0053B618(mdl);
+    }
+    alpha = ((D_0058BF50 < 60) ? D_0058BF50 : 120 - D_0058BF50) / 60;
+    alpha = 1;
+    next = (FmapMdlObj *)map->mdlList;
+    while (mdl = next = (FmapMdlObj *)FMAP_MdlSerch((s32)next, -1, 0x3014, -1), !func_0053B610(mdl)) {
+        B3D_TransformGeometryTextureUV(mdl->model, 1, 0.0f, 1.0f / 1170.0f);
+        B3D_ModelSetMaterialAlpha(alpha, mdl->model, -1);
+        mdl->pos[0] = posX;
+        mdl->pos[1] = 3.5f;
+        mdl->pos[2] = posZ;
+        next = (FmapMdlObj *)func_0053B618(mdl);
+    }
+
+    texDic = FMAP_TxHandleSerch(0x3000);
+    if (texDic == -1) {
+        return;
+    }
+    if (++D_0062A6F8 < 6) {
+        return;
+    }
+    D_0062A6F8 = 0;
+    if (++D_0062A6FA >= 5) {
+        D_0062A6FA = 0;
+    }
+    next = (FmapMdlObj *)map->mdlList;
+    while (mdl = next = (FmapMdlObj *)FMAP_MdlSerch((s32)next, 0x3001, -1, -1), !func_0053B610(mdl)) {
+        switch (D_0062A6FA) {
+        case 0:
+            texName = "wt100j17";
+            break;
+        case 1:
+        case 7:
+            texName = "wt100j18";
+            break;
+        case 2:
+        case 6:
+            texName = "wt100j19";
+            break;
+        case 3:
+        case 5:
+            texName = "wt100j20";
+            break;
+        case 4:
+            texName = "wt100j21";
+            break;
+        }
+        B3D_ModelSetTexture(texDic, texName, mdl->model, 0);
+        switch (D_0062A6FA) {
+        case 0:
+            texName = "wt100j22";
+            break;
+        case 1:
+        case 7:
+            texName = "wt100j23";
+            break;
+        case 2:
+        case 6:
+            texName = "wt100j24";
+            break;
+        case 3:
+        case 5:
+            texName = "wt100j25";
+            break;
+        case 4:
+            texName = "wt100j26";
+            break;
+        }
+        B3D_ModelSetTexture(texDic, texName, mdl->model, 5);
+        next = (FmapMdlObj *)func_0053B618(mdl);
+    }
+}
 
 /* from ovl/tmap/work/port/func_00538728.c */
 /* Steps the map MS fade (mode 1 in, mode 2 out, 16 per frame) and applies the alpha to every model 0x44C. */
@@ -13768,7 +15691,37 @@ void func_0053A2E0(void)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0053A458);
+/* from ovl/tmap/work/bmap_port/func_0053A458.c */
+/* On map 0xDA, pulses the alpha of models 0x3019 and 0x301A up and down over a 60-frame cycle. */
+void func_0053A458(void)
+{
+    FmapMapData *map;
+    u8 *mdl;
+    s32 alpha;
+
+    if ((s16)D_005851A4 != 0xDA) {
+        return;
+    }
+    map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    if (++D_0058BF63 >= 60) {
+        D_0058BF63 = 0;
+    }
+    if (D_0058BF63 < 30) {
+        alpha = (u8)(D_0058BF63 * 255 / 30);
+    } else {
+        alpha = (u8)((60 - D_0058BF63) * 255 / 30);
+    }
+    mdl = (u8 *)map->mdlList;
+    while (mdl = FMAP_MdlSerch((s32)mdl, -1, 0x3019, -1), !func_0053B610(mdl)) {
+        B3D_ModelSetMaterialAlpha(alpha, *(s16 *)(mdl + 0x22), -1);
+        mdl = (u8 *)func_0053B618(mdl);
+    }
+    mdl = (u8 *)map->mdlList;
+    while (mdl = FMAP_MdlSerch((s32)mdl, -1, 0x301A, -1), !func_0053B610(mdl)) {
+        B3D_ModelSetMaterialAlpha(alpha, *(s16 *)(mdl + 0x22), -1);
+        mdl = (u8 *)func_0053B618(mdl);
+    }
+}
 
 /* from ovl/tmap/work/port/func_0053A5B8.c */
 /* On map 0xE3, eases the value at offset 0x60 of models 0x301B toward a target that changes every 300 frames, and turns on the eye light of model 0x401 once. */
@@ -14146,7 +16099,25 @@ void func_0053B3A0(void)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0053B490);
+/* from ovl/tmap/work/near/func_0053B490.c */
+void func_0053B490(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    EvtSceneEffect *eff;
+    s32 i;
+
+    if (work->unkF2 != -1) {
+        eff = MEFFECT_EffectGetWork(work->unkF2);
+        if ((u8)(eff->unk0 + 2) >= 2) {
+            eff->unk0 = 0xFE;
+        }
+    }
+    for (i = 0; work->unkCA[i] != -2; i++) {
+    }
+    work->unkCA[i] = work->unkF2;
+    work->unkDE[i] = 2;
+    work->unkF2 = -1;
+}
 
 /* from ovl/tmap/work/port/func_0053B550.c */
 void func_0053B550(void)
@@ -15254,11 +17225,49 @@ u16 *CMMF_GetSwEffectInfo(void)
     return D_0058D058[index];
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0053D8D8);
+/* from ovl/tmap/work/bmap_port/func_0053D8D8.c */
+/* Registers the encounter radar data once, except on kind-1 maps and kind-2 maps past the 27th. */
+s32 func_0053D8D8(CmmvMainWork *work)
+{
+    s16 fmapNo;
+    s16 kind;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0053D980);
+    if (work->flags & 0x20000) {
+        return 1;
+    }
+    FMAP_getMapAreaNo(*(s16 *)0x01FFF57A, &fmapNo, NULL, &kind);
+    fmapNo--;
+    if (kind == 1) {
+        return 1;
+    }
+    if (kind == 2 && fmapNo >= 27) {
+        return 1;
+    }
+    ((s32 (*)(void))func_0) /* ENCRADAR_RegistData */();
+    work->flags |= 0x20000;
+    return 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0053D9B8);
+/* from ovl/tmap/work/bmap_port/func_0053D980.c */
+/* Returns 1 once the encounter radar registration has finished (or was never started). */
+s32 func_0053D980(CmmvMainWork *work)
+{
+    if (!(work->flags & 0x20000)) {
+        return 1;
+    }
+    return ((s32 (*)(void))func_0) /* ENCRADAR_RegistCheck */() == 1;
+}
+
+/* from ovl/tmap/work/bmap_port/func_0053D9B8.c */
+/* Frees the encounter radar data if it was registered. */
+s32 func_0053D9B8(CmmvMainWork *work)
+{
+    if (!(work->flags & 0x20000)) {
+        return 1;
+    }
+    ((s32 (*)(void))func_0) /* ENCRADAR_DelData */();
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_0053D9F0.c */
 /* Main loop step of the map: shows the entry message, wakes the field map up and then polls events every frame. */
@@ -15465,7 +17474,82 @@ s32 func_0053DED0(CmmvMainWork *work)
     return 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0053DFA8);
+/* from ovl/tmap/work/bmap_port/func_0053DFA8.c */
+/* Opens the map menu screen: fades out, runs the sub screen, reloads the mobile suits if the team changed and fades back in. */
+s32 func_0053DFA8(CmmvMainWork *work)
+{
+    s32 i;
+    u8 *party;
+    u8 *saved;
+    u8 *src;
+    u8 *dst;
+
+    switch (work->step) {
+    case 0:
+        SWEF_BlurStop(1);
+        func_00541070(work);
+        work->flags |= 0x80000000;
+        ESEF_LFilterSetDispChunk(0);
+        FMAP_TaskDispOff();
+        work->flags |= 0x20000000;
+        SWEF_FadeOut(0xFF, 1, 0);
+        /* remember the party slots (fixed game data +0xB89); this pointer/integer form is needed to match */
+        dst = D_0062A730;
+        i = 0;
+        src = (u8 *)0x01FDDB89;
+        for (; i < 6; i++) {
+            *(u8 *)(i + (s32)dst) = *(u8 *)(i + (s32)src);
+        }
+        work->step++;
+        break;
+    case 1:
+        if (SWEF_FadeSync() != 0) {
+            break;
+        }
+        func_698220();
+        SWEF_FadeIn(0x30, 1, 0);
+        work->step++;
+    case 2:
+        if (func_698290() == 1) {
+            break;
+        }
+        SWEF_FadeOut(0xFF, 1, 0);
+        saved = D_0062A730;
+        i = 0;
+        party = (u8 *)0x01FDDB89;
+        for (; i < 6; i++) {
+            if (*(u8 *)(i + (s32)saved) != *(u8 *)(i + (s32)party)) {
+                D_6BF998.unk7 = 1;
+            }
+        }
+        if (D_6BF998.unk7 != 0) {
+            FMAP_MsReload();
+        }
+        work->step++;
+    case 3:
+        if (SWEF_FadeSync() != 0) {
+            break;
+        }
+        if (D_6BF998.unk7 != 0 && FMAP_chkMsReloadIsEnd() == 0) {
+            break;
+        }
+        work->step++;
+        break;
+    case 4:
+        MNMF_MapMenuMsgSpeed();
+        if (D_6BF998.unk0 != 0) {
+            work->step = 0;
+            work->unk0 = 8;
+        } else {
+            SWEF_FadeIn(0x30, 1, 0);
+            work->unk0 = 2;
+            work->step = 0;
+            work->flags |= 0x400;
+        }
+        break;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_0053E1D0.c */
 /* Opens the in-map menu: turns the partner NPC towards the player, boots the menu with the right BGM and restores the NPC when it closes. */
@@ -15829,7 +17913,31 @@ s32 func_0053FB68(s16 id, u16 *out6, u16 *out2, u16 *out4)
 
 INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0053FBF8);
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00540050);
+/* from ovl/tmap/work/bmap_port/func_00540050.c */
+/* Picks the blur effect for the map entry kind (and sets up the encounter rate for kinds 3/4); -1 for kind 5. */
+s32 func_00540050(void)
+{
+    s32 blur;
+    u8 kind;
+
+    kind = D_006BF998.unk6;
+    if (kind == 1) {
+        blur = 9;
+    } else if (kind == 2) {
+        blur = 10;
+    } else if (kind == 3) {
+        blur = 12;
+        FMAP_EncountHendou(D_0058D468[0][0], D_0058D468[0][1], D_0058D468[0][2], D_0058D468[0][3]);
+        func_6982A0();
+    } else if (kind == 4) {
+        blur = 13;
+        FMAP_EncountHendou(D_0058D468[1][0], D_0058D468[1][1], D_0058D468[1][2], D_0058D468[1][3]);
+        func_6982A0();
+    } else if (kind == 5) {
+        blur = -1;
+    }
+    return blur;
+}
 
 /* from ovl/tmap/work/port/func_00540108.c */
 /* Fills the event info with the destination map of the current map entry (and its start position); returns 0 when there is none. */
@@ -15885,7 +17993,181 @@ s32 func_00540108(FmapIventInfo *info)
     return 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00540298);
+/* from ovl/tmap/work/bmap_port/func_00540298.c */
+/* Main state 9: talks to an NPC, opens an item box (with its key-item check) or shows the search message. */
+s32 func_00540298(CmmvMainWork *work)
+{
+    s16 boxState;
+    s32 itemNo;
+    s32 count;
+    s32 value;
+    CmmvTalkEvent *talk;
+    CmmvBoxEvent *box;
+    void *npc;
+    s32 index;
+    s32 boxNo;
+    s32 bit;
+    s32 hairetsu;
+    s32 i;
+    u16 *item;
+    s32 found;
+    s32 msg;
+    s32 step;
+    s32 result;
+    s32 tmp;
+    s8 kind;
+
+    switch (work->step) {
+    case 0:
+        func_00541070(work);
+        work->flags |= 0x80000000;
+        if (work->flags & 0x8000) {
+            index = CMMV_TALK(work)->hairetsuNo;
+            if (index < 0) {
+                index = 0;
+            } else {
+                index = EvtGetHairetsu(0x5F, index);
+            }
+            talk = CMMV_TALK(work);
+            work->eventMsg = talk->msgNo[index];
+            if (talk->type == 0) {
+                npc = FMAP_getNpcData(-1, -1, talk->npcId);
+                FMAP_getNpcRoteto2(npc, NULL, &work->partnerRotationY, NULL);
+                FMAP_setNpcMoveOFF(npc);
+                ((s32 (*)(FmapNpc *, s16))FMAP_setNpcFollowOnNpc)(npc, 1);
+                work->step = 2;
+            } else if (talk->type == 1) {
+                npc = FMAP_getNpcData(-1, -1, talk->npcId);
+                FMAP_getNpcRoteto2(npc, NULL, &work->partnerRotationY, NULL);
+                FMAP_setNpcMoveOFF(npc);
+                FMAP_setNpcLookAtNpc2(npc, 1, 0.16666667f);
+                work->step = 2;
+            } else {
+                work->step = 1;
+            }
+        } else if (work->flags & 0x4000) {
+        open_box:
+            index = CMMV_BOX(work)->boxId - 2000;
+            hairetsu = index / 256;
+            bit = index % 256;
+            if (hairetsu == 0) {
+                hairetsu = 0x60;
+            } else if (hairetsu == 1) {
+                hairetsu = 0x61;
+            } else {
+                hairetsu = 0x62;
+            }
+            if (EvtGetHairetsu(hairetsu, bit) != 0) {
+                goto close;
+            }
+            tmp = (s32)CMMV_BOX(work);
+            kind = ((CmmvBoxEvent *)tmp)->kind;
+            box = (CmmvBoxEvent *)tmp;
+            if (kind < 0) {
+                goto close;
+            }
+            tmp = work->step;
+            if (tmp != 3 && box->needItem >= 0) {
+                found = 0;
+                i = 0;
+                item = GLB_DATA->unk4;
+                for (; i < 983; i++, item++) {
+                    itemNo = *item;
+                    if (itemNo == 0xFFFF) {
+                        continue;
+                    }
+                    if (CMMV_BOX(work)->needItem == itemNo && (s8)GLB_DATA->unk7B2[CMMV_BOX(work)->needItem] > 0) {
+                        found = 1;
+                        break;
+                    }
+                }
+                EVMF_SetInsVal(CMMV_BOX(work)->needItem, 0);
+                if (found == 0) {
+                    msg = 0x1277;
+                    step = 1;
+                } else {
+                    msg = 0x1278;
+                    step = 3;
+                }
+                work->eventMsg = msg;
+                work->step = step;
+                break;
+            }
+            itemNo = box->itemNo;
+            count = CMMV_BOX(work)->count;
+            result = func_00540778(CMMV_BOX(work)->kind, &itemNo, &count);
+            work->eventMsg = CMMV_BOX(work)->msgNo;
+            EVMF_SetInsVal(itemNo, 0);
+            EVMF_SetInsVal(count, 1);
+            if (FMAP_IventOpenBox(CMMV_BOX(work)->boxId, &boxState) == 0) {
+                goto close;
+            }
+            if (result >= 0) {
+                work->eventMsg = result;
+                work->step = 4;
+                break;
+            }
+            EvtSetHairetsu(hairetsu, bit, 1);
+            if (work->step == 3) {
+                MMSF_ApplyItemCount(CMMV_BOX(work)->needItem, -1);
+            }
+            work->step = 1;
+        } else {
+            bit = func_6982D8(&value);
+            EVMF_SetInsVal(value, 0);
+            work->eventMsg = (bit == 1) ? 0x127C : 0x127B;
+            work->step = 1;
+        }
+        break;
+    case 1:
+    case 4:
+        if (work->flags & 0x8000) {
+            if (EVMF_SetMsg(work->eventMsg) == 1) {
+                break;
+            }
+            if (CMMV_TALK(work)->type == 0) {
+                npc = FMAP_getNpcData(-1, -1, CMMV_TALK(work)->npcId);
+                FMAP_setNpcMoveAUTO(npc);
+                FMAP_setNpcFollowOffNpc(npc);
+            }
+            if (CMMV_TALK(work)->type == 1) {
+                npc = FMAP_getNpcData(-1, -1, CMMV_TALK(work)->npcId);
+                FMAP_setNpcMoveAUTO(npc);
+                FMAP_setNpcFollowOffNpc(npc);
+            }
+        } else if (EVMF_SetMsg(work->eventMsg) == 1) {
+            break;
+        }
+    close:
+        work->flags &= ~0xC000;
+        if (work->step == 4) {
+            FMAP_IventCloseBox(CMMV_BOX(work)->boxId);
+        }
+        work->step = 0;
+        work->unk0 = 2;
+        break;
+    case 2:
+        npc = FMAP_getNpcData(-1, -1, CMMV_TALK(work)->npcId);
+        if (FMAP_chkNpcLookAtIsEnd(npc) == 0) {
+            break;
+        }
+        if (FMAP_chkNpcFollowIsEnd(npc) == 0) {
+            break;
+        }
+        FMAP_playKihonMotionModel(CMMV_TALK(work)->npcId);
+        work->step = 1;
+        break;
+    case 3:
+        if (EVMF_SetMsg(work->eventMsg) == 1) {
+            break;
+        }
+        if (EvtGetHensu(7) == 0) {
+            goto open_box;
+        }
+        goto close;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_00540778.c */
 /* Gives the contents of an item box (item, MS or money); returns the message for a failure, or -1. */
@@ -16186,9 +18468,53 @@ void func_00540F90(void)
     func_00540E48();
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00540FB0);
+/* from ovl/tmap/work/bmap_port/func_00540FB0.c */
+/* Opens the small field or dungeon map (and the encounter radar when enabled) if the minimap is switched on. */
+void func_00540FB0(CmmvMainWork *work)
+{
+    if (GLB_DATA->unk225AC == 0) {
+        return;
+    }
+    if (work->flags & 0x40000000) {
+        return;
+    }
+    work->flags |= 0x40000000;
+    if (D_0058BFB0 == 0) {
+        ((void (*)(void))func_0) /* GM_OpenSmallFGMap */();
+        if (work->flags & 0x20000) {
+            ((void (*)(void))func_0) /* ENCRADAR_Open */();
+        }
+    } else if (D_0058BFB0 == 2) {
+        ((void (*)(s32 mapNo))func_0) /* GM_OpenSmallDGMap */(GLB_DATA->unk2257A);
+        if (work->flags & 0x20000) {
+            ((void (*)(void))func_0) /* ENCRADAR_Open */();
+        }
+    }
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00541070);
+/* from ovl/tmap/work/bmap_port/func_00541070.c */
+/* Closes the small field or dungeon map (and the encounter radar when enabled) if it is open. */
+void func_00541070(CmmvMainWork *work)
+{
+    if (GLB_DATA->unk225AC == 0) {
+        return;
+    }
+    if (!(work->flags & 0x40000000)) {
+        return;
+    }
+    work->flags &= ~0x40000000;
+    if (D_0058BFB0 == 0) {
+        ((void (*)(void))func_0) /* GM_CloseSmallFGMap */();
+        if (work->flags & 0x20000) {
+            ((s32 (*)(void))func_0) /* ENCRADAR_Close */();
+        }
+    } else if (D_0058BFB0 == 2) {
+        ((void (*)(void))func_0) /* GM_CloseSmallDGMap */();
+        if (work->flags & 0x20000) {
+            ((s32 (*)(void))func_0) /* ENCRADAR_Close */();
+        }
+    }
+}
 
 /* from ovl/tmap/work/port/func_00541128.c */
 /* Starts the map's preloading and loader tasks (battle loaders only when not in a town). */
@@ -16377,7 +18703,11 @@ s32 func_00541540(CmmvLoadWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005415A8);
+/* from ovl/tmap/work/near/func_005415A8.c */
+s32 func_005415A8(CmmvLoadWork *work)
+{
+    return SLC_LoadIsEndCamera() == 1;
+}
 
 /* from ovl/tmap/work/port/func_005415D0.c */
 /* Load step "camera": flags the request as having its camera data ready. */
@@ -16389,7 +18719,12 @@ s32 func_005415D0(CmmvLoadWork *work)
     return 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005415F8);
+/* from ovl/tmap/work/near/func_005415F8.c */
+s32 func_005415F8(CmmvLoadWork *work)
+{
+    SLC_CancelLoadCamera();
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_00541618.c */
 /* Load step "MS models": starts loading the model of the current unit slot, skipping slots not requested. */
@@ -16457,11 +18792,27 @@ s32 func_005417A8(CmmvLoadWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00541810);
+/* from ovl/tmap/work/near/func_00541810.c */
+s32 func_00541810(CmmvLoadWork *work)
+{
+    return LDBA_IsEnd() == 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00541838);
+/* from ovl/tmap/work/near/func_00541838.c */
+s32 func_00541838(BmapEventFlagWork *work)
+{
+    if (work->state == 1) {
+        work->words[1] |= 0x04000000;
+    }
+    return 0;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00541860);
+/* from ovl/tmap/work/near/func_00541860.c */
+s32 func_00541860(CmmvLoadWork *work)
+{
+    LDBA_LoadCancel();
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_00541880.c */
 /* Load step "battle effects": starts the battle effect load if requested and not already built. */
@@ -16483,11 +18834,27 @@ s32 func_00541880(CmmvLoadWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005418E8);
+/* from ovl/tmap/work/near/func_005418E8.c */
+s32 func_005418E8(CmmvLoadWork *work)
+{
+    return LDBE_IsEnd() == 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00541910);
+/* from ovl/tmap/work/near/func_00541910.c */
+s32 func_00541910(BmapEventFlagWork *work)
+{
+    if (work->state == 1) {
+        work->words[1] |= 0x02000000;
+    }
+    return 0;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00541938);
+/* from ovl/tmap/work/near/func_00541938.c */
+s32 func_00541938(CmmvLoadWork *work)
+{
+    LDBE_LoadCancel();
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_00541958.c */
 /* Load step "status menu": starts the status menu data load if requested and not already built. */
@@ -16509,11 +18876,27 @@ s32 func_00541958(CmmvLoadWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005419C0);
+/* from ovl/tmap/work/near/func_005419C0.c */
+s32 func_005419C0(CmmvLoadWork *work)
+{
+    return SMENU_IsEndLoad() == 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005419E8);
+/* from ovl/tmap/work/near/func_005419E8.c */
+s32 func_005419E8(BmapEventFlagWork *work)
+{
+    if (work->state == 1) {
+        work->words[1] |= 0x01000000;
+    }
+    return 0;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00541A10);
+/* from ovl/tmap/work/near/func_00541A10.c */
+s32 func_00541A10(CmmvLoadWork *work)
+{
+    SMENU_LoadReset();
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_00541A30.c */
 /* Load step "file 4": registers the read of file 4 if requested and not yet in the FIFO; -1 on failure. */
@@ -18438,7 +20821,1477 @@ void func_00546740(Task *task)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", EVENT_funcM);
+/* from ovl/tmap/work/named/EVENT_funcM.c */
+/* Map event command handler: runs event script command cmd with its arguments (debug-logs it) and starts a wait task for commands that take time. */
+void EVENT_funcM(s32 cmd, s32 *args, s32 argc)
+{
+    u32 i;
+
+    switch (cmd) {
+    case 0x0:
+        func_0054B510("PRELOAD_OBJ:%d %d \n", args[0], args[1]);
+        FMAP_PreloadObj(args[0], args[1]);
+        break;
+    case 0x1:
+        func_0054B510("PRELOAD_OBJ_CANCEL_ALL:\n");
+        FMAP_PreloadObjCancelAll();
+        break;
+    case 0x2:
+        FMAP_CreateObj(args[0]);
+        break;
+    case 0x3: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+        s32 done;
+
+        func_0054B510("CREATE_OBJ_WAIT:\n");
+        if (FMAP_CreateObjStatAll() == 0) {
+            done = SNDDRV_ReadAdxDataEndChk();
+            if (done == 1 && MEFFECT_SozaiGetStat(-1) == done) {
+                EVPF_PachiReset();
+                break;
+            }
+        }
+        EVTM_START_TASK(slot, task, func_00549D68);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x3;
+        work->slot = slot;
+        break;
+    }
+    case 0x4:
+        FMAP_DeleteObj(args[0]);
+        break;
+    case 0x5:
+        func_0054B510("LOCATE_MODEL:%d %d \n", args[0], args[1]);
+        FMAP_setSceneModel(args[0], 0);
+        FMAP_setLocateModel(args[0], args[1]);
+        break;
+    case 0x7E:
+        func_0054B510("LOCATE_MODEL2:%d %d %d %d\n", args[0], args[1], args[2], args[3]);
+        FMAP_setSceneModel(args[0], 0);
+        FMAP_setLocateModelXYZ(args[0], args[1], args[2], args[3]);
+        break;
+    case 0x6:
+        func_0054B510("REMOVE_MODEL:%d \n", args[0]);
+        FMAP_setSceneModel(args[0], -1);
+        break;
+    case 0x7: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("WALK_MODEL: %d %d \n", args[0], args[1]);
+        FMAP_setWalkModel(args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_00549E00);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = args[1];
+        break;
+    }
+    case 0x8: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("RUN_MODEL: %d %d \n", args[0], args[1]);
+        FMAP_setRunModel(args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_00549E00);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = args[1];
+        break;
+    }
+    case 0x74:
+        func_0054B510("SAVE_NPC_ROTETO %d %d\n", args[0], args[1]);
+        FMAP_getNpcRoteto2(FMAP_getNpcData(-1, -1, (s16)args[0]), NULL, &D_00636300[args[1]], NULL);
+        break;
+    case 0x9: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("TURN_MODEL1: %d %d \n", args[0], args[1]);
+        FMAP_setTurnModel1(args[0], args[1], 1.0f / 6.0f);
+        EVTM_START_TASK(slot, task, func_00549E70);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0xA: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("TURN_MODEL2: %d %d \n", args[0], args[1]);
+        FMAP_setTurnModel2(args[0], args[1], 1.0f / 6.0f);
+        EVTM_START_TASK(slot, task, func_00549E70);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0xB: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("TURN_MODEL3: %d %d \n", args[0], args[1]);
+        FMAP_setTurnModel3(args[0], args[1], 1.0f / 6.0f);
+        EVTM_START_TASK(slot, task, func_00549E70);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0xB;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0xC: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("TURN_MODEL4: %d %d \n", args[0], args[1]);
+        FMAP_setTurnModel4(args[0], args[1], 1.0f / 6.0f);
+        EVTM_START_TASK(slot, task, func_00549E70);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0xC;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x75: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("TURN_MODEL5: %d %d \n", args[0], args[1]);
+        FMAP_setNpcLook(FMAP_getNpcData(-1, -1, (s16)args[0]), D_00636300[args[1]], 1.0f / 6.0f);
+        EVTM_START_TASK(slot, task, func_00549E70);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0xD: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        FMAP_playMotionModel(args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_00549EE0);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0xD;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0xE:
+        FMAP_taikiMotionModel(args[0], args[1]);
+        break;
+    case 0xF:
+        func_0054B510("SET_FACE %d %d \n", args[0], args[1]);
+        FMAP_setFaceModel(args[0], args[1]);
+        break;
+    case 0x10:
+        func_0054B510("CHANGE_CAMERA: %d \n", args[0]);
+        ((void (*)(s8))FMAP_CameraMode)(args[0]);
+        break;
+    case 0x11:
+        func_0054B510("SET_CAMERA_PARAM: ");
+        if (argc == 3) {
+            func_0054B510("%d %d %d\n", args[0], args[1], args[2]);
+        } else {
+            func_0054B510("%d %d %d %d\n", args[0], args[1], args[2], args[3]);
+        }
+        if (argc == 3) {
+            FMAP_CameraAngle(args[0], args[1], args[2]);
+        } else {
+            FMAP_CameraAngle2(args[0], args[1], args[2], args[3]);
+        }
+        break;
+    case 0x12: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+        void *npc;
+
+        func_0054B510("PLAY_NPC_MESSAGE: %d %d\n", args[0], args[1]);
+        npc = FMAP_getNpcData(-1, -1, (s16)args[1]);
+        FMAP_setNpcMoveOFF(npc);
+        FMAP_setNpcLookAtNpc(npc, 1, 1.0f / 6.0f);
+        EVTM_START_TASK(slot, task, func_00549FC0);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x12;
+        work->slot = slot;
+        work->unk8 = args[1];
+        work->unkC = args[0];
+        if (args[1] != -1) {
+            work->unk10 = 0;
+        } else {
+            work->unk10 = 1;
+        }
+        break;
+    }
+    case 0x65: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("PLAY_CHARA_MESSAGE: %d %d\n", args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_0054A0A8);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[1];
+        work->unkC = args[0];
+        work->unk10 = 0;
+        break;
+    }
+    case 0x13: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("PLAY_EVENT_MESSAGE: %d %d\n", args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_0054A0A8);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = args[1];
+        work->unk10 = 0;
+        break;
+    }
+    case 0x14: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("PLAY_PROJECTION_MESSAGE: %d\n", args[0]);
+        EVTM_START_TASK(slot, task, func_0054A0A8);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x14;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = -1;
+        work->unk10 = 1;
+        break;
+    }
+    case 0x63:
+        func_0054B510("SET_INSMESSAGEVAL: %d\n", args[0]);
+        EVMF_SetInsVal(args[0], args[1]);
+        break;
+    case 0x15: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("OPEN_ELEVATOR_MENU: %d\n", args[0]);
+        EvList_Open(args[0], 3);
+        EVTM_START_TASK(slot, task, func_0054A1B0);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x15;
+        work->slot = slot;
+        break;
+    }
+    case 0x16:
+        func_0054B510("MOVE_ELEVATOR: %d\n", args[0]);
+        FMAP_IventMoveElevator(args[0]);
+        break;
+    case 0x17: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("PLAY_BGM: %d %d %d %d\n", args[0], args[1], args[2], args[3]);
+        if (args[1] < 0) {
+            EVTM_SYS->bgm[args[0]] = CMMV_hbgm_map;
+        } else {
+            EVTM_SYS->bgm[args[0]] = args[1];
+        }
+        SNDDRV_StartSound(EVTM_SYS->bgm[args[0]]);
+        if (args[3] != 0) {
+            SNDDRV_SetVolume(args[1], 0);
+            task = SYS_RgstTask(func_0054A258, 0x20, 0xFF);
+            work = (EvfTaskWork *)task->state;
+            work->unk0 = 0x17;
+            work->slot = 0;
+            work->unk8 = args[1];
+            work->unkC = args[2];
+            work->unk10 = args[3];
+            work->unk14 = 0;
+        } else {
+            SNDDRV_SetVolume(args[1], args[2]);
+        }
+        break;
+    }
+    case 0x18: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("STOP_BGM: %d %d\n", args[0], args[1]);
+        if (args[1] == 0) {
+            SNDDRV_StopSound(EVTM_SYS->bgm[args[0]]);
+        } else {
+            task = SYS_RgstTask(func_0054A2D8, 0x20, 0xFF);
+            work = (EvfTaskWork *)task->state;
+            work->unk0 = 0x18;
+            work->slot = 0;
+            work->unk8 = EVTM_SYS->bgm[args[0]];
+            work->unkC = args[1];
+            work->unk10 = SNDDRV_GetVolume(EVTM_SYS->bgm[args[0]]);
+        }
+        break;
+    }
+    case 0x60: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+        s32 bgm;
+
+        func_0054B510("WAIT_BGM: %d\n", args[0]);
+        bgm = EVTM_SYS->bgm[args[0]];
+        if (SNDDRV_GetStat(bgm) != 4) {
+            EVTM_START_TASK(slot, task, func_0054A360);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = cmd;
+            work->slot = slot;
+            work->unk8 = bgm;
+        }
+        break;
+    }
+    case 0x46:
+        func_0054B510("NOTPLAY_MAPBGM\n");
+        EVTM_SYS->notPlayMapBgm = 1;
+        break;
+    case 0x44:
+        func_0054B510("LOAD_SE: %d\n", args[0]);
+        SNDDRV_ReadAdxData(args[0]);
+        break;
+    case 0x68: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("LOADENDCHK_SE\n");
+        if (SNDDRV_ReadAdxDataEndChk() == 0) {
+            EVTM_START_TASK(slot, task, func_0054A410);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = cmd;
+            work->slot = slot;
+        }
+        break;
+    }
+    case 0x19:
+        func_0054B510("PLAY_SE: %d\n", args[0]);
+        if (SNDDRVN_GetPlayFml(args[0]) == 1) {
+            SNDDRV_RegistSndData_USR(args[0], 0, 0);
+        }
+        SNDDRV_StartSound(args[0]);
+        break;
+    case 0x1A:
+        func_0054B510("STOP_SE: %d\n", args[0]);
+        SNDDRV_StopSound(args[0]);
+        break;
+    case 0x1B: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("WAIT_SE: %d\n", args[0]);
+        if (SNDDRV_GetStat(args[0]) != 4) {
+            EVTM_START_TASK(slot, task, func_0054A360);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = 0x1B;
+            work->slot = slot;
+            work->unk8 = args[0];
+        }
+        break;
+    }
+    case 0x45:
+        func_0054B510("WAIT_SE:\n");
+        SNDDRV_DelAdxData_All();
+        break;
+    case 0x47:
+        func_0054B510("DEL_SE: %d\n", args[0]);
+        SNDDRV_DelAdxData(args[0]);
+        break;
+    case 0x80:
+        func_0054B510("CHENGE_SE_VOL: %d %d\n", args[0], args[1]);
+        SNDDRV_SetVolume(args[1], args[2]);
+        break;
+    case 0x1C:
+        func_0054B510("SET_COKPIT: %d %d %d\n", args[0], args[1], args[2]);
+        CPT_SetModel(args[0], args[1], args[2]);
+        break;
+    case 0x1D:
+        func_0054B510("OPEN_COKPIT:: %d %d %d %d\n", args[0], args[1], args[2], args[3]);
+        if (argc == 2) {
+            CPT_OpenCockpitGamen(args[1], -1, -1, args[0]);
+        } else if (argc == 3) {
+            CPT_OpenCockpitGamen(args[1], args[2], -1, args[0]);
+        } else if (argc == 4) {
+            CPT_OpenCockpitGamen(args[1], args[2], args[3], args[0]);
+        }
+        break;
+    case 0x1E:
+        func_0054B510("CLOSE_COKPIT:\n");
+        CPT_CloseCockpitGamen();
+        break;
+    case 0x4C:
+        func_0054B510("START_COKPIT_VIBRATION:\n");
+        ((void (*)(s32, s32))CPT_StartShindoCockpit)(args[0], args[1]);
+        break;
+    case 0x4D:
+        func_0054B510("STOP_COKPIT_VIBRATION:\n");
+        CPT_EndShindoCockpit(args[0]);
+        break;
+    case 0x1F: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("OPEN_MONITOR: %d %d %d\n", args[0], args[1], args[2]);
+        CPT_OpenMonitor(args[0], args[1], args[2]);
+        if (args[2] == 1) {
+            EVTM_START_TASK(slot, task, func_0054A480);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = 0x1F;
+            work->slot = slot;
+            work->unk8 = args[0];
+        }
+        break;
+    }
+    case 0x20: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("CLOSE_MONITOR: %d %d \n", args[0], args[1]);
+        CPT_CloseMonitor(args[0], args[1]);
+        if (args[1] == 1) {
+            EVTM_START_TASK(slot, task, func_0054A480);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = 0x20;
+            work->slot = slot;
+            work->unk8 = args[0];
+        }
+        break;
+    }
+    case 0x21:
+        func_0054B510("REMOVE_COKPIT: %d \n", args[0]);
+        CPT_RemoveModel(args[0]);
+        break;
+    case 0x22:
+        func_0054B510("SET_COKPIT_CAMERA_PARAM: %d %d %d\n", args[0], args[1], args[2]);
+        CPT_SetCameraParam(args[0], args[1], args[2]);
+        break;
+    case 0x23: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+        s32 no;
+        s32 page;
+        s32 idx;
+        s32 id;
+        EvtmItemBox *box;
+
+        func_0054B510("OPEN_TBOX: %d \n", args[0]);
+        no = args[0] - 2000;
+        page = no / 256;
+        idx = no % 256;
+        if (page == 0) {
+            page = 0x60;
+        } else if (page == 1) {
+            page = 0x61;
+        } else {
+            page = 0x62;
+        }
+        EvtSetHairetsu(page, idx, 1);
+        box = (EvtmItemBox *)CMMF_DoEvent_CheckItemBox(args[0]);
+        EVTM_START_TASK(slot, task, func_0054A4F0);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x23;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = box->unk2;
+        work->unk10 = box->unk4;
+        work->unk14 = box->unk6;
+        work->unk18 = 0;
+        work->unk1C = box->unk8;
+        break;
+    }
+    case 0x24: {
+        FmapChengInfo cheng;
+
+        func_0054B510("OPEN_DOOR: %d\n", args[0]);
+        FMAP_IventOpenDoor(args[0], &cheng);
+        break;
+    }
+    case 0x25:
+        func_0054B510("CLOSE_DOOR: %d\n", args[0]);
+        FMAP_IventCloseDoor(args[0]);
+        break;
+    case 0x26: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("START_SCENEEVENT: %d\n", args[0]);
+        EVPF_PachiStop();
+        EvtScene_Init(args[0]);
+        EVTM_START_TASK(slot, task, func_0054AA70);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x26;
+        work->slot = slot;
+        break;
+    }
+    case 0x27:
+        func_0054B510("DISP_MAP_NAME:\n");
+        MMSF_MapNameStart();
+        break;
+    case 0x28:
+        func_0054B510("LOAD_MAPEFFECT:%d\n", args[0]);
+        MEFFECT_SozaiRegist(args[0]);
+        break;
+    case 0x29: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("LOADWAIT_MAPEFFECT:\n");
+        if (MEFFECT_SozaiGetStat(-1) == 0) {
+            EVTM_START_TASK(slot, task, func_0054A8F0);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = cmd;
+            work->slot = slot;
+        }
+        break;
+    }
+    case 0x2A:
+        func_0054B510("START_MAPEFFECT:%d %d\n", args[0], args[1]);
+        D_0058E308[args[1]] = ((s32 (*)(s32))MEFFECT_EffectStart)(args[0]);
+        break;
+    case 0x4A: {
+        u8 *p;
+
+        func_0054B510("SET_MAPEFFECTWORK: %d %d %d %d\n", args[0], args[1], args[2], args[3]);
+        p = (u8 *)MEFFECT_EffectGetWork(D_0058E308[args[0]]) + args[1];
+        if (args[2] == 1) {
+            *p = args[3];
+        } else if (args[2] == 2) {
+            *(u16 *)p = args[3];
+        } else if (args[2] == 4) {
+            *(s32 *)p = args[3];
+        }
+        break;
+    }
+    case 0x2B: {
+        Task *task;
+        EvfTaskWork *work;
+
+        func_0054B510("STOP_MAPEFFECT:%d\n", args[0]);
+        MEFFECT_EffectGetWork(D_0058E308[args[0]])->unk0 = 0xFE;
+        task = SYS_RgstTask(func_0054A968, 0x20, 0xFF);
+        work = (EvfTaskWork *)task->state;
+        work->unk0 = cmd;
+        work->slot = i;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x4B: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("CHECK_MAPEFFECT_STOP : %d \n", args[0]);
+        if (D_0058E308[args[0]] != -1) {
+            EVTM_START_TASK(slot, task, func_0054A9F8);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = cmd;
+            work->slot = slot;
+            work->unk8 = args[0];
+        }
+        break;
+    }
+    case 0x2C:
+        func_0054B510("DEL_MAPEFFECT:%d\n", args[0]);
+        MEFFECT_SozaiDel(args[0]);
+        break;
+    case 0x2D: {
+        FmapIventInfo ivent;
+        s32 ret;
+
+        func_0054B510("CHENGE_AREA1:");
+        if ((ret = FMAP_IventChk(&ivent)) == 1) {
+            EVTM_SYS->mapNo = ivent.mapNo;
+            EVTM_SYS->unk25B0 = 2;
+            EVTM_SYS->unk2870 = EVTM_SYS->unk2874 = ivent.unk8;
+            EVTM_SYS->pos[0] = ivent.pos[0];
+            EVTM_SYS->pos[1] = ivent.pos[1];
+            EVTM_SYS->pos[2] = ivent.pos[2];
+            EVTM_SYS->rot[0] = ivent.rot[0];
+            EVTM_SYS->rot[1] = ivent.rot[1];
+            EVTM_SYS->rot[2] = ivent.rot[2];
+            EVTM_SYS->unk25AF = 1;
+            func_0054B510("%d %d \n", ivent.mapNo, ivent.unk8);
+        }
+        break;
+    }
+    case 0x2E:
+        func_0054B510("CHENGE_AREA2: %d %d %d\n", args[0], args[1], args[2]);
+        EVTM_SYS->mapNo = args[0];
+        if (args[2] == 0) {
+            EVTM_SYS->unk25B0 = 3;
+        } else {
+            EVTM_SYS->unk25B0 = 2;
+        }
+        EVTM_SYS->unk2870 = args[1];
+        if ((u16)(EVTM_SYS->unk2870 - 0xAF0) < 0x3C4) {
+            EVTM_SYS->unk2874 = EVTM_SYS->unk2870;
+        }
+        EVTM_SYS->unk25AF = 1;
+        break;
+    case 0x2F: {
+        FmapEncountTeam team;
+
+        s32 j;
+
+        func_0054B510("START_BATTLE: %d\n", args[0]);
+        FMAP_EncountTeam(args[0], &team);
+        if (args[1] == -1) {
+            EVTM_BATTLE->tikei = FMAP_GetPlayerTikei();
+        } else {
+            EVTM_BATTLE->tikei = args[1];
+        }
+        EVTM_BATTLE->unk3 = 1;
+        for (j = 0; j < 5; j++) {
+            EVTM_BATTLE->enemy[j] = team.unk2[j];
+        }
+        EVTM_BATTLE->unkE = 1;
+        EVTM_SYS->unk25AF = 1;
+        EVTM_SYS->unk25B0 = 4;
+        break;
+    }
+    case 0x49: {
+        FmapEncountTeam team;
+
+        s32 j;
+        u32 k;
+
+        func_0054B510("START_BATTLE2: %d %d\n", args[0], args[1]);
+        for (k = 0; k < 0x144; k++) {
+            if (D_00599EA8[k].id == args[0]) {
+                break;
+            }
+        }
+        if (k < 0x144) {
+            FMAP_EncountTeam(D_00599EA8[k].team, &team);
+            if (args[1] == -1) {
+                EVTM_BATTLE->tikei = FMAP_GetPlayerTikei();
+            } else {
+                EVTM_BATTLE->tikei = args[1];
+            }
+            EVTM_BATTLE->unk3 = 1;
+            for (j = 0; j < 5; j++) {
+                EVTM_BATTLE->enemy[j] = team.unk2[j];
+            }
+            EVTM_BATTLE->unkE = 1;
+            EVTM_SYS->unk25AF = 1;
+            EVTM_SYS->unk25B0 = 4;
+        }
+        break;
+    }
+    case 0x30:
+        func_0054B510("ENDING:\n");
+        EVTM_SYS->unk25AF = 1;
+        EVTM_SYS->unk25B0 = 1;
+        break;
+    case 0x79:
+        func_0054B510("STAFFROLL\n");
+        EVTM_SYS->unk25AF = 1;
+        EVTM_SYS->unk25B0 = 6;
+        break;
+    case 0x31:
+        func_0054B510("DISPOFF_MAP:\n");
+        FMAP_TaskDispOff();
+        ESEF_LFilterSetDispChunk(0);
+        break;
+    case 0x32:
+        func_0054B510("DISPON_MAP:\n");
+        FMAP_TaskDispOn();
+        ESEF_LFilterSetDispChunk(1);
+        break;
+    case 0x33: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("DISPON_ENEMYTARGET: %d\n", args[0]);
+        EVTM_SYS->enemyTarget[args[0]] = 1;
+        if (FMAP_getNpcData(-1, -1, (s16)args[0]) != NULL && FMAP_getTargetColor(args[0]) != 0
+            && MEFFECT_SozaiGetStat(3) == 0 && D_0058E320 == 0) {
+            D_0058E320 = 1;
+            EVTM_START_TASK(slot, task, func_0054B3F8);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = cmd;
+            work->slot = slot;
+        }
+        break;
+    }
+    case 0x34:
+        func_0054B510("DISPOFF_ENEMYTARGET: %d\n", args[0]);
+        EVTM_SYS->enemyTarget[args[0]] = 0;
+        break;
+    case 0x61: {
+        s32 no;
+
+        func_0054B510("GET_ENEMYTARGETFLAG: %d %d\n", args[0], args[1]);
+        no = args[0];
+        EvtSetHensu((u16)args[1], EVTM_SYS->enemyTarget[no]);
+        break;
+    }
+    case 0x62:
+        func_0054B510("GET_ITEMNUM: %d %d\n", args[0], args[1]);
+        EvtSetHensu((u16)args[1], (s8)GLB_DATA->unk7B2[args[0]]);
+        break;
+    case 0x35:
+        func_0054B510("START_SCREEN_EFFECT: %d\n", args[0]);
+        ESEF_ScreenEffectStart(args[0]);
+        break;
+    case 0x36:
+        func_0054B510("STOP_SCREEN_EFFECT: %d\n", args[0]);
+        ESEF_ScreenEffectStop(args[0]);
+        break;
+    case 0x37: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("WAIT_SCREEN_EFFECT: %d\n", args[0]);
+        EVTM_START_TASK(slot, task, func_0054AAE8);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x37;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x38:
+        func_0054B510("STOP_EVENT_TRIGER:\n");
+        FMAP_DisebleKorijyon();
+        break;
+    case 0x39: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("ADD_MEMBER: %d %d %d %d %d\n", args[0], args[1], args[2], args[3], args[4]);
+        ((void (*)(s16, s8, s8, s8, s8))func_695360)(args[0], args[1], args[2], args[3], args[4]);
+        CHARFACE_LoadStart();
+        EVTM_START_TASK(slot, task, func_0054AB58);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        break;
+    }
+    case 0x3A:
+        func_0054B510("REMOVE_MEMBER: %d %d %d %d\n", args[0], args[1], args[2], args[3]);
+        func_695740(args[0], args[1], args[2], args[3]);
+        CHARFACE_DelTexture();
+        break;
+    case 0x76:
+        func_0054B510("ADD_STOCKMEMBER: %d\n", args[0]);
+        GLB_DATA->unk1880[args[0]].unk76 |= 1;
+        break;
+    case 0x83:
+        func_0054B510("DEL_STOCKMEMBER: %d\n", args[0]);
+        GLB_DATA->unk1880[args[0]].unk76 &= ~1;
+        break;
+    case 0x84:
+        func_0054B510("SET_JOINPARTY: %d\n", args[0]);
+        EVTM_SYS->joinParty |= 1 << args[0];
+        break;
+    case 0x7B:
+        func_0054B510("ADD_STOCKUNIT : %d %d\n", args[0], args[1]);
+        {
+        BmapUnitTemplate *tmpl = &D_0058DF78[args[0]];
+        BmapStockUnit *unit;
+        s32 no = func_691CA8(-1, 9, tmpl->parts[0]);
+
+        if (no != -1) {
+            func_691B60(tmpl->parts[0], 1);
+            unit = (BmapStockUnit *)GLB_DATA->unkBD8[no].name;
+            if (tmpl->parts[1] != 0xFFFF) {
+                func_691B60(tmpl->parts[1], 1);
+                func_691CA8(no, 4, tmpl->parts[1]);
+            }
+            if (tmpl->parts[2] != 0xFFFF) {
+                func_691B60(tmpl->parts[2], 1);
+                func_691CA8(no, 5, tmpl->parts[2]);
+            }
+            if (tmpl->parts[3] != 0xFFFF) {
+                func_691B60(tmpl->parts[3], 1);
+                func_691CA8(no, 6, tmpl->parts[3]);
+            }
+            if (tmpl->parts[4] != 0xFFFF) {
+                func_691B60(tmpl->parts[4], 1);
+                func_691CA8(no, 7, tmpl->parts[4]);
+            }
+            if (tmpl->parts[5] != 0xFFFF) {
+                func_691B60(tmpl->parts[5], 1);
+                func_691CA8(no, 8, tmpl->parts[5]);
+            }
+            for (i = 0; i < 4; i++) {
+                if (tmpl->weapons[i] != 0xFFFF) {
+                    func_691B60(tmpl->weapons[i], 1);
+                    func_691CA8(no, i, tmpl->weapons[i]);
+                }
+            }
+            for (i = 0; i < 6; i++) {
+                if (tmpl->sobi[i] != 0xFFFF && GLB_CheckItemAdd(tmpl->sobi[i]) != 0) {
+                    func_691B60(tmpl->sobi[i], 1);
+                }
+            }
+            strcpy(unit->name, tmpl->name);
+            for (i = 0; i < 3; i++) {
+                unit->unk12[i] = tmpl->unk12[i];
+            }
+            func_696310(no);
+            unit->partCol[0] = tmpl->partCol[0];
+            unit->partCol[1] = tmpl->partCol[1];
+            unit->partCol[2] = tmpl->partCol[2];
+            unit->partCol[3] = tmpl->partCol[3];
+            unit->partCol[4] = tmpl->partCol[4];
+            unit->partCol[5] = tmpl->partCol[5];
+            for (i = 0; i < 2; i++) {
+                unit->weaponCol[i] = tmpl->weaponCol[i];
+            }
+            unit->subCol[0] = tmpl->subCol[0];
+            unit->subCol[1] = tmpl->subCol[1];
+            unit->subCol[2] = tmpl->subCol[2];
+            for (i = 0; i < 2; i++) {
+                unit->unk40[i] |= tmpl->unk44[i];
+            }
+            EvtSetHensu((u16)args[1], no);
+        }
+        break;
+    }
+    case 0x3B: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("GET_ITEM: %d %d %d\n", args[0], args[1], args[2]);
+        EVTM_START_TASK(slot, task, func_0054A4F0);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = -1;
+        work->unkC = args[0];
+        work->unk10 = args[1];
+        work->unk14 = args[2];
+        work->unk1C = -1;
+        work->unk18 = 0;
+        break;
+    }
+    case 0x3C:
+        func_0054B510("DEL_ITEM: %d %d %d\n", args[0], args[1], args[2]);
+        switch (args[0]) {
+        case 4:
+            break;
+        case 5: {
+            s32 money = GLB_DATA->unk0 - args[1];
+
+            if (money < 0) {
+                GLB_DATA->unk0 = 0;
+            } else {
+                GLB_DATA->unk0 = money;
+            }
+            break;
+        }
+        default:
+            func_691B60((u16)args[1], -args[2]);
+            break;
+        }
+        break;
+    case 0x64: {
+        BmapStockUnit *unit;
+        BmapCharaUnit *chara;
+        s32 no;
+
+        func_0054B510("ADD_CHARAUNIT: %d\n", args[0]);
+        chara = (BmapCharaUnit *)&GLB_DATA->unk1DA8[args[0]];
+        no = func_691CA8(-1, 9, chara->parts[0]);
+        if (no != -1) {
+            func_691B60(chara->parts[0], 1);
+            unit = (BmapStockUnit *)GLB_DATA->unkBD8[no].name;
+            if (chara->parts[1] != 0xFFFF) {
+                func_691B60(chara->parts[1], 1);
+                func_691CA8(no, 4, chara->parts[1]);
+            }
+            if (chara->parts[2] != 0xFFFF) {
+                func_691B60(chara->parts[2], 1);
+                func_691CA8(no, 5, chara->parts[2]);
+            }
+            if (chara->parts[3] != 0xFFFF) {
+                func_691B60(chara->parts[3], 1);
+                func_691CA8(no, 6, chara->parts[3]);
+            }
+            if (chara->parts[4] != 0xFFFF) {
+                func_691B60(chara->parts[4], 1);
+                func_691CA8(no, 7, chara->parts[4]);
+            }
+            if (chara->parts[5] != 0xFFFF) {
+                func_691B60(chara->parts[5], 1);
+                func_691CA8(no, 8, chara->parts[5]);
+            }
+            for (i = 0; i < 4; i++) {
+                if (chara->weapons[i] != 0xFFFF) {
+                    func_691B60(chara->weapons[i], 1);
+                    func_691CA8(no, i, chara->weapons[i]);
+                }
+            }
+            for (i = 0; i < 6; i++) {
+                if (chara->sobi[i].type != 0xFFFF && GLB_CheckItemAdd(chara->sobi[i].part) != 0) {
+                    func_691B60(chara->sobi[i].part, 1);
+                }
+            }
+            strcpy(unit->name, chara->name);
+            for (i = 0; i < 3; i++) {
+                unit->unk12[i] = chara->unk12[i];
+            }
+            func_696310(no);
+            unit->partCol[0] = chara->partCol[0];
+            unit->partCol[1] = chara->partCol[1];
+            unit->partCol[2] = chara->partCol[2];
+            unit->partCol[3] = chara->partCol[3];
+            unit->partCol[4] = chara->partCol[4];
+            unit->partCol[5] = chara->partCol[5];
+            for (i = 0; i < 2; i++) {
+                unit->weaponCol[i] = chara->weaponCol[i];
+            }
+            unit->subCol[0] = chara->subCol[0];
+            unit->subCol[1] = chara->subCol[1];
+            unit->subCol[2] = chara->subCol[2];
+        }
+        break;
+    }
+    case 0x3D:
+        func_0054B510("OFF_NPCSCRIPT:\n");
+        if (args[0] == -1) {
+            FMAP_MoveAutoOFF();
+        } else {
+            FMAP_setNpcMoveOFF(FMAP_getNpcData(-1, -1, (s16)args[0]));
+        }
+        break;
+    case 0x3E:
+        func_0054B510("ON_NPCSCRIPT:\n");
+        if (args[0] == -1) {
+            FMAP_MoveAutoON();
+        } else {
+            FMAP_setNpcMoveAUTO(FMAP_getNpcData(-1, -1, (s16)args[0]));
+        }
+        break;
+    case 0x69:
+        func_0054B510("PLAY_KIHONMOTION:%d\n", args[0]);
+        FMAP_playKihonMotionModel(args[0]);
+        break;
+    case 0x3F:
+        func_0054B510("LIMIT_MAP_MOVE: %d %d\n", args[0], args[1]);
+        FMAP_worldMoveLimit(args[0], args[1]);
+        break;
+    case 0x40:
+        func_0054B510("LIMIT_CANCEL_MAP_MOVE:\n");
+        FMAP_worldMoveLimitCancel();
+        break;
+    case 0x43:
+        func_0054B510("OPEN_SHOP:\n");
+        EVTM_SYS->unk25AF = 1;
+        EVTM_SYS->unk25B0 = 5;
+        break;
+    case 0x48: {
+        u8 *camera;
+
+        func_0054B510("SET_CLEARCOLOR: %d %d %d\n", args[0], args[1], args[2]);
+        camera = B3D_GetCamera(3);
+        camera[0x4C] = args[0];
+        camera[0x4D] = args[1];
+        camera[0x4E] = args[2];
+        FMAP_CameraClearColor(args[0], args[1], args[2]);
+        break;
+    }
+    case 0x4E:
+        func_0054B510("SET_MESSAGETRIGGER_ON:\n");
+        EVMF_SetTrigger(0, 0);
+        D_0058E31C = args[0];
+        break;
+    case 0x4F:
+        func_0054B510("SLEEP %d:\n", args[0]);
+        EVTHI_SetSleepCnt(args[0]);
+        break;
+    case 0x50: {
+        u8 member;
+
+        func_0054B510("GET_PARTYMEMBER %d %d\n", args[0], args[1]);
+        member = GLB_DATA->unkB89[args[1]];
+        if (member != 0xFF) {
+            EvtSetHensu((u16)args[0], GLB_DATA->unkB90[member].unk0);
+        } else {
+            EvtSetHensu((u16)args[0], 0xFF);
+        }
+        break;
+    }
+    case 0x51:
+        func_0054B510("SET_EYELIGHT %d %d\n", args[0], args[1]);
+        FMAP_setEyeLightModel(args[0], args[1]);
+        break;
+    case 0x52:
+        func_0054B510("SET_GUIDEMAP_ICON %d %d %d\n", args[0], args[1], args[2]);
+        if (args[1] != 0) {
+            if (args[0] != 0) {
+                EVTM_SYS->guideIcon |= 1 << args[2];
+            } else {
+                EVTM_SYS->guideIcon &= ~(1 << args[2]);
+            }
+        } else {
+            if (args[0] != 0) {
+                EVTM_SYS->gmapTown |= 1 << args[2];
+            } else {
+                EVTM_SYS->gmapTown &= ~(1 << args[2]);
+            }
+        }
+        break;
+    case 0x81:
+        func_0054B510("SET_VISIT_TOWN %d %d\n", args[0], args[1]);
+        if (args[0] != 0) {
+            EVTM_SYS->visitTown |= 1 << args[1];
+        } else {
+            EVTM_SYS->visitTown &= ~(1 << args[1]);
+        }
+        break;
+    case 0x6A:
+        func_0054B510("CLEAR_VISITTOWN\n");
+        EVTM_SYS->visitTown = 0;
+        break;
+    case 0x6B:
+        func_0054B510("COPY_GMAP_TOWN\n");
+        EVTM_SYS->visitTown = EVTM_SYS->gmapTown;
+        break;
+    case 0x53: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("PLAY_NECKMOTION %d %d\n", args[0], args[1]);
+        FMAP_playNeckModel(args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_00549F50);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x54: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("GETON_SHIP %d\n");
+        FMAP_IventSetToujyo(args[0]);
+        EVTM_START_TASK(slot, task, func_0054ABC8);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x55: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("TAKEOFF_SHIP\n");
+        FMAP_IventSetRiriku(args[0]);
+        EVTM_START_TASK(slot, task, func_0054AC40);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x56: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("LANDING_SHIP %d\n", args[0]);
+        FMAP_IventSetTyakuriku(args[0]);
+        EVTM_START_TASK(slot, task, func_0054ACB8);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x57: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("GETOFF_SHIP %d\n", args[0]);
+        FMAP_IventSetOriru(args[0]);
+        EVTM_START_TASK(slot, task, func_0054AD30);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x58: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("LAUNCH_SHIP %d\n", args[0]);
+        FMAP_IventSetUtyuido(args[0]);
+        EVTM_START_TASK(slot, task, func_0054ADA8);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x59:
+        func_0054B510("SET_SHIPTYPE %d %d\n");
+        if (args[0] == -1) {
+            if (args[1] != 0) {
+                GLB_DATA->unkB8F |= 0x80;
+            } else {
+                GLB_DATA->unkB8F &= 0x7F;
+            }
+        } else {
+            GLB_DATA->unkB8F = (args[1] > 0) ? (args[0] | 0x80) : args[0];
+        }
+        break;
+    case 0x5A: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("MOVE_SHIP1 %d %d\n", args[0], args[1]);
+        FMAP_setFlyModel(args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_00549E00);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = args[1];
+        break;
+    }
+    case 0x5B: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("MOVE_SHIP2 %d %d %d \n", args[0], args[1], args[2]);
+        FMAP_setFlyModel4(args[0], args[1], args[2]);
+        EVTM_START_TASK(slot, task, func_00549E00);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = args[1];
+        break;
+    }
+    case 0x72:
+        func_0054B510("MOVE_SHIP1_N %d %d\n", args[0], args[1]);
+        FMAP_setFlyModel(args[0], args[1]);
+        break;
+    case 0x73:
+        func_0054B510("MOVE_SHIP2_N\n");
+        FMAP_setFlyModel4(args[0], args[1], args[2]);
+        break;
+    case 0x5C:
+        func_0054B510("LOCATE_SHIP\n");
+        EVTM_SYS->shipX = args[0];
+        EVTM_SYS->shipZ = args[1];
+        break;
+    case 0x5D:
+        func_0054B510("HEALING_PTMEMBER\n");
+        TownNaibu_ShukuhakuShuri(0);
+        break;
+    case 0x5E:
+        func_0054B510("SET_TIMEOUTEVENT\n");
+        FMAP_worldTimeLimit(args[0]);
+        break;
+    case 0x5F:
+        func_0054B510("DEL_TIMEOUTEVENT\n");
+        FMAP_worldTimeLimitCancel();
+        break;
+    case 0x66: {
+        BmapStockUnit *unit;
+        BmapCharaUnit *chara;
+        BmapUnitTemplate *tmpl;
+        s32 found;
+        s32 no;
+
+        found = 0;
+        i = 0;
+        func_0054B510("CHARAUNIT_OVERWRITE %d %d %d\n", args[0], args[1]);
+        for (; i < 6; i++) {
+            no = GLB_DATA->unkB89[i];
+            if (no != 0xFF && GLB_DATA->unkB90[no].unk0 == args[0]) {
+                found = 1;
+                break;
+            }
+        }
+        if (found) {
+            chara = (BmapCharaUnit *)&GLB_DATA->unk1DA8[args[0]];
+            no = func_691CA8(-1, 9, chara->parts[0]);
+            if (no != -1) {
+                unit = (BmapStockUnit *)GLB_DATA->unkBD8[no].name;
+                if (chara->parts[1] != 0xFFFF) {
+                    func_691CA8(no, 4, chara->parts[1]);
+                }
+                if (chara->parts[2] != 0xFFFF) {
+                    func_691CA8(no, 5, chara->parts[2]);
+                }
+                if (chara->parts[3] != 0xFFFF) {
+                    func_691CA8(no, 6, chara->parts[3]);
+                }
+                if (chara->parts[4] != 0xFFFF) {
+                    func_691CA8(no, 7, chara->parts[4]);
+                }
+                if (chara->parts[5] != 0xFFFF) {
+                    func_691CA8(no, 8, chara->parts[5]);
+                }
+                for (i = 0; i < 4; i++) {
+                    if (chara->weapons[i] != 0xFFFF) {
+                        func_691CA8(no, i, chara->weapons[i]);
+                    }
+                }
+                strcpy(unit->name, chara->name);
+                for (i = 0; i < 3; i++) {
+                    unit->unk12[i] = chara->unk12[i];
+                    chara->unk12[i] = 0;
+                }
+                func_696310(no);
+                unit->partCol[0] = chara->partCol[0];
+                unit->partCol[1] = chara->partCol[1];
+                unit->partCol[2] = chara->partCol[2];
+                unit->partCol[3] = chara->partCol[3];
+                unit->partCol[4] = chara->partCol[4];
+                unit->partCol[5] = chara->partCol[5];
+                for (i = 0; i < 2; i++) {
+                    unit->weaponCol[i] = chara->weaponCol[i];
+                }
+                unit->subCol[0] = chara->subCol[0];
+                unit->subCol[1] = chara->subCol[1];
+                unit->subCol[2] = chara->subCol[2];
+            }
+        }
+        func_0054AE20(args[0], args[1]);
+        if (found) {
+            tmpl = &D_0058DF78[args[1]];
+            func_691B60(tmpl->parts[0], 1);
+            if (tmpl->parts[1] != 0xFFFF) {
+                func_691B60(tmpl->parts[1], 1);
+            }
+            if (tmpl->parts[2] != 0xFFFF) {
+                func_691B60(tmpl->parts[2], 1);
+            }
+            if (tmpl->parts[3] != 0xFFFF) {
+                func_691B60(tmpl->parts[3], 1);
+            }
+            if (tmpl->parts[4] != 0xFFFF) {
+                func_691B60(tmpl->parts[4], 1);
+            }
+            if (tmpl->parts[5] != 0xFFFF) {
+                func_691B60(tmpl->parts[5], 1);
+            }
+            for (i = 0; i < 4; i++) {
+                if (tmpl->weapons[i] != 0xFFFF) {
+                    func_691B60(tmpl->weapons[i], 1);
+                }
+            }
+            for (i = 0; i < 6; i++) {
+                if (tmpl->sobi[i] != 0xFFFF && GLB_CheckItemAdd(tmpl->sobi[i]) != 0) {
+                    func_691B60(tmpl->sobi[i], 1);
+                }
+            }
+        }
+        break;
+    }
+    case 0x6C: {
+        GlbRec1DA8 *src;
+        GlbRec1DA8 *dst;
+
+        func_0054B510("CHARAUNIT_COPY %d %d\n", args[0], args[1]);
+        src = &GLB_DATA->unk1DA8[args[0]];
+        dst = &GLB_DATA->unk1DA8[args[1]];
+        *dst = *src;
+        break;
+    }
+    case 0x67: {
+        u32 k;
+        u8 member;
+        u8 top;
+
+        func_0054B510("CHANGE_TAIRETSUTOP %d\n", args[0]);
+        member = GLB_DATA->unkB89[0];
+        if (GLB_DATA->unkB90[member].unk0 != args[0]) {
+            k = 1;
+            do {
+                member = GLB_DATA->unkB89[k];
+                if (GLB_DATA->unkB90[member].unk0 == args[0]) {
+                    top = GLB_DATA->unkB89[0];
+                    GLB_DATA->unkB89[0] = member;
+                    GLB_DATA->unkB89[k] = top;
+                    break;
+                }
+                k++;
+            } while (k < 6);
+        }
+        break;
+    }
+    case 0x6D:
+        func_0054B510("GET_STOCKUNIT_BODYNO %d %d\n", args[0], args[1]);
+        EvtSetHensu((u16)args[1], GLB_DATA->unkBD8[args[0] - 0x41A].unk20[0]);
+        break;
+    case 0x6E: {
+        u32 k;
+        u8 member;
+
+        func_0054B510("CHECK_PTMEMBER %d %d\n", args[0], args[1]);
+        EvtSetHensu((u16)args[1], 0);
+        for (k = 0; k < 6; k++) {
+            member = GLB_DATA->unkB89[k];
+            if (member != 0xFF && GLB_DATA->unkB90[member].unk0 == args[0]) {
+                EvtSetHensu((u16)args[1], 1);
+                break;
+            }
+        }
+        break;
+    }
+    case 0x71: {
+        FmapPlayerWork *player;
+
+        func_0054B510("GET_PLAYERPOS %d %d %d\n", args[0], args[1], args[3]);
+        player = FMAP_PlayerWorkGet();
+        EvtSetHensu((u16)args[0], (s16)player->pos[0]);
+        EvtSetHensu((u16)args[1], (s16)player->pos[1]);
+        EvtSetHensu((u16)args[2], (s16)player->pos[2]);
+        break;
+    }
+    case 0x77: {
+        s32 count;
+        u8 member;
+        u8 chara;
+
+        count = 0;
+        i = 0;
+        func_0054B510("GET_CHENGEKANO_MEMBER\n");
+        for (; i < 6; i++) {
+            member = GLB_DATA->unkB89[i];
+            if (member == 0xFF) {
+                break;
+            }
+            chara = GLB_DATA->unkB90[member].unk0;
+            if (GLB_DATA->unk1880[chara].unk76 & 1) {
+                EvtSetHairetsu(0x5D, count++, chara);
+            }
+        }
+        EvtSetHensu(0x1D, count);
+        break;
+    }
+    case 0x78: {
+        s32 count;
+        u32 k;
+        u8 member;
+
+        count = 0;
+        k = 0;
+        func_0054B510("GET_PTMEMBER\n");
+        for (; k < 6; k++) {
+            member = GLB_DATA->unkB89[k];
+            if (member == 0xFF) {
+                break;
+            }
+            EvtSetHairetsu(0x5D, count++, GLB_DATA->unkB90[member].unk0);
+        }
+        EvtSetHensu(0x1D, count);
+        break;
+    }
+    case 0x7A:
+        func_0054B510("GET_CHARATYPE %d %d\n", args[0], args[1]);
+        EvtSetHensu((u16)args[1], GLB_DATA->unk1880[args[0]].unkF);
+        break;
+    case 0x7F:
+        func_0054B510("MAKE_LFILETER %d \n", args[0]);
+        ESEF_LFilterMakeForEventBtl(args[0]);
+        break;
+    case 0x82: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_0054B510("MS_RELOAD \n");
+        FMAP_MsReload();
+        EVTM_START_TASK(slot, task, func_0054B470);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        break;
+    }
+    case 0x85: {
+        s16 fmapNo;
+        s16 areaNo;
+
+        func_0054B510("GMAP_SET_FLAG %d \n", args[0]);
+        FMAP_getMapAreaNo(args[0], &fmapNo, &areaNo, NULL);
+        fmapNo--;
+        areaNo--;
+        EVTM_SYS->guideIcon |= 1 << fmapNo;
+        EVTM_SYS->gmapFlag[fmapNo][areaNo / 32] |= 1 << areaNo;
+        break;
+    }
+    case 0x86: {
+        s32 complete;
+        s32 k;
+
+        complete = 1;
+        func_0054B510("MSZUKAN_IS_COMPLETE %d \n", args[0]);
+        for (k = 0; k < 0x100; k++) {
+            if (EvtGetHairetsu(0x67, k) == 0) {
+                complete = 0;
+                break;
+            }
+        }
+        if (complete) {
+            for (k = 0; k < 0xE; k++) {
+                if (EvtGetHairetsu(0x68, k) == 0) {
+                    complete = 0;
+                    break;
+                }
+            }
+        }
+        EvtSetHensu((u16)args[0], complete);
+        break;
+    }
+    default:
+        func_0054B510("funcNo %d\n", cmd);
+        break;
+    }
+}
 
 /* from ovl/tmap/work/port/func_00549D68.c */
 /* Event task: waits until map objects, ADX data and effect materials are loaded, then resets the pachi effect and ends. */
@@ -18472,11 +22325,41 @@ void func_00549E00(Task *task)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00549E70);
+/* from ovl/tmap/work/near/func_00549E70.c */
+void func_00549E70(Task *task)
+{
+    EvfTaskWork *work = (EvfTaskWork *)task->state;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00549EE0);
+    if (FMAP_statTurnModel(work->unk8) == 0) {
+        gEvtFuncInfo[work->slot].unk0 = 0;
+        gEvtFuncInfo[work->slot].state = 2;
+        SYS_DelTask(task);
+    }
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00549F50);
+/* from ovl/tmap/work/near/func_00549EE0.c */
+void func_00549EE0(Task *task)
+{
+    EvfTaskWork *work = (EvfTaskWork *)task->state;
+
+    if (FMAP_statMotionModel(work->unk8) == 0) {
+        gEvtFuncInfo[work->slot].unk0 = 0;
+        gEvtFuncInfo[work->slot].state = 2;
+        SYS_DelTask(task);
+    }
+}
+
+/* from ovl/tmap/work/near/func_00549F50.c */
+void func_00549F50(Task *task)
+{
+    EvfTaskWork *work = (EvfTaskWork *)task->state;
+
+    if (FMAP_statNeckModel(work->unk8) == 0) {
+        gEvtFuncInfo[work->slot].unk0 = 0;
+        gEvtFuncInfo[work->slot].state = 2;
+        SYS_DelTask(task);
+    }
+}
 
 /* from ovl/tmap/work/port/func_00549FC0.c */
 /* Event task: waits for the NPC to finish turning, shows its message, then lets it walk again and ends. */
@@ -18607,7 +22490,17 @@ void func_0054A410(Task *task)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0054A480);
+/* from ovl/tmap/work/bmap_port/func_0054A480.c */
+void func_0054A480(Task *task)
+{
+    EvfTaskWork *work = (EvfTaskWork *)task->state;
+
+    if (CPT_GetMonitorStat(work->unk8) == 0) {
+        gEvtFuncInfo[work->slot].unk0 = 0;
+        gEvtFuncInfo[work->slot].state = 2;
+        SYS_DelTask(task);
+    }
+}
 
 /* from ovl/tmap/work/port/func_0054A4F0.c */
 /* Event task: opens a treasure box and gives its content (item, unit with its parts, or money), then shows the message. */
@@ -18743,9 +22636,29 @@ void func_0054AA70(Task *task)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0054AAE8);
+/* from ovl/tmap/work/near/func_0054AAE8.c */
+void func_0054AAE8(Task *task)
+{
+    EvfTaskWork *work = (EvfTaskWork *)task->state;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0054AB58);
+    if (ESEF_ScreenEffectQuery(work->unk8) == 0) {
+        gEvtFuncInfo[work->slot].unk0 = 0;
+        gEvtFuncInfo[work->slot].state = 2;
+        SYS_DelTask(task);
+    }
+}
+
+/* from ovl/tmap/work/near/func_0054AB58.c */
+void func_0054AB58(Task *task)
+{
+    EvfTaskWork *work = (EvfTaskWork *)task->state;
+
+    if (CHARFACE_IsEndLoad() == 1) {
+        gEvtFuncInfo[work->slot].unk0 = 0;
+        gEvtFuncInfo[work->slot].state = 2;
+        SYS_DelTask(task);
+    }
+}
 
 /* from ovl/tmap/work/port/func_0054ABC8.c */
 /* Event task: waits until the MS work->unk8 has finished its entrance, then ends. */
@@ -18760,13 +22673,53 @@ void func_0054ABC8(Task *task)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0054AC40);
+/* from ovl/tmap/work/near/func_0054AC40.c */
+void func_0054AC40(Task *task)
+{
+    EvfTaskWork *work = (EvfTaskWork *)task->state;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0054ACB8);
+    if (FMAP_IventStatRiriku((s16)work->unk8) == 1) {
+        gEvtFuncInfo[work->slot].unk0 = 0;
+        gEvtFuncInfo[work->slot].state = 2;
+        SYS_DelTask(task);
+    }
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0054AD30);
+/* from ovl/tmap/work/near/func_0054ACB8.c */
+void func_0054ACB8(Task *task)
+{
+    EvfTaskWork *work = (EvfTaskWork *)task->state;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0054ADA8);
+    if (FMAP_IventStatTyakuriku((s16)work->unk8) == 1) {
+        gEvtFuncInfo[work->slot].unk0 = 0;
+        gEvtFuncInfo[work->slot].state = 2;
+        SYS_DelTask(task);
+    }
+}
+
+/* from ovl/tmap/work/near/func_0054AD30.c */
+void func_0054AD30(Task *task)
+{
+    EvfTaskWork *work = (EvfTaskWork *)task->state;
+
+    if (FMAP_IventStatOriru((s16)work->unk8) == 1) {
+        gEvtFuncInfo[work->slot].unk0 = 0;
+        gEvtFuncInfo[work->slot].state = 2;
+        SYS_DelTask(task);
+    }
+}
+
+/* from ovl/tmap/work/near/func_0054ADA8.c */
+void func_0054ADA8(Task *task)
+{
+    EvfTaskWork *work = (EvfTaskWork *)task->state;
+
+    if (FMAP_IventStatUtyuido((s16)work->unk8) == 1) {
+        gEvtFuncInfo[work->slot].unk0 = 0;
+        gEvtFuncInfo[work->slot].state = 2;
+        SYS_DelTask(task);
+    }
+}
 
 /* from ovl/tmap/work/port/func_0054AE20.c */
 /* Builds character unit charaNo from unit template tmplNo: copies name, parts and equipment, lays the equipment out on the 8x8 grid and updates the sortie record. */
@@ -18965,7 +22918,19 @@ s32 EVMF_InitMsg(s32 msgNo)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", EVMF_InitNpcMsg);
+/* from ovl/tmap/work/named/EVMF_InitNpcMsg.c */
+s32 EVMF_InitNpcMsg(s32 msgNo)
+{
+    D_0058E32A = msgNo;
+    D_0058E330[1] = -1;
+    if (msgNo >= 0) {
+        D_0058E330[1] = _DISC_RegistReadFile(msgNo, 4, (u32)D_0063A338);
+        if (D_0058E330[1] < 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/EVMF_IsUseMsg.c */
 /* Waits for the message files to load, then unpacks the system messages and creates the message window and form; 0 while still loading. */
@@ -19257,7 +23222,13 @@ void EVMF_DelMsg(s32 animate)
     D_00636328[D_0063631C] = 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", EVMF_SetInsVal);
+/* from ovl/tmap/work/named/EVMF_SetInsVal.c */
+s32 EVMF_SetInsVal(s32 value, u32 index)
+{
+    if (index >= 8) return 0;
+    D_00640738[index] = value;
+    return 1;
+}
 
 /* from ovl/tmap/work/port/EVMF_GetInsVal.c */
 /* Returns message insert slot idx (0-7), or -1 if idx is out of range. */
@@ -19285,12 +23256,16 @@ void EVMF_SetPageCursor(s32 on)
 
 /* from ovl/tmap/work/port/EVMF_SetCamera.c */
 /* Sets the camera used by the event message window. */
-void EVMF_SetCamera(s32 camera)
+s32 EVMF_SetCamera(s32 camera)
 {
-    MSF_MsgSetCamera(D_0063631C, camera);
+    return MSF_MsgSetCamera(D_0063631C, camera);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", EVMF_GetCamera);
+/* from ovl/tmap/work/named/EVMF_GetCamera.c */
+s32 EVMF_GetCamera(void)
+{
+    return MSF_MsgGetCamera(D_0063631C);
+}
 
 /* from ovl/tmap/work/port/EVMF_SetTrigger.c */
 /* Sets whether the event message waits for a button trigger (and whether it auto-advances) and assigns the trigger table. */
@@ -19314,10 +23289,10 @@ void EVMF_SetWndPos(s32 pos)
 }
 
 /* from ovl/tmap/work/port/EVMF_SetInsWord.c */
-/* Removes the fade task and its resources. */
-void EVMF_SetInsWord(void)
+/* Forward the insertion word and slot to the event message system. */
+s32 EVMF_SetInsWord(s32 value, u32 index)
 {
-    EVMF_SetInsVal();
+    return EVMF_SetInsVal(value, index);
 }
 
 /* from ovl/tmap/work/port/func_0054C280.c */
@@ -19689,7 +23664,37 @@ s32 EVMF_MsgAnimCallBack_Pgcur(s32 msg, s32 mode)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", EVMF_MsgAnimCallBack_Edcur);
+/* from ovl/tmap/work/named/EVMF_MsgAnimCallBack_Edcur.c */
+s32 EVMF_MsgAnimCallBack_Edcur(s32 msg, s32 mode)
+{
+    MsfMsgContext *ctx;
+    MsfPgcurAnim *pg;
+    f32 amp;
+    s32 alpha;
+    s32 i;
+
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return 0;
+    }
+    pg = (MsfPgcurAnim *)((u8 *)ctx + 0x258);
+    switch (mode) {
+    case 0:
+        pg->amp = 0x60;
+        pg->speed = 0.13089967f;
+        pg->frame = 0;
+    case 1:
+        amp = pg->amp;
+        alpha = (s32)(amp - amp * cosf(pg->speed * pg->frame++)) + 0x3F;
+        for (i = 0; i < 4; i++) {
+            pg->obj->mesh->colors[i].a = alpha;
+        }
+        break;
+    case 2:
+        break;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_0054D158.c */
 /* Returns the address of entry `index` of an "MRG" archive in memory, or 0 if the header or index is invalid. */
@@ -20330,7 +24335,11 @@ s32 MEFFECT_EffectStart(s32 effectNo)
     return i;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MEFFECT_EffectGetWork);
+/* from ovl/tmap/work/named/MEFFECT_EffectGetWork.c */
+EvtSceneEffect *MEFFECT_EffectGetWork(s32 handle)
+{
+    return (EvtSceneEffect *)D_0064C2CC[handle];
+}
 
 /* from ovl/tmap/work/port/MEFFECT_EffectDel.c */
 /* Frees an effect slot once its effect has finished (state 0xFF); returns -1 while it still runs. */
@@ -20442,7 +24451,86 @@ void func_0054EF08(s32 group, MeffectParticleWork *work)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0054F178);
+/* from ovl/tmap/work/bmap_port/func_0054F178.c */
+/* Effect part: two full-screen quads whose texture coordinates scroll every frame. */
+void func_0054F178(s32 part, MeffectPartWork *work)
+{
+    CptQuadPrim *prim;
+    s32 i;
+    s32 j;
+
+    switch (work->stat) {
+    case 0:
+        j = 0; /* free prim slots found */
+        for (i = 9; i >= 0; i--) {
+            if (D_0064D7A0[i] == 0) {
+                work->prim[j++] = i + 0x6AA;
+                if (j == 2) {
+                    break;
+                }
+            }
+        }
+        if (j == 2) {
+            for (i = 0; i < 2; i++) {
+                D_0064D7A0[work->prim[i] - 0x6AA] = 1;
+            }
+            for (i = 0; i < 2; i++) {
+                prim = (CptQuadPrim *)B3D_Get2DDrawPrim(work->prim[i]);
+                prim->unk8 = 0x4F01;
+                prim->unkC = work->prio;
+                prim->unkD = 3;
+                prim->unkE = (i == 0);
+                prim->unkF = 3;
+                for (j = 0; j < 4; j++) {
+                    prim->colors[j].r = 0xFF;
+                    prim->colors[j].g = 0xFF;
+                    prim->colors[j].b = 0xFF;
+                    prim->colors[j].a = 0xFF;
+                }
+                prim->unk98 = D_0064D7B0[D_0059B920[part][0]].handle;
+                for (j = 0; j < 4; j++) {
+                    prim->u[j] = D_0059D9D8[i][j];
+                    prim->v[j] = D_0059D9E8[i][j];
+                    prim->x[j] = D_0059D9B8[i][j];
+                    prim->y[j] = D_0059D9C8[i][j];
+                    prim->z[j] = 0;
+                }
+                B3D_Link2DDrawPrim(work->prim[i]);
+            }
+            work->stat = 1;
+        } else {
+            func_00552458("prim over \n");
+        }
+        break;
+    case 1:
+        for (i = 0; i < 2; i++) {
+            prim = (CptQuadPrim *)B3D_Get2DDrawPrim(work->prim[i]);
+            prim->unkC = work->prio;
+            for (j = 0; j < 4; j++) {
+                prim->u[j] += 0x4D;
+                prim->v[j] += 0xB3;
+            }
+            if ((u16)prim->u[0] > 0x100) {
+                for (j = 0; j < 4; j++) {
+                    prim->u[j] -= 0x100;
+                }
+            }
+            if ((u16)prim->v[0] > 0x100) {
+                for (j = 0; j < 4; j++) {
+                    prim->v[j] -= 0x100;
+                }
+            }
+        }
+        break;
+    case 0xFE:
+        for (i = 0; i < 2; i++) {
+            B3D_UnLink2DDrawPrim(work->prim[i]);
+            D_0064D7A0[work->prim[i] - 0x6AA] = 0;
+        }
+        work->stat = 0xFF;
+        break;
+    }
+}
 
 /* from ovl/tmap/work/port/func_0054F550.c */
 /* Effect part: one screen sprite whose colour and texture window follow interpolated key frames. */
@@ -21117,7 +25205,43 @@ void func_00551248(s32 slot)
     D_0058F680[part](part, D_0064C2C8[slot].work);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005512B0);
+/* from ovl/tmap/work/bmap_port/func_005512B0.c */
+/* Runs one frame of a two-part map effect: starts/stops both parts at the effect's position and calls their handlers. */
+void func_005512B0(s32 slot)
+{
+    MeffectPairWork *work = (MeffectPairWork *)D_0064C2C8[slot].work;
+    s32 id = D_0064C2C8[slot].id;
+    MeffectPairPartWork *sub;
+    s32 i;
+    s32 part;
+
+    if (work->stat == 0) {
+        for (i = 0; i < sizeof(work->part) / sizeof(work->part[0]); i++) {
+            sub = &work->part[i];
+            sub->stat = 0;
+            sub->prio = work->prio;
+            sub->pos.x = work->x;
+            sub->pos.y = work->y;
+            sub->pos.z = work->z;
+            sub->scale = 1.0f;
+        }
+        work->stat = 1;
+        work->frame = 0;
+    } else if (work->stat == 0xFE) {
+        for (i = 0; i < sizeof(work->part) / sizeof(work->part[0]); i++) {
+            sub = &work->part[i];
+            sub->stat = 0xFE;
+        }
+        work->stat = 0xFF;
+    }
+    if (work->stat == 1) {
+        work->frame++;
+    }
+    for (i = 0; i < 2; i++) {
+        part = D_0059C538[id][i];
+        D_0058F680[part](part, &work->part[i]);
+    }
+}
 
 /* from ovl/tmap/work/port/func_00551410.c */
 /* Effect with seven parts at one position: parts 1-4 restart at frames 13/28/42/1 of a 60-frame cycle. */
@@ -21197,7 +25321,45 @@ void func_00551410(s32 slot)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005517E8);
+/* from ovl/tmap/work/bmap_port/func_005517E8.c */
+/* Effect with two parts: starts both at the effect's position (second one unscaled), stops both, then runs their handlers. */
+void func_005517E8(s32 slot)
+{
+    MeffectDuoWork *work;
+    MeffectParamExWork *first;
+    MeffectObjExWork *second;
+    s32 effectNo;
+    s32 i;
+
+    work = (MeffectDuoWork *)D_0064C2C8[slot].work;
+    first = &work->part[0].param;
+    second = &work->part[1].obj;
+    effectNo = D_0064C2C8[slot].id;
+    if (work->stat == 0) {
+        first->stat = 0;
+        first->prio = work->prio;
+        first->pos = work->pos;
+        first->param = work->param;
+        second->stat = 0;
+        second->prio = work->prio;
+        work->part[1].obj.pos = work->pos;
+        second->scale = 1.0f;
+        work->stat = 1;
+    }
+    if (work->stat == 0xFE) {
+        __asm__ volatile ("" : "+r"(second) : : "memory");
+        first->pos = work->pos;
+        work->part[1].obj.pos = work->pos;
+        second->scale = 1.0f;
+        for (i = 1; i >= 0; i--) {
+            work->part[i].obj.stat = 0xFE;
+        }
+        work->stat = 0xFF;
+    }
+    for (i = 0; i < 2; i++) {
+        D_0058F680[D_0059C538[effectNo][i]](D_0059C538[effectNo][i], &work->part[i]);
+    }
+}
 
 /* from ovl/tmap/work/port/func_00551978.c */
 /* Runs every part handler of the effect in a slot (up to 5 parts, list ends at -1), all on the same work buffer. */
@@ -21589,7 +25751,14 @@ s32 MNMF_GSysMenuMainQuery(void)
     return 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MNMF_GSysMenuMainStockIndex);
+/* from ovl/tmap/work/named/MNMF_GSysMenuMainStockIndex.c */
+s32 MNMF_GSysMenuMainStockIndex(void)
+{
+    if (D_0058FA84 == NULL) {
+        return -1;
+    }
+    return *(s32 *)((u8 *)D_0058FA84->state + 0x34);
+}
 
 /* from ovl/tmap/work/port/MNMF_GSysMenuMainSend.c */
 /* Resumes the system menu (clears the wait flag), or closes its window and deletes the task. */
@@ -21783,7 +25952,168 @@ void func_00552C58(MnmfMapMenuWork *work, s32 list)
     work->step = 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00552D58);
+/* from ovl/tmap/work/bmap_port/func_00552D58.c */
+/* Parts shop main step: unit list, status window, parts list and the buy/equip confirmation. */
+s32 func_00552D58(BmapPartsShopWork *work)
+{
+    s32 sel;
+    s32 msgOfs;
+    s32 result;
+
+    switch (work->state) {
+    case 0:
+        if (func_00556D88(work)) {
+            if (work->result == 1) {
+                work->chara = work->cursor;
+                SWEF_FadeOut(0x30, 1, 0);
+                work->state = 2;
+            } else if (work->result == 2) {
+                MSList_Close();
+                work->unk0 = 2;
+                work->state = 0;
+                return 1;
+            } else if (work->result == 3) {
+                work->chara = work->cursor;
+                TMENU_StatusWinOpen(work->chara);
+                work->state = 1;
+            list_off:
+                func_00557648(work);
+                ShopMenu_Disp(0);
+                MSF_MsgOff(work->msgId);
+            }
+        }
+        break;
+    case 1:
+        func_00557028(work);
+        if (work->result == 2) {
+            TMENU_StatusWinClose();
+            work->state = 0;
+            func_00557618(work);
+        list_on:
+            ShopMenu_Disp(1);
+            ShopMenu_Refresh();
+            msgOfs = (work->flags2 & 1) ? 3 : 2;
+            MSF_MsgOn(work->msgId, work->msgBase + msgOfs);
+        }
+        break;
+    case 2:
+        if (SWEF_FadeSync() == 0) {
+            FMAP_TaskDispOff();
+            KyokaMenu_Open(work->chara, work->unk8, 3);
+            func_6A8130(work->chara, 8, 0x38);
+            func_6A9E60(work->chara, 8, 0x10A, 1);
+            func_005532E0(work, 0, -1);
+            KyokaMenu_Suspend(1);
+            func_00557510(work, 1);
+            if (!(work->flags & 0x4000)) {
+                func_00557748(work, 1);
+            }
+            SWEF_FadeIn(0x30, 1, 0);
+            ESEF_LFilterSetDispChunk(0);
+            func_6A6990(0x52, NULL);
+            work->state = 3;
+            goto list_off;
+        }
+        break;
+    case 3:
+        if (SWEF_FadeSync() == 0) {
+            KyokaMenu_Suspend(0);
+            work->state = 4;
+        }
+        break;
+    case 4:
+        sel = KyokaMenu_GetCursorPos();
+        func_6A6990(sel + 0x52, NULL);
+        func_005532E0(work, sel, -1);
+        if (func_005570A8(work)) {
+            result = work->result;
+            if (result == 1) {
+                work->unk1A = work->cursor;
+                Kakunin2_Open(1, 0x158, 0x82, 3);
+                CreditWindow_Open(1, 3);
+                CreditWindow_SetCredit(1, func_00557DD0(work->unk8, work->chara, work->unk1A));
+                if (!(work->flags & 0x4000)) {
+                    func_00557748(work, 1);
+                }
+                SosaGuide_Close();
+                MSList_Suspend(1);
+                work->state = 5;
+            } else if (result == 2) {
+                SWEF_FadeOut(0x30, 1, 0);
+                work->state = 6;
+            } else if (result == 3) {
+                func_00557748(work, !(work->flags & 0x4000));
+                func_005577D8(work);
+            } else if (result == 5 || result == 6) {
+                func_005575A8(work);
+                KyokaMenu_Reflesh(work->chara);
+                func_6A81E8(work->chara);
+                func_6A9F60(work->chara);
+                func_005532E0(work, sel, -1);
+            }
+        }
+        break;
+    case 5:
+        if (func_00556C98(work)) {
+            result = work->result;
+            if (result == 1) {
+                work->flags2 |= 1;
+                func_00557F20(work->unk8, work->chara, work->unk1A);
+                KyokaMenu_Reflesh(work->chara);
+                MSList_Refresh();
+                func_005532E0(work, work->unk1A, -1);
+                CreditWindow_SetCredit(0, func_00557A38());
+                CreditWindow_SetCredit(1, func_00557DD0(work->unk8, work->chara, work->unk1A));
+            } else if (result != 2) {
+                break;
+            }
+            Kakunin2_Close();
+            CreditWindow_Close(1);
+            if (work->flags & 0x2000) {
+                SosaGuide_Open(3);
+            } else if (work->flags & 0x4000) {
+                func_00557748(work, 0);
+            }
+            KyokaMenu_Suspend(0);
+            func_6A9F90();
+            MSList_Suspend(0);
+            MSList_ButtonMode(2);
+            work->state = 4;
+        }
+        break;
+    case 6:
+        if (SWEF_FadeSync() == 0) {
+            KyokaMenu_Close();
+            func_6A8230();
+            func_6A9FA8();
+            func_00557568(work);
+            if (work->flags & 0x4000) {
+                func_00557748(work, 0);
+            }
+            work->state = 7;
+        }
+        break;
+    case 7:
+        if (MSDispWindow_GetStat() == 0) {
+            func_6A6990(D_00590110[work->unk6].msg[work->unkC], NULL);
+            FMAP_TaskDispOn();
+            SWEF_FadeIn(0x30, 1, 0);
+            ESEF_LFilterSetDispChunk(1);
+            func_00557618(work);
+            MSList_Suspend(1);
+            work->state = 8;
+            goto list_on;
+        }
+        break;
+    case 8:
+        if (SWEF_FadeSync() == 0) {
+            MSList_Suspend(0);
+            work->state = 0;
+        }
+        break;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_005532E0.c */
 /* Shows the status values of the selected unit, or the values it would have with part itemNo in the current slot. */
@@ -22084,9 +26414,268 @@ s32 func_00553418(BmapPartsShopWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00553B50);
+/* from ovl/tmap/work/bmap_port/func_00553B50.c */
+/* Weapon shop state machine: pick a unit, open its weapon list and change its weapons. */
+s32 func_00553B50(BmapPartsShopWork *work)
+{
+    BmapMsgParam param;
+    s32 ofs;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00553FC8);
+    switch (work->state) {
+    case 0:
+        if (func_00556D88(work)) {
+            s32 result = work->result;
+            if (result == 1) {
+                work->chara = work->cursor;
+                if (work->cancel < 0) {
+                    MSList_Bright(50);
+                    param.no = work->chara;
+                    param.arg = 0xFFFF;
+                    func_6BA9D0(0x26, &param);
+                    work->state = 9;
+                } else {
+                    SWEF_FadeOut(0x30, 1, 0);
+                    work->state = 2;
+                }
+            } else if (result == 2) {
+                MSList_Close();
+                work->unk0 = result;
+                work->state = 0;
+                return 1;
+            } else if (result == 3) {
+                work->chara = work->cursor;
+                TMENU_StatusWinOpen(work->chara);
+                work->state = 1;
+            msgoff:
+                func_00557648(work);
+                ShopMenu_Disp(0);
+                MSF_MsgOff(work->msgId);
+                return 1;
+            } else {
+                return 1;
+            }
+        }
+        break;
+    case 9:
+        func_6BAA78(&work->result);
+        if (work->result != 1 && work->result != 2) {
+            return 1;
+        }
+        func_6BAA58();
+        MSList_Bright(100);
+        goto resume;
+    case 1:
+        func_00557028(work);
+        if (work->result == 2) {
+            TMENU_StatusWinClose();
+            work->state = 0;
+            func_00557618(work);
+        msgon:
+            ShopMenu_Disp(1);
+            ShopMenu_Refresh();
+            ofs = (work->flags2 & 4) ? 7 : 6;
+            MSF_MsgOn(work->msgId, work->msgBase + ofs);
+        }
+        return 1;
+    case 2:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        FMAP_TaskDispOff();
+        ColorWindow_Open(work->chara, 3);
+        ColorWindow_Suspend(1);
+        func_00557510(work, 1);
+        SWEF_FadeIn(0x30, 1, 0);
+        ESEF_LFilterSetDispChunk(0);
+        func_6A6990(0x43, NULL);
+        work->state = 3;
+        goto msgoff;
+    case 3:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        ColorWindow_Suspend(0);
+        work->state = 4;
+        break;
+    case 4: {
+        s32 result;
+
+        func_6A6990(ColorWindow_GetCursorPos() + 0x43, NULL);
+        if (func_00557250(work) == 0) {
+            break;
+        }
+        result = work->result;
+        if (result == 1) {
+            work->slot = work->cursor;
+            ColorList_Open(3);
+            SosaGuide_Close();
+            MSList_Suspend(1);
+            work->state = 5;
+        } else if (result == 2) {
+            SWEF_FadeOut(0x30, 1, 0);
+            work->state = 6;
+        } else if (result == 3) {
+            func_005577D8(work);
+            return 1;
+        } else if (result == 5 || result == 6) {
+            func_005575A8(work);
+            ColorWindow_Refresh(work->chara);
+            return 1;
+        } else {
+            return 1;
+        }
+        break;
+    }
+    case 5:
+        if (func_00557318(work)) {
+            s32 result = work->result;
+            if (result == 1) {
+                work->flags2 |= 4;
+                func_00558EB0(work->chara, work->slot, work->cursor);
+                ColorWindow_Refresh(work->chara);
+                MSDispWindow_Refresh();
+                goto close;
+            } else if (result == 2) {
+            close:
+                ColorList_Close();
+                ColorWindow_Suspend(0);
+                if (work->flags & 0x2000) {
+                    SosaGuide_Open(3);
+                }
+                MSList_Suspend(0);
+                MSList_ButtonMode(2);
+                work->state = 4;
+            } else {
+                return 1;
+            }
+        }
+        break;
+    case 6:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        ColorWindow_Close();
+        func_00557568(work);
+        work->state = 7;
+        break;
+    case 7:
+        if (MSDispWindow_GetStat() != 0) {
+            return 1;
+        }
+        func_6A6990(D_00590110[work->unk6].msg[work->unkC], NULL);
+        FMAP_TaskDispOn();
+        SWEF_FadeIn(0x30, 1, 0);
+        ESEF_LFilterSetDispChunk(1);
+        func_00557618(work);
+        MSList_Suspend(1);
+        work->state = 8;
+        goto msgon;
+    case 8:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+    resume:
+        MSList_Suspend(0);
+        work->state = 0;
+        break;
+    }
+    return 1;
+}
+
+/* from ovl/tmap/work/bmap_port/func_00553FC8.c */
+/* Map menu MS list step: pick an MS, show its status window, confirm dialog or fade out to the MS viewer. */
+s32 func_00553FC8(MnmfMapMenuWork *work)
+{
+    BmapMsgParam param;
+    s32 result;
+    s32 msg;
+
+    switch (work->step) {
+    case 0:
+        if (func_00556D88(work) == 0) {
+            break;
+        }
+        result = work->unk20;
+        if (result == 1) {
+            work->unkE = work->unk24;
+            if (work->unk28 < 0) {
+                MSList_Bright(50);
+                param.no = work->unkE;
+                param.arg = 0xFFFF;
+                func_6BA9D0(0x27, &param);
+                work->step = 4;
+            } else {
+                SWEF_FadeCancel();
+                SWEF_FadeOut(0x30, 1, 0);
+                work->step = 2;
+            }
+        } else if (result == 2) {
+            MSList_Close();
+            work->mode = result;
+            work->step = 0;
+            return 1;
+        } else if (result == 3) {
+            work->unkE = work->unk24;
+            TMENU_StatusWinOpen(work->unkE);
+            work->step = 1;
+            func_00557648(work);
+        menu_hide:
+            ShopMenu_Disp(0);
+            MSF_MsgOff(work->unk44);
+            return 1;
+        } else {
+            return 1;
+        }
+        break;
+    case 4:
+        func_6BAA78(&work->unk20);
+        if ((u32)(work->unk20 - 1) < 2) {
+            func_6BAA58();
+            MSList_Bright(100);
+            MSList_Suspend(0);
+            work->step = 0;
+            break;
+        }
+        return 1;
+    case 1:
+        func_00557028(work);
+        if (work->unk20 != 2) {
+            return 1;
+        }
+        TMENU_StatusWinClose();
+    menu_resume:
+        ShopMenu_Disp(1);
+        ShopMenu_Refresh();
+        func_00557618(work);
+        msg = (work->unk42 & 8) ? 9 : 8;
+        MSF_MsgOn(work->unk44, work->unk48 + msg);
+        work->step = 0;
+        break;
+    case 2:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        FMAP_TaskDispOff();
+        SWEF_FadeCancel();
+        INPUTMSNAME_Start(work->unkE);
+        func_00557648(work);
+        MSList_Suspend(1);
+        ESEF_LFilterSetDispChunk(0);
+        work->step = 3;
+        goto menu_hide;
+    case 3:
+        if (INPUTMSNAME_IsEnd() == 0) {
+            return 1;
+        }
+        MSList_Refresh();
+        work->unk42 |= 8;
+        FMAP_TaskDispOn();
+        SWEF_FadeIn(0x30, 1, 0);
+        ESEF_LFilterSetDispChunk(1);
+        goto menu_resume;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_00554238.c */
 /* Map menu pilot list step: pick a pilot, then an MS to put it in (swap pilots between MS, reloading models if needed). */
@@ -22366,11 +26955,217 @@ s32 func_00554790(MnmfMapMenuWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00554998);
+/* from ovl/tmap/work/bmap_port/func_00554998.c */
+/* Opens the list chosen in the MS/pilot shop menu (0: MS list, 1: pilot list), shows its message and switches mode. */
+void func_00554998(MnmfMapMenuWork *work, s32 list)
+{
+    s32 msg;
+    s32 mode;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00554A50);
+    switch (list) {
+    case 0:
+        msg = 2;
+        mode = 9;
+        goto open;
+    case 1:
+        msg = 4;
+        mode = 10;
+    open:
+        ItemList_Open(mode != 9, work->menu != 2, work->unk8, 3);
+        ShopMenu_Disp(0);
+        break;
+    }
+    work->unkC = list;
+    msg += (work->unk42 >> list) & 1;
+    MSF_MsgOn(work->unk44, work->unk48 + msg);
+    work->mode = mode;
+    work->step = 0;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00554D80);
+/* from ovl/tmap/work/bmap_port/func_00554A50.c */
+/* Shop buy mode: pick an item, pick the amount, confirm and buy it. */
+s32 func_00554A50(MnmfMapMenuWork *work)
+{
+    s32 item;
+    s32 price;
+    s32 msg;
+    u16 flags;
+
+    switch (work->step) {
+    case 0:
+        item = ItemList_GetItemNo();
+        func_6A6990(func_00556B08(item), NULL);
+        if (func_00557398(work)) {
+            if (work->unk20 == 1) {
+                work->unk12 = work->unk24;
+                MSF_MsgOn(work->unk44, work->unk48 + 6);
+                func_00557848(work, 0, -1);
+                work->step = 1;
+            } else if (work->unk20 == 2) {
+                flags = work->unk40;
+                func_00557848(work, 0, -1);
+                if (flags & 0x1000) {
+                    ItemList_SuspendOff(0);
+                }
+                ItemList_Close();
+                ShopMenu_Disp(1);
+                ShopMenu_Refresh();
+                work->step = 0;
+                work->mode = 8;
+                return 0;
+            } else if (work->unk20 == 3) {
+                SNDDRV_StartSound(0xFD);
+                func_00557848(work, (work->unk40 & 0x1000) == 0, item);
+            } else if ((work->unk20 == 0x3EA || work->unk20 == 0x3EB) && (work->unk40 & 0x1000)) {
+                func_6B6290(item);
+            }
+        }
+        break;
+    case 1:
+        if (func_00557498(work)) {
+            if (work->unk20 == 1) {
+                work->unk1C = work->unk24;
+                Kakunin2_Open(0, 0x186, 0x110, 3);
+                price = TownNaibu_GetBuyPrice(work->unk12, work->unk8) * work->unk1C;
+                D_0058FA88[0] = price;
+                MSF_MsgOn(work->unk44, work->unk48 + 8);
+                work->step = 2;
+            } else if (work->unk20 == 2) {
+                goto back;
+            }
+        }
+        break;
+    case 2:
+        if (func_00556C98(work)) {
+            Kakunin2_Close();
+            if (work->unk20 == 1) {
+                work->unk42 |= 1;
+                TownNaibu_BuyItem(work->unk12, work->unk1C, D_0058FA88[0]);
+                work->unk56 = 2;
+                work->unk58 = 0x102;
+                ItemList_Jiko();
+                CreditWindow_SetCredit(0, func_00557A38());
+                MSF_MsgOn(work->unk44, work->unk48 + 10);
+                MSF_MsgSetFlag(work->unk44, 0x20600000, 1);
+                work->step = 3;
+            } else if (work->unk20 == 2) {
+                ItemList_SuspendOff(0);
+                MSF_MsgOn(work->unk44, work->unk48 + 6);
+                work->step = 1;
+            }
+        }
+        break;
+    case 3:
+        if (MSF_MsgGetStatus(work->unk44) == 0) {
+            MSF_MsgSetFlag(work->unk44, 0x20600000, 0);
+            ItemList_Refresh();
+        back:
+            ItemList_SuspendOff(0);
+            msg = (work->unk42 & 1) ? 3 : 2;
+            MSF_MsgOn(work->unk44, work->unk48 + msg);
+            work->step = 0;
+        }
+        break;
+    }
+    return 1;
+}
+
+/* from ovl/tmap/work/bmap_port/func_00554D80.c */
+/* Shop sell mode: pick an item (or a stocked unit), pick the amount, confirm and sell it. */
+s32 func_00554D80(MnmfMapMenuWork *work)
+{
+    s32 stock;
+    s32 price;
+    s32 msg;
+    u8 exist;
+    u8 enable;
+
+    switch (work->step) {
+    case 0:
+        func_6A6990(func_00556B08(ItemList_GetItemNo()), NULL);
+        if (func_00557398(work)) {
+            if (work->unk20 == 1) {
+                work->unk12 = work->unk24;
+                MSF_MsgOn(work->unk44, work->unk48 + 7);
+                work->step = 1;
+            } else if (work->unk20 == 2) {
+                ItemList_Close();
+                ShopMenu_Disp(1);
+                ShopMenu_Refresh();
+                work->step = 0;
+                work->mode = 8;
+                return 0;
+            }
+        }
+        break;
+    case 1:
+        if (func_00557498(work)) {
+            if (work->unk20 == 1) {
+                work->unk1C = work->unk24;
+                Kakunin2_Open(0, 0x186, 0x110, 3);
+                stock = ItemList_GetStockUnitIdx();
+                if (stock >= 0) {
+                    D_0058FA88[0] = TownNaibu_GetStockUnitSellPrice(stock);
+                } else {
+                    price = TownNaibu_GetSellPrice(work->unk12, work->unk8) * work->unk1C;
+                    D_0058FA88[0] = price;
+                }
+                MSF_MsgOn(work->unk44, work->unk48 + 9);
+                work->step = 2;
+            } else if (work->unk20 == 2) {
+                goto back;
+            }
+        }
+        break;
+    case 2:
+        if (func_00556C98((BmapPartsShopWork *)work)) {
+            Kakunin2_Close();
+            if (work->unk20 == 1) {
+                work->unk42 |= 2;
+                stock = ItemList_GetStockUnitIdx();
+                if (stock >= 0) {
+                    TownNaibu_SellStokcUnit(stock);
+                } else {
+                    TownNaibu_SellItem(work->unk12, work->unk1C, D_0058FA88[0]);
+                }
+                work->unk56 = 2;
+                work->unk58 = 0x102;
+                ItemList_Jiko();
+                CreditWindow_SetCredit(0, func_00557A38());
+                MSF_MsgOn(work->unk44, work->unk48 + 10);
+                MSF_MsgSetFlag(work->unk44, 0x20600000, 1);
+                work->step = 3;
+            } else if (work->unk20 == 2) {
+                ItemList_SuspendOff(0);
+                MSF_MsgOn(work->unk44, work->unk48 + 7);
+                work->step = 1;
+            }
+        }
+        break;
+    case 3:
+        if (MSF_MsgGetStatus(work->unk44) == 0) {
+            MSF_MsgSetFlag(work->unk44, 0x20600000, 0);
+            TownNaibu_TopMenuSelectChk(work->menu == 2 ? 1 : 2, work->unk8, &exist, &enable);
+            if (enable & 2) {
+                ItemList_Refresh();
+            back:
+                ItemList_SuspendOff(0);
+                msg = (work->unk42 & 2) ? 5 : 4;
+                MSF_MsgOn(work->unk44, work->unk48 + msg);
+                work->step = 0;
+            } else {
+                ItemList_Close();
+                ShopMenu_Disp(1);
+                ShopMenu_Refresh();
+                work->step = 0;
+                work->mode = 8;
+                return 0;
+            }
+        }
+        break;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_00555080.c */
 /* Inn (yadoya) mode: opens the inn menu, waits for a choice and runs it or leaves. */
@@ -22591,7 +27386,97 @@ s32 func_005553F8(MnmfMapMenuWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00555688);
+/* from ovl/tmap/work/near/func_00555688.c */
+s32 func_00555688(MnmfMapMenuWork *work)
+{
+    s32 stat;
+
+    switch (work->step) {
+    case 0:
+        if (func_00556C98((BmapPartsShopWork *)work)) {
+            Kakunin2_Close();
+            if (work->unk20 == 1) {
+                if (!(work->unk40 & 0x10)) {
+                    work->unk56 = 2;
+                    work->unk58 = 0x102;
+                }
+                SWEF_FadeOut(0x1C, 1, 0);
+                if (CMMV_hbgm_plane >= 0) {
+                    SNDDRV_StopSound(CMMV_hbgm_plane);
+                }
+                work->step = 1;
+            } else if (work->unk20 == 2) {
+                work->step = 0;
+                work->mode = 11;
+                return 0;
+            }
+        }
+        break;
+    case 1:
+        if (SWEF_FadeSync() == 0) {
+            SNDDRV_StartSound(0x45);
+            work->unk42 |= 2;
+            func_00559508(work->unk8);
+            work->unk54 = 60;
+            work->step = 2;
+        }
+        break;
+    case 2:
+        if (SNDDRV_GetStat(0x45) == 4) {
+            if (EvtGetHensu(0x12) != -1) {
+                work->unk40 |= 0x80;
+                func_005579D8(work);
+                MSF_MsgOff(work->unk44);
+                work->step = 0;
+                work->mode = 1;
+                return 0;
+            }
+            if (CMMV_hbgm_plane >= 0) {
+                SNDDRV_StartSound(CMMV_hbgm_plane);
+            }
+            SWEF_FadeIn(0xFF, 1, 0);
+            func_00557968(work, 1);
+            ESEF_LFilterSetDispChunk(0);
+            FMAP_TaskDispOff();
+            SL_StartSaveKakunin();
+            SL_SaveKakuninPadOn();
+            work->step = 3;
+        }
+        break;
+    case 3:
+        stat = SL_GetSaveKakuninStat();
+        if (stat != 0) {
+            if (stat == 1) {
+                work->unk40 |= 0x40;
+            }
+            SL_EndSaveKakunin();
+            SWEF_FadeOut(0xFF, 1, 0);
+            work->step = 4;
+        }
+        break;
+    case 4:
+        if (SWEF_FadeSync() == 0) {
+            if (!(work->unk40 & 0x40)) {
+                work->unk40 |= 8;
+                FMAP_TaskDispOn();
+                ESEF_LFilterSetDispChunk(1);
+                SWEF_FadeIn(0x30, 1, 0);
+                work->step = 5;
+            } else {
+                work->step = 0;
+                work->mode = 14;
+            }
+        }
+        break;
+    case 5:
+        if (SWEF_FadeSync() == 0) {
+            work->step = 0;
+            work->mode = 11;
+        }
+        break;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_00555918.c */
 /* Map menu game-save mode: stores the player position in the save data, runs the save screen and returns to the menu. */
@@ -23266,7 +28151,28 @@ s32 func_00556C98(BmapPartsShopWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00556D10);
+/* from ovl/tmap/work/near/func_00556D10.c */
+s32 func_00556D10(BmapPartsShopWork *work)
+{
+    s32 stat;
+    s32 button;
+
+    stat = Kakunin2_GetStat();
+    if (stat != 2) {
+        return 0;
+    }
+    button = Kakunin2_GetPressButton();
+    if (button == 1) {
+        if (Kakunin2_GetCursorPos() == 0) {
+            *(s32 *)((u8 *)work + 0xc) = button;
+        } else {
+            *(s32 *)((u8 *)work + 0xc) = stat;
+        }
+    } else {
+        *(s32 *)((u8 *)work + 0xc) = stat;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_00556D88.c */
 /* Parts shop MS list step: help message; triangle (3) or ok (1, with MS number and whether it can be chosen) or cancel; returns 1 once decided. */
@@ -23339,7 +28245,39 @@ s32 func_00556E88(MnmfMapMenuWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00556F58);
+/* from ovl/tmap/work/near/func_00556F58.c */
+s32 func_00556F58(MnmfMapMenuWork *work)
+{
+    s32 stat;
+    s32 button;
+
+    if (sys_padTrig[0] & 0x10) {
+        work->unk20 = 3;
+        work->unk24 = MemberList_GetCharaNo();
+        MemberList_Suspend(1);
+        SNDDRV_StartSound(0xFD);
+        return 1;
+    }
+    stat = MemberList_GetStat();
+    if (stat != 2) {
+        return 0;
+    }
+    button = MemberList_GetPressButton();
+    if (button == 1) {
+        work->unk20 = button;
+        work->unk24 = MemberList_GetCharaNo();
+        if (MemberList_IsSelect()) {
+            work->unk28 = 0;
+        } else {
+            work->unk28 = -1;
+        }
+    } else if (button == 0) {
+        work->unk20 = stat;
+    } else {
+        work->unk20 = -1;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_00557028.c */
 /* Status window step: shows the help message of the selected entry; L1/R1 (5/6) switch to the previous/next character. */
@@ -23359,7 +28297,44 @@ void func_00557028(BmapPartsShopWork *work)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005570A8);
+/* from ovl/tmap/work/bmap_port/func_005570A8.c */
+/* Unused list step (its list calls are unresolved imports): triangle (3), L1/R1 (5/6), or ok (1, with cursor) / cancel; returns 1 once decided. */
+s32 func_005570A8(BmapPartsShopWork *work)
+{
+    u16 trig;
+    s32 stat;
+    s32 button;
+
+    trig = sys_padTrig[0];
+    if (trig & 0x10) {
+        work->result = 3;
+    } else if (trig & 0xC) {
+        if (trig & 4) {
+            work->result = 5;
+        } else {
+            work->result = 6;
+        }
+    } else {
+        goto list;
+    }
+    KyokaMenu_Suspend(0);
+    return 1;
+list:
+    stat = KyokaMenu_GetStat();
+    if (stat != 2) {
+        return 0;
+    }
+    button = KyokaMenu_GetPressButton();
+    if (button == 1) {
+        work->result = button;
+        work->cursor = KyokaMenu_GetCursorPos();
+    } else if (button == 0) {
+        work->result = stat;
+    } else {
+        work->result = -1;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_00557170.c */
 /* Parts list step: triangle (3), L1/R1 (5/6, then calls func_6AEB68) or the list's own result. */
@@ -23405,13 +28380,137 @@ s32 func_005571D0(BmapPartsShopWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00557250);
+/* from ovl/tmap/work/bmap_port/func_00557250.c */
+/* Unused list step (its list calls are unresolved imports): triangle (3), L1/R1 (5/6), or ok (1, with cursor) / cancel; returns 1 once decided. */
+s32 func_00557250(BmapPartsShopWork *work)
+{
+    u16 trig;
+    s32 stat;
+    s32 button;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00557318);
+    trig = sys_padTrig[0];
+    if (trig & 0x10) {
+        work->result = 3;
+    } else if (trig & 0xC) {
+        if (trig & 4) {
+            work->result = 5;
+        } else {
+            work->result = 6;
+        }
+    } else {
+        goto list;
+    }
+    ColorWindow_Suspend(0);
+    return 1;
+list:
+    stat = ColorWindow_GetStat();
+    if (stat != 2) {
+        return 0;
+    }
+    button = CorlorWindow_GetPressButton();
+    if (button == 1) {
+        work->result = button;
+        work->cursor = ColorWindow_GetCursorPos();
+    } else if (button == 0) {
+        work->result = stat;
+    } else {
+        work->result = -1;
+    }
+    return 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00557398);
+/* from ovl/tmap/work/near/func_00557318.c */
+/* Polls the parts list: once it has finished, stores the result (1 = item chosen, 2 = cancelled, -1 = other). */
+s32 func_00557318(BmapPartsShopWork *work)
+{
+    s32 stat;
+    s32 button;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00557498);
+    stat = ColorList_GetStat();
+    if (stat != 2) {
+        return 0;
+    }
+    button = ColorList_GetPressButton();
+    if (button == 1) {
+        work->result = button;
+        work->cursor = ColorList_GetCursorPos();
+    } else if (button == 0) {
+        work->result = stat;
+    } else {
+        work->result = -1;
+    }
+    return 1;
+}
+
+/* from ovl/tmap/work/bmap_port/func_00557398.c */
+/* Polls an (unresolved) list: when it is done stores the result; in menu 1 / mode 9 also reacts to pad buttons. */
+s32 func_00557398(MnmfMapMenuWork *work)
+{
+    s32 stat;
+    s32 button;
+    s32 pad;
+    s32 held;
+
+    stat = ItemList_GetStat();
+    if ((u32)(stat - 2) >= 2) {
+        if (work->menu == 1 && work->mode == 9) {
+            pad = D_003C98C0;
+            if (pad & 0x10) {
+                work->unk20 = 3;
+            } else {
+                held = pad | D_003C98A0;
+                if (held & 0x5003) {
+                    if (held & 0x1001) {
+                        work->unk20 = 0x3EA;
+                    } else {
+                        work->unk20 = 0x3EB;
+                    }
+                } else {
+                    return 0;
+                }
+            }
+            ItemList_SuspendOff(0);
+            return 1;
+        }
+        return 0;
+    }
+    if (stat == 2 || (button = ItemList_GetPressButton()) == 1) {
+        work->unk20 = 1;
+        work->unk24 = ItemList_GetItemNo();
+    } else if (button == 0) {
+        work->unk20 = 2;
+    } else {
+        work->unk20 = -1;
+    }
+    return 1;
+}
+
+/* from ovl/tmap/work/bmap_port/func_00557498.c */
+/* Polls an (unresolved) list: status 1 = cancelled, status 3 = finished (1 = item chosen, 2 = cancelled, -1 = other). */
+s32 func_00557498(MnmfMapMenuWork *work)
+{
+    s32 stat;
+    s32 button;
+
+    stat = ItemList_GetStat();
+    if (stat != 1) {
+        if (stat != 3) {
+            return 0;
+        }
+        button = ItemList_GetPressButton();
+        if (button == 1) {
+            work->unk20 = button;
+            work->unk24 = ItemList_GetItemNum();
+        } else if (button == 0) {
+            work->unk20 = 2;
+        } else {
+            work->unk20 = -1;
+        }
+    } else {
+        work->unk20 = 2;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/func_00557510.c */
 /* Opens the MS display window for the current unit and the button guide. */
@@ -23467,11 +28566,29 @@ void func_00557648(BmapPartsShopWork *work)
     MSList_ButtonMode(2);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00557678);
+/* from ovl/tmap/work/near/func_00557678.c */
+void func_00557678(BmapPartsShopWork *work)
+{
+    PilotList_Disp(1);
+    PilotList_Suspend(0);
+    PilotList_ButtonMode(1);
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005576A8);
+/* from ovl/tmap/work/near/func_005576A8.c */
+void func_005576A8(BmapPartsShopWork *work)
+{
+    PilotList_Disp(0);
+    PilotList_Suspend(0);
+    PilotList_ButtonMode(2);
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005576D8);
+/* from ovl/tmap/work/near/func_005576D8.c */
+void func_005576D8(BmapPartsShopWork *work)
+{
+    MemberList_Disp(1);
+    MemberList_Suspend(0);
+    MemberList_ButtonMode(1);
+}
 
 /* from ovl/tmap/work/port/func_00557708.c */
 /* Hides the member list, optionally resumes it, and sets its button mode to 2. */
@@ -23484,7 +28601,23 @@ void func_00557708(MnmfMapMenuWork *work, s32 resume)
     MemberList_ButtonMode(2);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00557748);
+/* from ovl/tmap/work/bmap_port/func_00557748.c */
+/* Turns the shop's status display on or off (flag 0x4000) and updates the imported info window. */
+void func_00557748(MnmfMapMenuWork *work, s32 on)
+{
+    if (on == 1) {
+        work->unk40 |= 0x4000;
+        if (work->map == 1 && !(work->unk40 & 0x10)) {
+            CreditWindow_Open(0, 3);
+            CreditWindow_SetCredit(0, func_00557A38());
+        }
+    } else {
+        work->unk40 &= ~0x4000;
+        if (work->map == 1 && !(work->unk40 & 0x10)) {
+            CreditWindow_Close(0);
+        }
+    }
+}
 
 /* from ovl/tmap/work/port/func_005577D8.c */
 /* Toggles the control guide (flag 0x2000) with a sound. */
@@ -23501,7 +28634,26 @@ void func_005577D8(MnmfMapMenuWork *work)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00557848);
+/* from ovl/tmap/work/bmap_port/func_00557848.c */
+/* Opens or closes the item preview (flag 0x1000) and dims or restores the menus. */
+void func_00557848(MnmfMapMenuWork *work, s32 on, s32 itemNo)
+{
+    if (on == 1) {
+        if (!(work->unk40 & 0x1000)) {
+            func_6B60B0(itemNo, 0x100, 0xE0, 0xFA);
+        }
+        ItemList_SetBright(0x32);
+        CreditWindow_SetBright(0, 0x32);
+        work->unk40 |= 0x1000;
+    } else {
+        if (work->unk40 & 0x1000) {
+            func_6B63E8();
+        }
+        CreditWindow_SetBright(0, 100);
+        ItemList_SetBright(100);
+        work->unk40 &= ~0x1000;
+    }
+}
 
 /* from ovl/tmap/work/port/func_005578E8.c */
 /* Shows the shop menu again, restores the status display and optionally the help message. */
@@ -23535,7 +28687,17 @@ void func_00557968(MnmfMapMenuWork *work, s32 help)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005579D8);
+/* from ovl/tmap/work/bmap_port/func_005579D8.c */
+/* Closes the shop menu, the info window and the help message. */
+void func_005579D8(MnmfMapMenuWork *work)
+{
+    ShopMenu_Close();
+    if (work->map == 1 && !(work->unk40 & 0x10)) {
+        CreditWindow_Close(0);
+    }
+    func_6A6E88();
+    work->unk40 |= 0x20;
+}
 
 /* from ovl/tmap/work/port/func_00557A38.c */
 /* Returns the first word of the global game data. */
@@ -24368,11 +29530,46 @@ s32 func_00559420(s16 no)
     return 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00559468);
+/* from ovl/tmap/work/near/func_00559468.c */
+/* Inn: if the party can pay the second (repair) price of inn `no`, remembers it and returns 1, else 0. */
+s32 func_00559468(s16 no)
+{
+    s32 credit[2];
+    TownNaibu_GetYadoyaCredit(no, credit);
+    if (GLB_DATA->unk0 >= credit[1]) {
+        D_0058FA88[0] = credit[1];
+        return 1;
+    }
+    return 0;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005594B0);
+/* from ovl/tmap/work/bmap_port/func_005594B0.c */
+/* Inn: pays for the stay at inn `no` and repairs, advances event variable 0x20 from 1 to 2, then calls an unresolved import. */
+void func_005594B0(s16 no)
+{
+    s32 credit[2];
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00559508);
+    TownNaibu_GetYadoyaCredit(no, credit);
+    TownNaibu_ShukuhakuShuri(credit[0]);
+    if (EvtGetHensu(0x20) == 1) {
+        EvtSetHensu(0x20, 2);
+    }
+    CreditWindow_SetCredit(0, func_00557A38());
+}
+
+/* from ovl/tmap/work/bmap_port/func_00559508.c */
+/* Inn: pays for the stay at inn `no` and repairs, advances event variable 0x20 from 1 to 2, then calls an unresolved import. */
+void func_00559508(s16 no)
+{
+    s32 credit[2];
+
+    TownNaibu_GetYadoyaCredit(no, credit);
+    TownNaibu_Kyukei(credit[1]);
+    if (EvtGetHensu(0x20) == 1) {
+        EvtSetHensu(0x20, 2);
+    }
+    CreditWindow_SetCredit(0, func_00557A38());
+}
 
 /* from ovl/tmap/work/port/func_00559560.c */
 s32 func_00559560(s16 character)
@@ -24595,11 +29792,250 @@ s32 func_005597B8(BmapEcapShopWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00559AF8);
+/* from ovl/tmap/work/bmap_port/func_00559AF8.c */
+/* E-CAP item shop: pick an item, confirm, pay with E-CAPs (item 0x37B) and play the blur/sound effect. */
+s32 func_00559AF8(BmapEcapShopWork *work)
+{
+    s32 need;
+    s32 stat;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00559ED8);
+    switch (work->state) {
+    case 0:
+        func_6A6E88();
+        MSF_MsgOn(work->msgId, work->msgBase);
+        if (SNDDRVN_GetPlayFml(0xED) == 1) {
+            SNDDRV_ReadAdxData(0xED);
+            work->state = 7;
+            break;
+        }
+    show:
+        MSF_MsgSetFlag(work->msgId, 0x20600000, 1);
+        work->state = 1;
+        break;
+    case 1:
+        if (MSF_MsgGetStatus(work->msgId) != 0) {
+            return 1;
+        }
+        MSF_MsgSetFlag(work->msgId, 0x20600000, 0);
+        func_6A6620(-1, NULL);
+        func_00559ED8(work, 1);
+        MSF_MsgOn(work->msgId, work->msgBase + 1);
+        work->state = 2;
+        break;
+    case 2:
+        GMENU_WinGetInfo(&work->info);
+        func_6A6990(func_00556B08(work->info.itemNo), NULL);
+        ITEMNUMW_WinUpdate((u16)work->info.itemNo);
+        if (work->info.result == 1) {
+            work->itemNo = work->info.itemNo;
+            if (work->itemNo == 0xFFFF) {
+                goto close;
+            }
+            GMENU_WinSuspendON();
+            Kakunin2_Open(0, 0x186, 0x110, 3);
+            D_0058FA88[0] = GMENU_GetNeedECAP(work->kind, work->itemNo);
+            MSF_MsgOn(work->msgId, work->msgBase + 2);
+            work->state = 3;
+        } else if (work->info.result == 2) {
+        close:
+            func_00559ED8(work, 0);
+            MSF_MsgOff(work->msgId);
+            if (SNDDRVN_GetPlayFml(0xED) == 1) {
+                SNDDRV_DelAdxData(0xED);
+            }
+            work->done = 1;
+            work->state = 0;
+            return 0;
+        } else {
+            return 1;
+        }
+        break;
+    case 3:
+        if (func_00556D10(work) == 0) {
+            break;
+        }
+        if (work->info.result == 1) {
+            need = GMENU_GetNeedECAP(work->kind, work->itemNo);
+            if ((s8)GLB_DATA->unk7B2[0x37B] >= need) {
+                MMSF_ApplyItemCount(work->itemNo, 1);
+                MMSF_ApplyItemCount(0x37B, -need);
+                if (SNDDRVN_GetPlayFml(0xED) == 1) {
+                    SNDDRV_RegistSndData_USR(0xED, 0, 0);
+                }
+                SNDDRV_StartSound(0xED);
+                SWEF_BlurStart(0xF);
+                work->state = 4;
+            } else {
+                MSF_MsgOn(work->msgId, work->msgBase + 4);
+                MSF_MsgSetFlag(work->msgId, 0x20600000, 1);
+                work->state = 6;
+            }
+        } else if (work->info.result == 2) {
+        reselect:
+            MSF_MsgOn(work->msgId, work->msgBase + 1);
+            func_00559ED8(work, 3);
+            work->state = 2;
+        }
+        Kakunin2_Close();
+        return 1;
+    case 4:
+        if (SWEF_BlurParam_GetBlend() < 1.2f) {
+            return 1;
+        }
+        GMENU_WinUpdate();
+        ECAPW_WinUpdate();
+        ITEMNUMW_WinUpdate(work->itemNo);
+        work->state = 5;
+    case 5:
+        if (SWEF_BlurParam_GetBlend() > 0.05f) {
+            return 1;
+        }
+        SNDDRV_StopSound(0xED);
+        work->state = 8;
+        break;
+    case 8:
+        stat = SNDDRV_GetStat(0xED);
+        if (stat == 1 || stat == 2) {
+            return 1;
+        }
+        D_0058FA88[0] = work->itemNo;
+        MSF_MsgOn(work->msgId, work->msgBase + 3);
+        MSF_MsgSetFlag(work->msgId, 0x20600000, 1);
+        work->state = 6;
+        break;
+    case 6:
+        if (MSF_MsgGetStatus(work->msgId) != 0) {
+            return 1;
+        }
+        MSF_MsgSetFlag(work->msgId, 0x20600000, 0);
+        goto reselect;
+    case 7:
+        if (SNDDRV_ReadAdxDataEndChk() != 0) {
+            goto show;
+        }
+        break;
+    }
+    return 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00559FF0);
+/* from ovl/tmap/work/bmap_port/func_00559ED8.c */
+/* Opens, closes, suspends or resumes the item menu and the E-CAP window of the exchange shop. */
+void func_00559ED8(BmapEcapShopWork *work, s32 mode)
+{
+    switch (mode) {
+    case 1:
+        GMENU_WinOpen(work->kind);
+        ECAPW_WinOpen(work->kind < 0 ? 0x37C : 0x37B);
+        if (work->kind >= 0) {
+            ITEMNUMW_WinOpen(0xFFFF);
+        }
+        break;
+    case 0:
+        GMENU_WinClose();
+        ECAPW_WinClose();
+        if (work->kind >= 0) {
+            ITEMNUMW_WinClose();
+        }
+        break;
+    case 2:
+        GMENU_WinSuspendON();
+        ECAPW_WinSuspendON();
+        if (work->kind >= 0) {
+            ITEMNUMW_WinSuspendON();
+        }
+        break;
+    case 3:
+        GMENU_WinSuspendOFF();
+        ECAPW_WinSuspendOFF();
+        if (work->kind >= 0) {
+            ITEMNUMW_WinSuspendOFF();
+        }
+        break;
+    }
+}
+
+/* from ovl/tmap/work/bmap_port/func_00559FF0.c */
+/* Builds the G-system MS for the chosen item as a stock MS, upgrades it by the amount of that item held
+ * and returns how many of the item that used (50 when fewer than the first step are held). */
+s32 func_00559FF0(BmapEcapShopWork *work)
+{
+    s32 out[2];
+    MnmaGsysInfo *info;
+    BmapKaizoStep *step;
+    s16 *parts;
+    s32 i;
+    s32 n;
+    s32 held;
+    s32 item;
+    s32 stockNo;
+    s32 count;
+
+    info = MNMA_gsys_info;
+    for (i = 0; i < sizeof(MNMA_gsys_info) / sizeof(MNMA_gsys_info[0]); i++, info++) {
+        if (info->unk0 == work->itemNo) {
+            item = info->items[0];
+            if (item >= 0) {
+                MMSF_ApplyItemCount(item, 1);
+                stockNo = func_691CA8(-1, 9, item);
+            }
+            item = info->items[1];
+            if (item >= 0) {
+                MMSF_ApplyItemCount(item, 1);
+                func_691CA8(stockNo, 4, item);
+            }
+            item = info->items[2];
+            if (item >= 0) {
+                MMSF_ApplyItemCount(item, 1);
+                func_691CA8(stockNo, 5, item);
+            }
+            item = info->items[3];
+            if (item >= 0) {
+                MMSF_ApplyItemCount(item, 1);
+                func_691CA8(stockNo, 6, item);
+            }
+            item = info->items[4];
+            if (item >= 0) {
+                MMSF_ApplyItemCount(item, 1);
+                func_691CA8(stockNo, 7, item);
+            }
+            item = info->items[5];
+            if (item >= 0) {
+                MMSF_ApplyItemCount(item, 1);
+                func_691CA8(stockNo, 8, item);
+            }
+            parts = &info->items[6];
+            for (n = 0; n < 4; n++, parts++) {
+                item = *parts;
+                if (item >= 0) {
+                    MMSF_ApplyItemCount(item, 1);
+                    func_691CA8(stockNo, n, item);
+                }
+            }
+            held = (s8)GLB_DATA->unk7B2[work->itemNo];
+            step = &D_005900B0[4];
+            for (n = 0; n < sizeof(D_005900B0) / sizeof(D_005900B0[0]); n++, step--) {
+                if (held >= step->count) {
+                    for (count = 0; count < step->hp; count++) {
+                        TownNaibu_HpKaizo(stockNo, 1);
+                    }
+                    for (count = 0; count < step->attack; count++) {
+                        TownNaibu_KogekiKaizo(stockNo, 1, out);
+                    }
+                    for (count = 0; count < step->move; count++) {
+                        TownNaibu_UndoKaizo(stockNo, 1);
+                    }
+                    break;
+                }
+            }
+            work->unk34 = stockNo;
+            if (n == 5) {
+                return 50;
+            }
+            return step->count;
+        }
+    }
+    return 0;
+}
 
 /* from ovl/tmap/work/port/MNMF_GSysCreateStockMS.c */
 /* Builds a stock MS from the parts set of a G-system entry; returns 0 if no entry, parts full or no free stock slot. */
@@ -25221,11 +30657,38 @@ s32 MSF_MsgSetInsertCallBack(s32 id, void *func)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MSF_MsgSetSelectCallBack);
+/* from ovl/tmap/work/named/MSF_MsgSetSelectCallBack.c */
+s32 MSF_MsgSetSelectCallBack(s32 id, void *callback)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(id);
+    if (ctx == NULL) {
+        return 0;
+    }
+    *(void **)((u8 *)ctx + 0x20) = callback;
+    return 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MSF_MsgSetSoundCallBack);
+/* from ovl/tmap/work/named/MSF_MsgSetSoundCallBack.c */
+s32 MSF_MsgSetSoundCallBack(s32 id, void *callback)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(id);
+    if (ctx == NULL) {
+        return 0;
+    }
+    *(void **)((u8 *)ctx + 0x24) = callback;
+    return 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MSF_MsgSetPakCallBack);
+/* from ovl/tmap/work/named/MSF_MsgSetPakCallBack.c */
+s32 MSF_MsgSetPakCallBack(s32 id, void *callback)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(id);
+    if (ctx == NULL) {
+        return 0;
+    }
+    *(void **)((u8 *)ctx + 0x28) = callback;
+    return 1;
+}
 
 /* from ovl/tmap/work/port/MSF_MsgSetAnimCallBack_Wnd.c */
 /* Sets the callback of a message's window animation; returns 0 if the message has none. */
@@ -25251,9 +30714,27 @@ s32 MSF_MsgSetAnimCallBack_Pgcur(s32 id, void *callback)
     return 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MSF_MsgSetAnimCallBack_Edcur);
+/* from ovl/tmap/work/named/MSF_MsgSetAnimCallBack_Edcur.c */
+s32 MSF_MsgSetAnimCallBack_Edcur(s32 id, void *callback)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(id);
+    if (ctx != NULL && ((s8 *)ctx)[0x25C] != -1) {
+        *(void **)((u8 *)ctx + 0x264) = callback;
+        return 1;
+    }
+    return 0;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MSF_MsgSetAnimCallBack_Slcur);
+/* from ovl/tmap/work/named/MSF_MsgSetAnimCallBack_Slcur.c */
+s32 MSF_MsgSetAnimCallBack_Slcur(s32 id, void *callback)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(id);
+    if (ctx != NULL && ((s8 *)ctx)[0x288] != -1) {
+        *(void **)((u8 *)ctx + 0x290) = callback;
+        return 1;
+    }
+    return 0;
+}
 
 /* from ovl/tmap/work/port/MSF_MsgOn.c */
 /* Starts showing message text number `text` in a message window. */
@@ -25449,7 +30930,21 @@ MsfColor MSF_MsgSetColor(s32 msg, MsfColor color)
     return old;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MSF_MsgSetSpeed);
+/* from ovl/tmap/work/named/MSF_MsgSetSpeed.c */
+f32 MSF_MsgSetSpeed(s32 msg, f32 speed)
+{
+    MsfMsgContext *ctx;
+    f32 old;
+
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return 0.0f;
+    }
+    old = ctx->unk6C;
+    ctx->unk6C = speed;
+    ctx->speed = speed;
+    return old;
+}
 
 /* from ovl/tmap/work/port/MSF_MsgSetPriority.c */
 /* Sets the draw priority of a message window, puts its cursor forms just above the frame, and returns the previous priority. */
@@ -25616,7 +31111,16 @@ s32 MSF_MsgGetTrigger(s32 msg, u32 index)
     return 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MSF_MsgTriggerOn);
+/* from ovl/tmap/work/named/MSF_MsgTriggerOn.c */
+s32 MSF_MsgTriggerOn(s32 id, s32 enabled)
+{
+    MsfMsgContext *ctx = MSF_MsgGetContext(id);
+    if (ctx == NULL) {
+        return 0;
+    }
+    *(s32 *)((u8 *)ctx + 0x114) = enabled;
+    return 1;
+}
 
 /* from ovl/tmap/work/port/MSF_MsgTriggerAutoOn.c */
 /* Sets the auto-trigger time of the triggers selected by `mask` in message window `msg`. */
@@ -26582,7 +32086,46 @@ s32 func_0055DD98(MsfMsgContext *ctx, u8 *text, u8 *buf, s32 column, s32 width)
     return 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0055E018);
+/* from ovl/tmap/work/bmap_port/func_0055E018.c */
+/* Kinsoku check: 1 if the one-byte character c0 is in the one-byte table, 2 if the Shift-JIS pair c0,c1 is in the two-byte table, else 0. */
+s32 func_0055E018(u8 c0, u8 c1)
+{
+    s32 found;
+    s32 isAnk;
+    s32 isKanji;
+    s32 i;
+
+    found = 0;
+    if (c0 >= 0xE9) {
+        return 0;
+    }
+    isAnk = 0;
+    if ((c0 >= 0x20 && c0 < 0x80) || (c0 >= 0xA0 && c0 < 0xE0)) {
+        isAnk = 1;
+    }
+    if (isAnk == 1) {
+        for (i = 0; D_005902EC[i] != 0; i++) {
+            if (c0 == (u8)D_005902EC[i]) {
+                found = 1;
+                break;
+            }
+        }
+    } else {
+        isKanji = 0;
+        if ((c0 >= 0x81 && c0 < 0xA0) || (c0 >= 0xE0 && c0 < 0xF0)) {
+            isKanji = 1;
+        }
+        if (isKanji == 1) {
+            for (i = 0; D_005902F0[i] != 0; i += 2) {
+                if (c0 == (u8)D_005902F0[i] && c1 == (u8)D_005902F0[i + 1]) {
+                    found = 2;
+                    break;
+                }
+            }
+        }
+    }
+    return found;
+}
 
 /* from ovl/tmap/work/port/func_0055E118.c */
 /* Expands an insert code (text[0..1]) through the insert callback into buf, wrapping lines; returns the end of the written text. */
@@ -27827,7 +33370,84 @@ s32 EVPF_PachiQuery(void)
     return D_005902FC != NULL;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", EVPF_PachiReset);
+/* from ovl/tmap/work/named/EVPF_PachiReset.c */
+/* Adds the characters that appeared since the face task started: gives each new one with a face model a free face slot. */
+void EVPF_PachiReset(void)
+{
+    EvpfPachiWork *work;
+    EvpfPachiChara *chara;
+    EvpfPachiSlot *slot;
+    EvpfPachiFace *face;
+    s16 list[32];
+    s32 n;
+    s32 charaNo;
+    s32 handle;
+    s32 found;
+    s32 i;
+    s32 j;
+    s32 k;
+
+    if (D_005902FC == NULL) {
+        return;
+    }
+    work = (EvpfPachiWork *)D_005902FC->state;
+    FMAP_getCharaALL(list);
+    found = 0;
+    for (n = 0; (charaNo = list[n]) >= 0; n++, found = 0) {
+        for (i = 0; i < 12 && work->chara[i].charaNo >= 0; i++) {
+            if (work->chara[i].charaNo == charaNo) {
+                found = 1;
+                break;
+            }
+        }
+        if (i == 12) {
+            work->chara[12].charaNo = -1;
+        }
+        if (found || i >= 12) {
+            continue;
+        }
+        handle = FMAP_MlHandleSerch(charaNo);
+        if (handle < 0 || B3D_ModelGetFrame(handle, 12) == NULL) {
+            continue;
+        }
+        chara = &work->chara[i];
+        chara->charaNo = charaNo;
+        chara->model = handle;
+        chara[1].charaNo = -1;
+        slot = &work->slot[i];
+        slot->handle = -1;
+        /* find a face handle no other slot uses */
+        for (j = 0; j < 12; j++) {
+            found = 0;
+            for (k = 0; k < 12 && work->chara[k].charaNo >= 0; k++) {
+                if (work->slot[k].handle == j) {
+                    found = 1;
+                    break;
+                }
+            }
+            if (!found) {
+                slot->handle = j;
+                break;
+            }
+        }
+        if (slot->handle < 0) {
+            slot->handle = 0;
+            return;
+        }
+        slot->state = 0;
+        slot->timer = 0;
+        face = (EvpfPachiFace *)LFaceAnimGetBuf(slot->handle);
+        LFaceAnimSetDefaultBuf(slot->handle);
+        face->model = work->chara[i].model;
+        B3D_GetModel(face->model)->unk54 = (s32)LFaceAnimCallbackFunc;
+        for (k = 7; k >= 0; k--) {
+            face->node[k].flags = 0xC0000000;
+        }
+        face->node[8].rot = D_0059E268[0];
+        face->node[9].rot = D_0059E268[1];
+        face->node[10].rot = D_0059E268[2];
+    }
+}
 
 /* from ovl/tmap/work/port/EVPF_PachiCharaFaceStart.c */
 /* Starts a face animation on a character: wakes it and looks up the animation for the voice code. */
@@ -27927,15 +33547,340 @@ s32 EVPF_PachiGetHandle(s32 charaNo)
     return -1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00560E60);
+/* from ovl/tmap/work/bmap_port/func_00560E60.c */
+s32 func_00560E60(s32 charaNo, void *data, s32 mode, s32 arg3)
+{
+    EvpfPakData *pak = (EvpfPakData *)data;
+    EvpfPachiWork *pachi;
+    EvpfPakWork *work;
+    EvpfPakModel *model;
+    EvpfPakMorph *morph;
+    Task *task;
+    s32 handle;
+    s32 i;
+    s32 ch;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00561000);
+    handle = -1;
+    if (D_005902FC == NULL) {
+        return 0;
+    }
+    pachi = (EvpfPachiWork *)D_005902FC->state;
+    for (i = 0; i < 12; i++) {
+        if (charaNo == pachi->chara[i].charaNo) {
+            if (pachi->slot[i].unk12 == -1) {
+                return 0;
+            }
+            handle = pachi->slot[i].handle;
+            break;
+        }
+    }
+    if (handle < 0) {
+        return 0;
+    }
+    if (D_005902F8 == NULL) {
+        task = SYS_RgstTask(func_00561040, 0x50, 1);
+        memset(task->state, 0, 0x50);
+        D_005902F8 = task;
+    }
+    work = (EvpfPakWork *)D_005902F8->state;
+    work->data = pak;
+    work->speed = (f32)pak->frames / pak->rate;
+    work->unkC = handle;
+    work->charaNo = charaNo;
+    work->unk4A = arg3;
+    work->flags = 0x80000000;
+    work->unk8 = 0;
+    work->unk4C = 0;
+    if (mode != 0) {
+        work->flags = 0xC0000000;
+    }
+    model = (EvpfPakModel *)LFaceAnimGetBuf(work->unkC);
+    morph = model->morph;
+    for (ch = 0; ch < 4; ch++, morph++) {
+        if (ch == 0) {
+            morph->flags = 0xA0000000;
+        } else {
+            morph->flags = 0xC0000000;
+        }
+    }
+    return pak->frames;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00561040);
+/* from ovl/tmap/work/bmap_port/func_00561000.c */
+void func_00561000(s32 handle)
+{
+    EvpfPakModel *model;
+    s32 i;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00561C38);
+    model = (EvpfPakModel *)LFaceAnimGetBuf(handle);
+    for (i = 3; i >= 0; i--) {
+        model->morph[i].flags = 0;
+    }
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00561E28);
+/* from ovl/tmap/work/bmap_port/func_00561040.c */
+/* Lip-sync pack player task: steps the mouth-shape track and blends the face model's morph channels. */
+void func_00561040(Task *task)
+{
+    RtQuatSlerpCache cache;
+    EvpfPakWork *work;
+    EvpfPakData *data;
+    EvpfPakModel *model;
+    EvpfPakMorph *morph;
+    B3dQuat *quat;
+    B3dV3d *vec;
+    EvpfPachiWork *pachi;
+    u16 *code;
+    u8 *shape;
+    f32 duration;
+    f32 time;
+    f32 t;
+    s32 hasHead;
+    s32 count;
+    s32 seg;
+    s32 half;
+    s32 i;
+    s32 fromShape;
+    s32 toShape;
+    u16 charaNo;
+    u16 base;
+    f32 rate;
+
+    work = (EvpfPakWork *)task->state;
+    data = (EvpfPakData *)work->data;
+    if (!(work->flags & 0x80000000)) {
+        return;
+    }
+    hasHead = func_00561ED0(work->charaNo, 0x10) != NULL;
+    charaNo = work->charaNo;
+    if (work->flags & 0x08000000) {
+        if (!hasHead) {
+            morph = ((EvpfPakModel *)LFaceAnimGetBuf(work->unkC))->morph;
+            morph->qFrom = D_0059E008[0];
+            morph->qTo = D_0059E008[0];
+            morph->time = morph->duration = 1.0f;
+            for (i = 0; i < 3; i++) {
+                morph = &((EvpfPakModel *)LFaceAnimGetBuf(work->unkC))->morph[i + 1];
+                morph->vFrom = D_0059E088[0][i];
+                morph->vTo = D_0059E088[0][i];
+                morph->time = morph->duration = 1.0f;
+            }
+        }
+        return;
+    }
+    if (!(work->flags & 0x02000000) && D_005902FC != NULL) {
+        pachi = (EvpfPachiWork *)D_005902FC->state;
+        for (i = 0; i < 12; i++) {
+            if ((s16)charaNo == pachi->chara[i].charaNo) {
+                pachi->slot[i].flags |= 0x1000;
+                base = pachi->slot[i].unk12;
+                work->unk4C = base;
+                if ((s16)base == -1) {
+                    work->unk4C = 0;
+                }
+                work->flags |= 0x02000000;
+                break;
+            }
+        }
+    }
+    if (!(work->flags & 0x10000000)) {
+        rate = data->rate;
+        if (work->speed <= work->unk8) {
+            code = data->code;
+            seg = data->count - 2;
+        } else {
+            count = data->count;
+            seg = 0;
+            i = 0;
+            code = data->code;
+            for (; i < count; i++) {
+                time = code[i] / rate;
+                if (work->unk8 <= time) {
+                    break;
+                }
+                seg = i;
+            }
+            if (seg > data->count - 2) {
+                seg = data->count - 2;
+            }
+        }
+        duration = (data->code[seg + 1] - data->code[seg]) / rate;
+        time = work->unk8 - data->code[seg] / rate;
+        shape = (u8 *)&data->code[data->count];
+        half = seg / 2;
+        if (!(seg & 1)) {
+            fromShape = shape[half] & 0xF;
+            toShape = shape[half] >> 4;
+        } else {
+            fromShape = shape[half] >> 4;
+            toShape = shape[half + 1] & 0xF;
+        }
+    } else {
+        duration = work->speed;
+        time = work->unk8;
+    }
+    if (!hasHead) {
+        work->flags |= 1;
+    }
+
+    /* head rotation channel */
+    model = (EvpfPakModel *)LFaceAnimGetBuf(work->unkC);
+    morph = &model->morph[0];
+    if (!(work->flags & 1)) {
+        RtQuatSetupSlerpCache(&morph->qFrom, &morph->qTo, &cache);
+        RtQuatSlerpMacro(&work->quat, &morph->qFrom, &morph->qTo, morph->time / morph->duration, &cache);
+    }
+    if (work->flags & 0x10000000) {
+        quat = func_00561ED0(work->charaNo, 0x10);
+        morph->qFrom = work->quat;
+        if (quat != NULL) {
+            morph->qTo = *quat;
+        } else {
+            morph->qTo = D_0059E008[0];
+        }
+    } else {
+        if (!(work->flags & 1)) {
+            morph->qFrom = work->quat;
+        } else {
+            morph->qFrom = D_0059E008[fromShape + work->unk4C];
+        }
+        morph->qTo = D_0059E008[toShape + work->unk4C];
+    }
+    morph->duration = duration;
+    morph->time = time;
+    t = time / duration;
+    if (work->flags & 0x20000000) {
+        RtQuatSetupSlerpCache(&morph->qFrom, &morph->qTo, &cache);
+        RtQuatSlerpMacro(&work->quat, &morph->qFrom, &morph->qTo, t, &cache);
+    }
+
+    /* mouth morph channels */
+    for (i = 0; i < 3; i++) {
+        morph = &((EvpfPakModel *)LFaceAnimGetBuf(work->unkC))->morph[i + 1];
+        if (!(work->flags & 1)) {
+            f32 s = morph->time / morph->duration;
+
+            PAK_V3D_LERP(&work->vec[i], &morph->vFrom, &morph->vTo, s);
+        }
+        if (work->flags & 0x10000000) {
+            vec = func_00561ED0(work->charaNo, i + 0x11);
+            morph->vFrom = work->vec[i];
+            if (vec != NULL) {
+                morph->vTo = *vec;
+            } else {
+                morph->vTo = D_0059E088[0][i];
+            }
+        } else {
+            if (!(work->flags & 1)) {
+                morph->vFrom = work->vec[i];
+            } else {
+                morph->vFrom = D_0059E088[fromShape + work->unk4C][i];
+            }
+            morph->vTo = D_0059E088[toShape + work->unk4C][i];
+        }
+        morph->duration = duration;
+        morph->time = time;
+        if (work->flags & 0x20000000) {
+            PAK_V3D_LERP(&work->vec[i], &morph->vFrom, &morph->vTo, t);
+        }
+    }
+
+    work->unk8 += (s32)B3D_GetVSyncInterval() / 60.0f;
+    if (work->speed < work->unk8) {
+        if (work->flags & 0x10000000) {
+            if (func_00561ED0(work->charaNo, 0x10) == NULL) {
+                func_00561000(work->unkC);
+            }
+            SYS_DelTask(D_005902F8);
+            D_005902F8 = NULL;
+            return;
+        }
+        work->unk8 = work->speed;
+        if (work->flags & 0x40000000) {
+            work->unk8 = 0.0f;
+        } else if (!(work->flags & 0x30000000)) {
+            EVPF_PakStop(0);
+            return;
+        }
+    }
+    if (!(work->flags & 1)) {
+        work->flags |= 1;
+    }
+    if (work->flags & 0x20000000) {
+        work->flags = (work->flags & ~0x20000000) | 0x10000000;
+        work->speed = 5.0f / data->rate;
+        work->unk8 = 0.0f;
+    }
+}
+
+/* from ovl/tmap/work/bmap_port/func_00561C38.c */
+/* Collects the characters that have a face model and sets up their face animation slots. */
+void func_00561C38(void)
+{
+    EvpfPachiWork *work;
+    EvpfPachiChara *chara;
+    EvpfPachiSlot *slot;
+    EvpfPachiFace *face;
+    s16 list[32];
+    s32 charaNo;
+    s32 handle;
+    s32 i;
+    s32 j;
+
+    if (D_005902FC == NULL) {
+        return;
+    }
+    work = (EvpfPachiWork *)D_005902FC->state;
+    FMAP_getCharaALL(list);
+    chara = work->chara;
+    for (i = 0; i < 12; i++) {
+        charaNo = list[i];
+        if (charaNo < 0) {
+            chara->charaNo = -1;
+            break;
+        }
+        handle = FMAP_MlHandleSerch(charaNo);
+        if (handle >= 0 && B3D_ModelGetFrame(handle, 12) != NULL) {
+            chara->charaNo = charaNo;
+            chara->model = handle;
+            chara++;
+        }
+    }
+    if (i == 12) {
+        work->chara[12].charaNo = -1;
+    }
+    slot = work->slot;
+    chara = work->chara;
+    for (i = 0; i < 12 && chara->charaNo >= 0; i++, chara++, slot++) {
+        slot->handle = i;
+        slot->state = 0;
+        slot->timer = 0;
+        face = (EvpfPachiFace *)LFaceAnimGetBuf(i);
+        LFaceAnimSetDefaultBuf(slot->handle);
+        face->model = chara->model;
+        B3D_GetModel(face->model)->unk54 = (s32)LFaceAnimCallbackFunc;
+        for (j = 7; j >= 0; j--) {
+            face->node[j].flags = 0xC0000000;
+        }
+        face->node[8].rot = D_0059E268[0];
+        face->node[9].rot = D_0059E268[1];
+        face->node[10].rot = D_0059E268[2];
+    }
+}
+
+/* from ovl/tmap/work/bmap_port/func_00561E28.c */
+void func_00561E28(void)
+{
+    EvpfPachiWork *work = (EvpfPachiWork *)D_005902FC->state;
+    s32 i;
+    for (i = 0; i < 12 && work->chara[i].charaNo >= 0; i++) {
+        LFaceAnimBuf *face = LFaceAnimGetBuf(work->slot[i].handle);
+        s32 model = face->handle;
+        LFaceAnimSetDefaultBuf(work->slot[i].handle);
+        face->handle = model;
+        B3D_GetModel(model)->unk54 = 0;
+    }
+}
 
 /* from ovl/tmap/work/port/func_00561ED0.c */
 /* Decodes key `key` of a character's face animation: a rotation (B3dQuat) or a position (B3dV3d), or NULL. */
@@ -27975,7 +33920,143 @@ void *func_00561ED0(s32 charaNo, s32 key)
     return NULL;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00562020);
+/* from ovl/tmap/work/bmap_port/func_00562020.c */
+/* Advances blinking for each active character and compacts removed slots. */
+void func_00562020(Task *task)
+{
+    EvpfPachiWork *work;
+    EvpfPachiChara *chara;
+    EvpfPachiSlot *slot;
+    LFaceAnimBuf *face;
+    LFaceAnimJoint *node;
+    LFaceAnimJoint *joint;
+    B3dModel *model;
+    s32 closeFrom;
+    s32 closeTo;
+    u16 flags;
+    s32 i;
+    s32 j;
+
+    work = (EvpfPachiWork *)task->state;
+    slot = work->slot;
+    chara = work->chara;
+    for (i = 0; i < 12; i++, slot++, chara++) {
+        closeFrom = 0;
+        closeTo = 0;
+        face = LFaceAnimGetBuf(slot->handle);
+        if (chara->charaNo < 0) {
+            break;
+        }
+        model = B3D_GetModel(face->handle);
+        if (model->clump != NULL && B3D_ModelGetFrame(face->handle, 12) != NULL) {
+            if (model->unk54 == 0) {
+                model->unk54 = (s32)LFaceAnimCallbackFunc;
+            }
+        } else {
+            chara->charaNo = -2;
+            slot->state = 0;
+            slot->flags = 0;
+            continue;
+        }
+        flags = slot->flags;
+        if (flags & 0x4000) {
+            if (flags & 0x2000) {
+                func_00562630(chara, slot);
+            }
+            continue;
+        }
+        if (flags & 0x8000) {
+            if (slot->state == 0 || slot->state == 4) {
+                slot->flags = (flags & 0x7FFF) | 0x4000;
+                slot->state = 0;
+                continue;
+            }
+        }
+        if (slot->state == 0 || slot->state == 4) {
+            if ((s16)slot->unk12 == -1) {
+                continue;
+            }
+        }
+        switch (slot->state) {
+        case 0:
+            slot->timer = (RND_Godo0() >> 1) % 150 + 1;
+            slot->state = 4;
+            /* fallthrough */
+        case 4:
+            if (--slot->timer != 0xFFFF) {
+                break;
+            }
+            for (j = 0; j < 8; j++) {
+                face->joint[j + 6].time = 0;
+            }
+            slot->state = 1;
+            /* fallthrough */
+        case 1:
+            closeFrom = 0;
+            closeTo = 1;
+            node = &face->joint[6];
+            if (!(node->time < node->duration)) {
+                slot->state = 2;
+            }
+            break;
+        case 2:
+            for (j = 0; j < 8; j++) {
+                face->joint[j + 6].time = 0;
+            }
+            slot->state = 3;
+            /* fallthrough */
+        case 3:
+            closeFrom = 1;
+            closeTo = 0;
+            node = &face->joint[6];
+            if (!(node->time < node->duration)) {
+                slot->state = 0;
+            }
+            break;
+        case 5:
+            for (j = 0; j < 8; j++) {
+                joint = &face->joint[j + 6];
+                chara->pos[j] = joint->posTo;
+                joint->time = 0;
+            }
+            slot->state = 0;
+            break;
+        }
+        for (j = 0; j < 8; j++) {
+            node = &face->joint[j + 6];
+            if (closeFrom == 0) {
+                node->posFrom = chara->pos[j];
+            } else {
+                node->posFrom = D_0059E1A8[1][j];
+            }
+            if (closeTo == 0) {
+                node->posTo = chara->pos[j];
+            } else {
+                node->posTo = D_0059E1A8[1][j];
+            }
+            if (func_00562930(face, node, j + 12, closeFrom, closeTo) == 0) {
+                chara->charaNo = -2;
+                slot->state = 0;
+                slot->flags = 0;
+                break;
+            }
+            node->duration = 0.1f;
+            node->time += 1.0f / 30.0f;
+            if (node->time > 0.1f) {
+                node->time = 0.1f;
+            }
+        }
+    }
+    for (i = 0; i < 12 && work->chara[i].charaNo != -1; i++) {
+        if (work->chara[i].charaNo == -2) {
+            for (j = i; j < 12; j++) {
+                *(work->chara + j) = *(work->chara + j + 1);
+                *(work->slot + j) = *(work->slot + j + 1);
+            }
+            i--;
+        }
+    }
+}
 
 /* from ovl/tmap/work/port/func_00562630.c */
 void func_00562630(EvpfPachiChara *chara, EvpfPachiSlot *slot)
@@ -28499,11 +34580,113 @@ void func_00563848(Task *task)
     D_00590A50[((EsefScreenWork *)task->state)->id](task);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00563880);
+/* from ovl/tmap/work/near/func_00563880.c */
+/* Screen effect task: runs the handler of the current state until one reports that the frame is done. */
+void func_00563880(Task *task)
+{
+    EsefScreenWork *work;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005638E0);
+    do {
+        work = (EsefScreenWork *)task->state;
+    } while (D_00590B20[work->state](work) != 1);
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00563BC0);
+/* from ovl/tmap/work/bmap_port/func_005638E0.c */
+/* Colour-fade screen effect: sets up a full-screen coloured window, then fades its alpha in or out. */
+s32 func_005638E0(EsefScreenWork *work)
+{
+    s32 i;
+    s32 j;
+    s32 mode;
+    s32 alpha;
+    s32 current;
+    u16 height;
+    s16 y;
+    MsfColor color;
+
+    switch (work->step) {
+    case 0:
+        for (i = 0; i < 20; i++) {
+            if (work->id != i && func_00563780(i) != NULL) {
+                ESEF_ScreenEffectStop(i);
+            }
+        }
+        if (work->id < 11 && func_00563780(20) != NULL) {
+            ESEF_ScreenEffectStop(20);
+        }
+        work->camera = 0x17;
+        mode = 2;
+        if (work->id == 0x13 || work->id == 8) {
+            mode = 1;
+            work->camera = EVMF_GetCamera();
+        }
+        work->priority = (work->id >= 11) ? 0x6B5 : 0x6B4;
+        work->fade = D_00590380[work->id];
+        func_005637C8(work->camera);
+        alpha = (work->id < 11) ? 0xFF : 0;
+        if (work->id == 9 || work->id == 10) {
+            alpha = 0xB4;
+        }
+        if (func_00563780(0x1B) != NULL) {
+            height = 0x158;
+            y = 0x34;
+        } else {
+            height = 0x1C0;
+            y = 0;
+        }
+        color.r = work->fade[1];
+        color.g = work->fade[2];
+        color.b = work->fade[3];
+        color.a = alpha;
+        MSF_Setup2DColWnd(work->wnd, work->priority, work->camera, 0x200, height, color, 0, y, mode, 0);
+        work->step++;
+        break;
+    case 1:
+        if (work->flags & 0x8000) {
+            break;
+        }
+        alpha = (work->id < 11) ? 0 : 0xFF;
+        current = work->colors[0].a;
+        if (ABS(current - alpha) <= work->fade[0]) {
+            if (alpha != 0) {
+                for (j = 0; j < 4; j++) {
+                    work->colors[j].a = 0xFF;
+                }
+            } else {
+                ESEF_ScreenEffectStop(work->id);
+            }
+        } else {
+            alpha = work->colors[0].a;
+            if (work->id < 11) {
+                alpha -= work->fade[0];
+            } else {
+                alpha += work->fade[0];
+            }
+            if (alpha < 0) {
+                alpha = 0;
+            }
+            if (alpha > 0xFF) {
+                alpha = 0xFF;
+            }
+            for (j = 0; j < 4; j++) {
+                work->colors[j].a = alpha;
+            }
+        }
+        break;
+    }
+    return 1;
+}
+
+/* from ovl/tmap/work/near/func_00563BC0.c */
+/* Screen effect task: runs the handler of the current state until one reports that the frame is done. */
+void func_00563BC0(Task *task)
+{
+    EsefScreenWork *work;
+
+    do {
+        work = (EsefScreenWork *)task->state;
+    } while (D_00590B28[work->state](work) != 1);
+}
 
 /* from ovl/tmap/work/port/func_00563C20.c */
 /* Screen effect 20: captures the frame buffer into a full-screen sprite, then fades the sprite out. */
@@ -28585,11 +34768,51 @@ s32 func_00563C20(EsefScreenWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00563EF0);
+/* from ovl/tmap/work/near/func_00563EF0.c */
+/* Screen effect task: runs the handler of the current state until one reports that the frame is done. */
+void func_00563EF0(Task *task)
+{
+    EsefScreenWork *work;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00563F50);
+    do {
+        work = (EsefScreenWork *)task->state;
+    } while (D_00590B30[work->state](work) != 1);
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00564038);
+/* from ovl/tmap/work/bmap_port/func_00563F50.c */
+/* Blur screen effects 21-23: creates the blur on the first step and sets it up from the effect's parameter set. */
+s32 func_00563F50(EsefScreenWork *work)
+{
+    EsefBlurParam *param;
+
+    if (work->step == 0) {
+        /* the original passes a second argument (1) that SWEF_BlurMake does not take */
+        ((s32 (*)(s32, s32))SWEF_BlurMake)(3, 1);
+        param = &D_005903D8[work->id - 21];
+        SWEF_BlurParam_Blend(param->blend[0], param->blend[1], param->blend[2]);
+        SWEF_BlurParam_Shake(0.0f, 0.0f);
+        SWEF_BlurParam_Emit(param->emitScale[0], param->emitScale[1], 0x100, 0xE0);
+        SWEF_BlurParam_BlendMode(5, 6);
+        SWEF_BlurParam_Wind(param->wind[0], param->wind[1], param->wind[2]);
+        /* the call only matches with the float arguments first in the prototype (EABI passes them in
+         * $f12/$f13 either way, only the order gcc evaluates them in changes) */
+        ((s32 (*)(f32, f32, s32, s32))SWEF_BlurParam_Rotate)(0.0f, 0.0f, 0, 0);
+        SWEF_BlurParam_Color(0xFF, 0xFF, 0xFF, 0xFF);
+        work->step++;
+    }
+    return 1;
+}
+
+/* from ovl/tmap/work/near/func_00564038.c */
+/* Screen effect task: runs the handler of the current state until one reports that the frame is done. */
+void func_00564038(Task *task)
+{
+    EsefScreenWork *work;
+
+    do {
+        work = (EsefScreenWork *)task->state;
+    } while (D_00590B38[work->state](work) != 1);
+}
 
 /* from ovl/tmap/work/port/func_00564098.c */
 /* Camera-shake screen effects 24, 26 and 30: jolts camera 3 by a random offset every frame (30 also blurs and ends by itself). */
@@ -28654,11 +34877,48 @@ s32 func_00564098(EsefScreenWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00564340);
+/* from ovl/tmap/work/near/func_00564340.c */
+/* Screen effect task: runs the handler of the current state until one reports that the frame is done. */
+void func_00564340(Task *task)
+{
+    EsefScreenWork *work;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005643A0);
+    do {
+        work = (EsefScreenWork *)task->state;
+    } while (D_00590B50[work->state](work) != 1);
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005644A8);
+/* from ovl/tmap/work/bmap_port/func_005643A0.c */
+/* Screen effect 27 (letterbox): puts a black bar at the top and the bottom of the screen and switches the message camera. */
+s32 func_005643A0(EsefScreenWork *work)
+{
+    s32 i;
+    s32 mode;
+
+    if (work->step == 0) {
+        work->priority = 0x6B6;
+        work->camera = 0x17;
+        func_005637C8(work->camera);
+        mode = 0;
+        for (i = 0; i < 2; i++) {
+            MSF_Setup2DColWnd(work->wnd + i * 0x34, work->priority + i, work->camera, 0x200, 0x34, D_0059E2D8, 0, i * 0x18C, mode, 0);
+        }
+        work->prevCamera = EVMF_SetCamera(work->camera);
+        work->step++;
+    }
+    return 1;
+}
+
+/* from ovl/tmap/work/near/func_005644A8.c */
+/* Screen effect task: runs the handler of the current state until one reports that the frame is done. */
+void func_005644A8(Task *task)
+{
+    EsefScreenWork *work;
+
+    do {
+        work = (EsefScreenWork *)task->state;
+    } while (D_00590B58[work->state](work) != 1);
+}
 
 /* from ovl/tmap/work/port/func_00564508.c */
 /* Switch screen effects 25, 28 and 29: stops the field sounds, boots the switch effect, then ends one frame later. */
@@ -28703,11 +34963,62 @@ s32 func_00564508(EsefScreenWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00564638);
+/* from ovl/tmap/work/near/func_00564638.c */
+/* Screen effect task: runs the handler of the current state until one reports that the frame is done. */
+void func_00564638(Task *task)
+{
+    EsefScreenWork *work;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00564698);
+    do {
+        work = (EsefScreenWork *)task->state;
+    } while (D_00590B60[work->state](work) != 1);
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_005647A8);
+/* from ovl/tmap/work/bmap_port/func_00564698.c */
+/* Gradient screen effects 31-50: stops the other gradients and puts up a full-screen gradient window from the effect's colour set. */
+s32 func_00564698(EsefScreenWork *work)
+{
+    EsefGradDef *def;
+    s32 i;
+    u16 height;
+    s16 y;
+
+    if (work->step == 0) {
+        for (i = 31; i < 51; i++) {
+            if (work->id != i && func_00563780(i) != NULL) {
+                ESEF_ScreenEffectStop(i);
+            }
+        }
+        work->camera = 3;
+        work->priority = 0x5E5;
+        func_005637C8(work->camera);
+        if (func_00563780(0x1B) != NULL) {
+            height = 0x158;
+            y = 0x34;
+        } else {
+            height = 0x1C0;
+            y = 0;
+        }
+        def = &D_00590438[work->id - 31];
+        MSF_Setup2DGrdWnd(work->wnd, work->priority, work->camera, 0x200, height, def->colors, 0, y, 0, 0);
+        if (def->additive) {
+            (*(SwefSwEffectSprite **)work->wnd)->unkD = 3;
+        }
+        work->step++;
+    }
+    return 1;
+}
+
+/* from ovl/tmap/work/near/func_005647A8.c */
+/* Screen effect task: runs the handler of the current state until one reports that the frame is done. */
+void func_005647A8(Task *task)
+{
+    EsefLFilterWork *work;
+
+    do {
+        work = (EsefLFilterWork *)task->state;
+    } while (D_00590B68[work->mode](work) != 1);
+}
 
 /* from ovl/tmap/work/port/func_00564808.c */
 /* Draws a camera-facing ring of 32 2D quad segments around a 3D position (creates the quads on the first call). */
@@ -29248,7 +35559,14 @@ s32 func_00565F78(B3d2DQuadPrim **prim)
     return B3D_UnLink2DDrawPrim(((BmapTexQuadPrim *)*prim)->id) == 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", TMMF_TMapMainBoot);
+/* from ovl/tmap/work/bmap_port/TMMF_TMapMainBoot.c */
+/* Starts the sub-screen main task in battle-map mode unless it is already running. */
+void TMMF_TMapMainBoot(void)
+{
+    if (CMMV_taskcmain == NULL) {
+        CMMF_CMapMainBoot(1);
+    }
+}
 
 /* from ovl/tmap/work/port/TMMF_TMapMainQuery.c */
 /* Returns 1 while the sub-screen main task exists. */
@@ -29401,11 +35719,23 @@ void ECAPW_WinOpen(u16 itemNo)
     func_69E290(&D_0064F728);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", ECAPW_WinSuspendON);
+/* from ovl/tmap/work/named/ECAPW_WinSuspendON.c */
+void ECAPW_WinSuspendON(void)
+{
+    ((s8 *)D_0064F768->state)[2] = 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", ECAPW_WinSuspendOFF);
+/* from ovl/tmap/work/named/ECAPW_WinSuspendOFF.c */
+void ECAPW_WinSuspendOFF(void)
+{
+    ((s8 *)D_0064F768->state)[2] = 0;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", ECAPW_WinClose);
+/* from ovl/tmap/work/named/ECAPW_WinClose.c */
+void ECAPW_WinClose(void)
+{
+    ((s8 *)D_0064F768->state)[0] = 4;
+}
 
 /* from ovl/tmap/work/port/ECAPW_WinIsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -29552,11 +35882,27 @@ void GMENU_WinSuspendON(void)
     work->suspend = 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", GMENU_WinSuspendOFF);
+/* from ovl/tmap/work/named/GMENU_WinSuspendOFF.c */
+void GMENU_WinSuspendOFF(void)
+{
+    SelectBusoWinWork *work = (SelectBusoWinWork *)D_0064F8A8->state;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", GMENU_WinDispON_OFF);
+    work->state = 1;
+    *(s8 *)((u8 *)work + 0x3) = 0;
+    *(s32 *)((u8 *)work + 0x14) = -1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", GMENU_WinClose);
+/* from ovl/tmap/work/named/GMENU_WinDispON_OFF.c */
+void GMENU_WinDispON_OFF(s32 display)
+{
+    ((s8 *)D_0064F8A8->state)[7] = display;
+}
+
+/* from ovl/tmap/work/named/GMENU_WinClose.c */
+void GMENU_WinClose(void)
+{
+    ((s8 *)D_0064F8A8->state)[0] = 4;
+}
 
 /* from ovl/tmap/work/port/GMENU_WinIsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -30040,11 +36386,23 @@ void ITEMNUMW_WinOpen(u16 itemNo)
     func_69E290(&D_0064F9C0);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", ITEMNUMW_WinSuspendON);
+/* from ovl/tmap/work/bmap_port/ITEMNUMW_WinSuspendON.c */
+void ITEMNUMW_WinSuspendON(void)
+{
+    ((s8 *)D_0064FA00->state)[2] = 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", ITEMNUMW_WinSuspendOFF);
+/* from ovl/tmap/work/bmap_port/ITEMNUMW_WinSuspendOFF.c */
+void ITEMNUMW_WinSuspendOFF(void)
+{
+    ((s8 *)D_0064FA00->state)[2] = 0;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", ITEMNUMW_WinClose);
+/* from ovl/tmap/work/near/ITEMNUMW_WinClose.c */
+void ITEMNUMW_WinClose(void)
+{
+    ((s8 *)D_0064FA00->state)[0] = 4;
+}
 
 /* from ovl/tmap/work/port/ITEMNUMW_WinIsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -30160,11 +36518,25 @@ void TMENU_KaiLvWinOpen(s32 garageNo)
     work->camera = 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", TMENU_KaiLvWinSuspendON);
+/* from ovl/tmap/work/near/TMENU_KaiLvWinSuspendON.c */
+/* Suspends the all-enemy list window. */
+void TMENU_KaiLvWinSuspendON(void)
+{
+    ((SntAllwListWork *)D_0064FAB0->state)->suspend = 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", TMENU_KaiLvWinSuspendOFF);
+/* from ovl/tmap/work/port/TMENU_KaiLvWinSuspendOFF.c */
+/* Leaves the member-swap mode of the party panel. */
+void TMENU_KaiLvWinSuspendOFF(void)
+{
+    ((SntAllwListWork *)D_0064FAB0->state)->suspend = 0;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", TMENU_KaiLvWinClose);
+/* from ovl/tmap/work/near/TMENU_KaiLvWinClose.c */
+void TMENU_KaiLvWinClose(void)
+{
+    ((s8 *)D_0064FAB0->state)[0] = 4;
+}
 
 /* from ovl/tmap/work/port/TMENU_KaiLvWinIsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -30249,12 +36621,21 @@ void func_00568000(Task *task)
     FSF_FlagOn(0x8000);
     FSF_SetRegion(0x81, 0x2C, 1);
     FSF_MoveFocus(1, 129.0f, 4.0f);
-    FSF_PrintNum(glb_garage[work->garageNo].kaiLv, 0x4000);
+    FSF_PrintNum(glb_garage[work->garageNo].unk0, 0x4000);
     FSF_SetRegion(0, 0, 0);
     FSF_ChangeCamera(prevCamera);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00568248);
+/* from ovl/tmap/work/port/func_00568248.c */
+/* Releases the 2D draw prims of the play time / money panel. */
+void func_00568248(void)
+{
+    s32 i;
+
+    for (i = 0x305; i < 0x30A; i++) {
+        B3D_UnLink2DDrawPrim(i);
+    }
+}
 
 /* from ovl/tmap/work/port/INPUTNAME_Init.c */
 /* Clears the info window task pointer. */
@@ -30312,7 +36693,11 @@ void INPUTNAME_Open(s32 mode, s32 id)
     work->unk38 = 0x80;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", INPUTNAME_SuspendON);
+/* from ovl/tmap/work/near/INPUTNAME_SuspendON.c */
+void INPUTNAME_SuspendON(void)
+{
+    ((s8 *)D_0064FAB8->state)[1] = 1;
+}
 
 /* from ovl/tmap/work/port/INPUTNAME_SuspendOFF.c */
 /* Resumes the name input screen and clears its result. */
@@ -30325,7 +36710,13 @@ void INPUTNAME_SuspendOFF(void)
     work->state = 6;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", INPUTNAME_Close);
+/* from ovl/tmap/work/near/INPUTNAME_Close.c */
+void INPUTNAME_Close(void)
+{
+    SobiSetUpWinWork *work = (SobiSetUpWinWork *)D_0064FAB8->state;
+
+    work->state = 8;
+}
 
 /* from ovl/tmap/work/port/INPUTNAME_IsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -31119,7 +37510,14 @@ void TMENU_StatusWinClose(void)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", TMENU_StatusWinGetInfo);
+/* from ovl/tmap/work/named/TMENU_StatusWinGetInfo.c */
+void TMENU_StatusWinGetInfo(KakuninWinInfo *info)
+{
+    KakuninWinWork *work = (KakuninWinWork *)D_0064FABC->state;
+
+    info->result = *(s32 *)((u8 *)work + 0x4);
+    info->type = work->type;
+}
 
 /* from ovl/tmap/work/port/TMENU_StatusWinIsEnd.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -31295,7 +37693,20 @@ void func_0056AA00(u8 oldPage, u8 newPage)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", SUBGAMEN_LoadStart);
+/* from ovl/tmap/work/named/SUBGAMEN_LoadStart.c */
+/* Registers the sub screen loading task and clears its pending read. */
+void SUBGAMEN_LoadStart(void)
+{
+    SubBgWork *work;
+
+    D_0064FAC0 = SYS_RgstTask(func_0056ACE0, 12, 0xFF);
+    if (D_0064FAC0 == NULL) {
+        PS2_SysError2("SUBGAMEN_LOADSTART::RGST TASK FAILED\n");
+    }
+    work = (SubBgWork *)D_0064FAC0->state;
+    work->readId = -1;
+    work->state = 0;
+}
 
 /* from ovl/tmap/work/port/SUBGAMEN_IsEndLoad.c */
 /* Returns 1 once the staff-roll task is gone. */
@@ -32854,7 +39265,14 @@ s32 Kakunin2_GetPressButton(void)
     return -1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", Kakunin2_GetCursorPos);
+/* from ovl/tmap/work/named/Kakunin2_GetCursorPos.c */
+s32 Kakunin2_GetCursorPos(void)
+{
+    if (D_00591C70 != NULL) {
+        return ((s32 *)D_00591C70->state)[2];
+    }
+    return -1;
+}
 
 /* from ovl/tmap/work/port/Kakunin2_Close.c */
 /* Closes the two-choice confirmation window: flags its window for closing and deletes the task. */
@@ -33032,7 +39450,12 @@ s32 KyokaMenu_GetPressButton(void)
     return D_00651B94;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", KyokaMenu_GetCursorPos);
+/* from ovl/tmap/work/fixed/KyokaMenu_GetCursorPos.c */
+/* Return the selected upgrade entry relative to the top of the list. */
+s32 KyokaMenu_GetCursorPos(void)
+{
+    return D_00651B98 + D_00591CD4;
+}
 
 /* from ovl/tmap/work/port/KyokaMenu_ButtonMode.c */
 /* Sets the member list's button mode. */
@@ -33698,7 +40121,121 @@ s32 MakeMS_Close(void)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MakeMS_SetCharaUnitNo);
+/* from ovl/tmap/work/named/MakeMS_SetCharaUnitNo.c */
+/* Sets the MS model request from a character unit: body frame, weapons and option parts. */
+s32 MakeMS_SetCharaUnitNo(s32 unitNo)
+{
+    MakeMsWork *work;
+    GlbRec1DA8 *unit;
+    s32 i;
+    u16 no;
+    u8 color;
+    u8 kind;
+    u16 ofs;
+
+    if (unitNo >= 11) {
+        PS2_SysError3("MKMS: MSNO ERROR", unitNo, 0, 0, 0);
+    }
+    work = (MakeMsWork *)D_00593864->state;
+    unit = &GLB_DATA->unk1DA8[unitNo];
+    for (i = 0; i < 16; i++) {
+        work->unk8[2][i] = 0xFFFF;
+        work->unk88[2][i] = 0xFFFF;
+        if (work->unk8[0][i] != 0xFFFF) {
+            func_005735C8(work, i);
+            work->unk8[0][i] = 0xFFFF;
+            work->unk88[0][i] = 0xFFFF;
+        }
+    }
+    if (work->cloned == 0) {
+        B3D_CloneModel(boneModelHandle, 3);
+        work->cloned = 1;
+    }
+    work->unk8[2][0] = unit->unk52[0];
+    work->unk88[2][0] = D_00591D18[unit->unk52[0]].txdFileId + unit->unk66[0];
+    work->unk8[2][1] = unit->unk52[5];
+    work->unk88[2][1] = D_00591D18[unit->unk52[5]].txdFileId + unit->unk66[5];
+    work->unk8[2][2] = unit->unk52[4];
+    work->unk88[2][2] = D_00591D18[unit->unk52[4]].txdFileId + unit->unk66[4];
+    work->unk8[2][3] = unit->unk52[3];
+    work->unk88[2][3] = D_00591D18[unit->unk52[3]].txdFileId + unit->unk66[3];
+    if (unit->unk52[2] != 0xFFFF) {
+        work->unk8[2][4] = unit->unk52[2];
+        work->unk88[2][4] = D_00591D18[unit->unk52[2]].txdFileId + unit->unk66[2];
+    } else if (work->unk8[0][4] != 0xFFFF || work->unk8[1][4] != 0xFFFF) {
+        work->unk88[2][4] = work->unk8[2][4] = 0xFFFE;
+    }
+    if (unit->unk52[1] != 0xFFFF) {
+        work->unk8[2][5] = unit->unk52[1];
+        work->unk88[2][5] = D_00591D18[unit->unk52[1]].txdFileId + unit->unk66[1];
+    } else if (work->unk8[0][5] != 0xFFFF || work->unk8[1][5] != 0xFFFF) {
+        work->unk88[2][5] = work->unk8[2][5] = 0xFFFE;
+    }
+    for (i = 0; i < 4; i++) {
+        if (unit->unk52[6 + i] != 0xFFFF && D_00592418[unit->unk52[6 + i] - 0x15F].fileId != -1) {
+            /* the weapon info table (GLB_DATA->unkF6A8) as a plain address: indexing GLB_DATA directly splits the offset */
+            kind = ((GlbRecF6A8 *)0x01FEC6A8)[GLB_DATA->unk22FC[unit->unk52[6 + i]].unk20].unk0;
+            if (kind != 8 && kind != 10) {
+                color = unit->unk66[6];
+            } else {
+                color = unit->unk66[7];
+            }
+            work->unk8[2][12 + i] = unit->unk52[6 + i];
+            work->unk88[2][12 + i] = D_00592418[unit->unk52[6 + i] - 0x15F].txdFileId + color;
+        } else if (work->unk8[0][12 + i] != 0xFFFF || work->unk8[1][12 + i] != 0xFFFF) {
+            work->unk8[2][12 + i] = 0xFFFE;
+            work->unk88[2][12 + i] = 0xFFFE;
+        }
+    }
+    for (i = 0; i < 6; i++) {
+        if (unit->unk22[i].part != 0xFFFF && unit->unk22[i].type >= 2 && unit->unk22[i].type != 5) {
+            ofs = 0;
+            color = 0;
+            switch (unit->unk22[i].type) {
+            case 2:
+                color = unit->unk66[8];
+                break;
+            case 3:
+                if (GLB_DATA->unkBFA8[GLB_DATA->unk22FC[unit->unk22[i].part].unk20].unkF >= 0x1F
+                    && GLB_DATA->unkBFA8[GLB_DATA->unk22FC[unit->unk22[i].part].unk20].unkF <= 0x22) {
+                    if (work->unk8[0][6 + i] != 0xFFFF || work->unk8[1][6 + i] != 0xFFFF) {
+                        work->unk8[2][6 + i] = 0xFFFE;
+                        work->unk88[2][6 + i] = 0xFFFE;
+                    }
+                    continue;
+                }
+                color = unit->unk66[9];
+                break;
+            case 4:
+                no = unit->unk22[i].part;
+                if (GLB_DATA->unkBFA8[GLB_DATA->unk22FC[no].unk20].unkF >= 0x1F
+                    && GLB_DATA->unkBFA8[GLB_DATA->unk22FC[no].unk20].unkF <= 0x22) {
+                    if (work->unk8[0][6 + i] != 0xFFFF || work->unk8[1][6 + i] != 0xFFFF) {
+                        work->unk8[2][6 + i] = 0xFFFE;
+                        work->unk88[2][6 + i] = 0xFFFE;
+                    }
+                    continue;
+                }
+                color = unit->unk66[10];
+                ofs = (unit->unk22[i].part < 0x1B3) ? 0 : 0x1A1;
+                break;
+            }
+            work->unk8[2][6 + i] = ofs + unit->unk22[i].part;
+            work->unk88[2][6 + i] = D_00592510[unit->unk22[i].part + ofs - 0x19C].txdFileId + color;
+        } else if (work->unk8[0][6 + i] != 0xFFFF || work->unk8[1][6 + i] != 0xFFFF) {
+            work->unk8[2][6 + i] = 0xFFFE;
+            work->unk88[2][6 + i] = 0xFFFE;
+        }
+    }
+    work->unitNo = unitNo;
+    work->stat = 1;
+    if (work->unk8[0][0] == work->unk8[2][0]) {
+        work->unk6 = 1;
+    } else {
+        work->unk6 = 0;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/port/MakeMS_SetStockUnitNo.c */
 /* Sets the MS model request from stock unit stockNo of the save data: body frame, parts and weapons. */
@@ -34486,7 +41023,126 @@ B3dChunkHeader *func_005739B8(void *pack, s32 index)
     return (B3dChunkHeader *)((u8 *)pack + ((s32 *)pack)[index + 3]);
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MSDispWindow_Open);
+/* from ovl/tmap/work/named/MSDispWindow_Open.c */
+/* Opens the MS viewer window: own scene and lights in the given camera, background panels, MS model task. */
+s32 MSDispWindow_Open(s32 camera)
+{
+    B3dV3d sup;
+    B3dV3d inf;
+    MsDispCamera *cam;
+    B3dAlignedMatrix *ltm;
+    MsDispLight *light;
+    B3d2DQuadPrim *prim;
+    const MsDispPanel *panel;
+    f32 left;
+    f32 top;
+    f32 right;
+    f32 bottom;
+    u32 i;
+
+    D_00593868 = SYS_RgstTask(func_005740D8, 0, (u16)D_00593874);
+    D_00651C44 = camera;
+    if (D_00593868 != NULL) {
+        sup.x = sup.y = sup.z = 150.0f;
+        inf.x = inf.y = inf.z = -150.0f;
+        B3D_MakeSceneSpace(&sup, &inf, 7);
+
+        cam = B3D_GetCamera(D_00651C44);
+        D_00651C18.flags = cam->flags;
+        D_00651C18.world = cam->world;
+        D_00651C18.nearPlane = cam->nearPlane;
+        D_00651C18.farPlane = cam->farPlane;
+        D_00651C18.viewX = cam->viewX;
+        D_00651C18.viewY = cam->viewY;
+        D_00651C18.offsetX = cam->offsetX;
+        D_00651C18.offsetY = cam->offsetY;
+        D_00651C18.unk50 = cam->unk50;
+        D_00651C18.fogPlane = cam->fogPlane;
+        D_00651C18.unk58 = cam->unk58;
+        B3D_AngleToViewWindow(&cam->viewX, &cam->viewY, 39.598f, 1.3333334f);
+        cam->nearPlane = 1.0f;
+        cam->farPlane = 100.0f;
+        cam->flags &= ~0x40;
+        cam->world = 7;
+        cam->unk50 = 0;
+        cam->fogPlane = 0;
+        cam->unk58 = 0;
+        ltm = RwFrameGetLTM((B3dRwFrame *)cam->camera->parent);
+
+        B3D_MakeLight(0, 6);
+        light = (MsDispLight *)B3D_GetLight(6);
+        light->unk8 = 7;
+        light->unkA = 7;
+        light->color = D_0059EC20;
+        light->unk10 = 0;
+        light->unkC = 0;
+
+        B3D_MakeLight(1, 7);
+        light = (MsDispLight *)B3D_GetLight(7);
+        light->unk8 = 7;
+        light->unkA = 7;
+        light->color = D_0059EC28;
+        light->unk10 = 0;
+        light->unkC = 0;
+        B3D_QuatConvertToMatrix(light->matrix, D_0059EC38.imag.x, D_0059EC38.imag.y, D_0059EC38.imag.z, D_0059EC38.real);
+        RwV3dTransformVector(&light->matrix->up, &light->matrix->up, (B3dMatrix *)ltm);
+        RwV3dTransformVector(&light->matrix->at, &light->matrix->at, (B3dMatrix *)ltm);
+        RwV3dCrossProduct(&light->matrix->right, &light->matrix->up, &light->matrix->at);
+        RwMatrixUpdate(light->matrix);
+        RwMatrixOrthoNormalize(light->matrix, light->matrix);
+
+        B3D_MakeLight(1, 8);
+        light = (MsDispLight *)B3D_GetLight(8);
+        light->unk8 = 7;
+        light->unkA = 7;
+        light->color = D_0059EC30;
+        light->unk10 = 0;
+        light->unkC = 0;
+        B3D_QuatConvertToMatrix(light->matrix, D_0059EC48.imag.x, D_0059EC48.imag.y, D_0059EC48.imag.z, D_0059EC48.real);
+        RwV3dTransformVector(&light->matrix->up, &light->matrix->up, (B3dMatrix *)ltm);
+        RwV3dTransformVector(&light->matrix->at, &light->matrix->at, (B3dMatrix *)ltm);
+        RwV3dCrossProduct(&light->matrix->right, &light->matrix->up, &light->matrix->at);
+        RwMatrixUpdate(light->matrix);
+        RwMatrixOrthoNormalize(light->matrix, light->matrix);
+
+        for (i = 0; i < 75; i++) {
+            prim = (B3d2DQuadPrim *)B3D_Get2DDrawPrim(D_0059386C + i);
+            panel = &D_0059ECE8[i];
+            prim->unk8 = 0x4905;
+            left = D_0059ECE8[i].x;
+            right = panel->x + D_0059ECE8[i].w;
+            top = D_0059ECE8[i].y;
+            prim->x[3] = left;
+            prim->x[2] = right;
+            prim->x[1] = right;
+            prim->y[0] = prim->y[1] = top;
+            prim->x[0] = left;
+            bottom = D_0059ECE8[i].y + D_0059ECE8[i].h;
+            prim->y[2] = prim->y[3] = bottom;
+            prim->q[0] = prim->q[1] = prim->q[2] = prim->q[3] = 0.0f;
+            prim->unkE = D_00593870 + *(u8 *)&D_0059ECE8[i].priority;
+            prim->colors[0] = D_0059ECE8[i].color[0];
+            prim->colors[1] = D_0059ECE8[i].color[3];
+            prim->colors[2] = D_0059ECE8[i].color[2];
+            prim->colors[3] = D_0059ECE8[i].color[1];
+            prim->unkD = 1;
+            prim->unkC = D_00651C44;
+            prim->unkF = 0;
+            prim->unk98 = -1;
+            B3D_Link2DDrawPrim(D_0059386C + i);
+        }
+        ((s32 (*)(s32))MakeMS_TaskStart)(D_00593874 - 1);
+        D_00651BF8 = -1;
+        D_00651C00 = 1;
+        D_00651C04 = 0;
+        D_00651C08 = 1;
+        D_00651C14 = 1;
+        D_00651C0C = 0;
+        D_00651C10 = 0;
+        return 0;
+    }
+    return -1;
+}
 
 /* from ovl/tmap/work/port/MSDispWindow_SetUnitNo.c */
 /* Sets the unit shown by the viewer: a chara unit number, or a stock unit as its bitwise complement (~no). */
@@ -34779,7 +41435,11 @@ s32 MSList_GetMSNo(void)
     return ((MSListWork *)D_00593880->state)->msNo[D_00593894 + D_00651C50];
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MSList_IsSelect);
+/* from ovl/tmap/work/named/MSList_IsSelect.c */
+u8 MSList_IsSelect(void)
+{
+    return ((u8 *)D_00593880->state + (D_00593894 + D_00651C50))[0x410];
+}
 
 /* from ovl/tmap/work/port/MSList_Disp.c */
 /* Shows or hides the MS list window; -1 when it is not open. */
@@ -34792,7 +41452,15 @@ s32 MSList_Disp(s32 disp)
     return -1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MSList_Bright);
+/* from ovl/tmap/work/named/MSList_Bright.c */
+s32 MSList_Bright(s32 brightness)
+{
+    if (D_00593884 != NULL) {
+        ((u8 *)D_00593884->state)[1] = brightness;
+        return 0;
+    }
+    return -1;
+}
 
 /* from ovl/tmap/work/port/MSList_Close.c */
 /* Closes the event list: deletes its task and tells the window to close. */
@@ -35335,9 +42003,21 @@ s32 PartsInfoPanel_Suspend(s32 suspend)
     return -1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", PartsList_SetBright);
+/* from ovl/tmap/work/named/PartsList_SetBright.c */
+s32 PartsList_SetBright(s32 brightness)
+{
+    if (D_005938A8 != NULL) {
+        ((u8 *)D_005938A8->state)[1] = brightness;
+        return 0;
+    }
+    return -1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", PartsList_Close);
+/* from ovl/tmap/work/named/PartsList_Close.c */
+s32 PartsList_Close(void) {
+    D_005938AC = 4;
+    return 0;
+}
 
 /* from ovl/tmap/work/port/func_005762C0.c */
 /* Task of the parts list: cursor/scroll input, cursor blink and scroll bar, then prints the visible parts with their stock counts and sets their kind icons. */
@@ -35722,7 +42402,15 @@ s32 PilotList_Disp(s32 disp)
     return -1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", PilotList_Bright);
+/* from ovl/tmap/work/named/PilotList_Bright.c */
+s32 PilotList_Bright(s32 brightness)
+{
+    if (D_005938CC != NULL) {
+        ((u8 *)D_005938CC->state)[1] = brightness;
+        return 0;
+    }
+    return -1;
+}
 
 /* from ovl/tmap/work/port/PilotList_Refresh.c */
 /* Rebuilds the pilot list (party pilots and their MS names) and resizes its window. */
@@ -36124,7 +42812,15 @@ s32 ShopMenu_Disp(s32 disp)
     return -1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", ShopMenu_Bright);
+/* from ovl/tmap/work/named/ShopMenu_Bright.c */
+s32 ShopMenu_Bright(s32 brightness)
+{
+    if (D_005938F4 != NULL) {
+        ((u8 *)D_005938F4->state)[1] = brightness;
+        return 0;
+    }
+    return -1;
+}
 
 /* from ovl/tmap/work/port/ShopMenu_Close.c */
 /* Closes the shop menu: tells its window to close and deletes the menu task. */
@@ -36724,7 +43420,14 @@ u32 func_005793A8(u8 *data, s32 bitPos, u32 code)
     return value;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00579448);
+/* from ovl/tmap/work/bmap_port/func_00579448.c */
+/* Converts a raw bit field with the decoder selected by type (unsigned, signed, ...). */
+u32 func_00579448(u16 type, u32 value, u16 bits)
+{
+    u32 (*decoders[4])(u32 value, u16 bits) = { func_005794A0, func_005794C8, func_005794F8, func_00579558 };
+
+    return decoders[type](value, bits);
+}
 
 /* from ovl/tmap/work/port/func_005794A0.c */
 /* Keeps the low "bits" bits of value (unsigned field). */
@@ -36972,9 +43675,17 @@ void SL_StartSaveKakunin(void)
     GAME_PlayTimeCountStop();
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", SL_SaveKakuninPadOn);
+/* from ovl/tmap/work/named/SL_SaveKakuninPadOn.c */
+void SL_SaveKakuninPadOn(void)
+{
+    *(s32 *)((u8 *)D_006539C4->state + 0x8) = 1;
+}
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", SL_GetSaveKakuninStat);
+/* from ovl/tmap/work/named/SL_GetSaveKakuninStat.c */
+s32 SL_GetSaveKakuninStat(void)
+{
+    return *(s32 *)((u8 *)D_006539C4->state + 0x4);
+}
 
 /* from ovl/tmap/work/port/SL_EndSaveKakunin.c */
 /* Unlinks the save confirmation's 2D primitives, deletes its task and restarts the play-time counter. */
@@ -37093,7 +43804,34 @@ void func_00579C30(s8 fadeOut)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_00579D40);
+/* from ovl/tmap/work/bmap_port/func_00579D40.c */
+void func_00579D40(Task *task)
+{
+    SlFadeWork *work;
+    B3d2DDrawPrim *prim;
+
+    work = (SlFadeWork *)task->state;
+    prim = B3D_Get2DDrawPrim(0x71C);
+    if (work->mode != 0) {
+        if (work->mode != 1) {
+            return;
+        }
+        work->alpha += 50;
+        if (work->alpha >= 0xFF) {
+            work->alpha = 0xFF;
+            work->mode = 2;
+            work->done = 1;
+        }
+    } else {
+        work->alpha -= 50;
+        if (work->alpha <= 0) {
+            work->mode = 2;
+            work->done = 1;
+            work->alpha = 0;
+        }
+    }
+    prim->color.a = work->alpha;
+}
 
 /* from ovl/tmap/work/port/func_00579DD8.c */
 /* If the fade has finished, removes the fade panel and its task and returns 1; otherwise returns 0. */
@@ -37248,7 +43986,15 @@ void func_0057A250(void)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0057A288);
+/* from ovl/tmap/work/near/func_0057A288.c */
+void func_0057A288(void)
+{
+    s32 i;
+
+    for (i = 0; i < 16; i++) {
+        D_00653A00[i].unk0 = 0xFE;
+    }
+}
 
 /* from ovl/tmap/work/port/func_0057A2C0.c */
 /* Save file list state machine: finds the save directories on the memory card, checks the files of each
@@ -37650,9 +44396,24 @@ void func_0057B298(void)
     D_006539D0 = NULL;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0057B380);
+/* from ovl/tmap/work/near/func_0057B380.c */
+s32 func_0057B380(void)
+{
+    McCheckWork *work = (McCheckWork *)D_006539D0->state;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0057B3C8);
+    if ((*(s32 *)work) == 4) {
+        SYS_DelTask(D_006539D0);
+        D_006539D0 = NULL;
+        return 1;
+    }
+    return 0;
+}
+
+/* from ovl/tmap/work/near/func_0057B3C8.c */
+s32 func_0057B3C8(void)
+{
+    return *(s32 *)((u8 *)D_006539D0->state + 0x14);
+}
 
 /* from ovl/tmap/work/port/func_0057B3E0.c */
 /* Returns the index of the file under the cursor of the save-file list. */
@@ -37770,7 +44531,366 @@ void func_0057B6F0(void)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0057B9D8);
+/* from ovl/tmap/work/fixed/func_0057B9D8.c */
+/* Task of the save-file list: builds its windows and prims, moves the cursor and scrolls, and prints the rows. */
+#define SL_FILE_LIST_DRAW_ROWS() \
+    for (i = 0; i < 5; i++) { \
+        prim = B3D_Get2DDrawPrim(i + 0x70D); \
+        prim->unk8 &= ~1; \
+        prim = B3D_Get2DDrawPrim(i * 2 + 0x712); \
+        prim->unk8 &= ~1; \
+        prim = B3D_Get2DDrawPrim(i * 2 + 0x713); \
+        prim->unk8 &= ~1; \
+        if (i >= D_006541F1) { \
+            break; \
+        } \
+        if ((work->top + i + 1) / 10 != 0) { \
+            FSF_SetFont(0); \
+            FSF_SetDispArea(0, 0, 0x200, 0x1C0, 0); \
+            FSF_SetPriority(5); \
+            FSF_SetFontColor(work->unk18, work->unk18, work->unk18, 0xFF); \
+            FSF_MoveFocus(1, 27.0f, i * 0x40 + 0x54); \
+            FSF_Print("\x82\x50"); \
+        } \
+        FSF_SetFont(0); \
+        FSF_SetDispArea(0, 0, 0x200, 0x1C0, 0); \
+        FSF_FlagOn(0x8000); \
+        FSF_SetPriority(5); \
+        FSF_SetFontColor(work->unk18, work->unk18, work->unk18, 0xFF); \
+        FSF_MoveFocus(1, 47.0f, i * 0x40 + 0x54); \
+        FSF_Print("%d", (work->top + i + 1) % 10); \
+        FSF_FlagOff(0x8000); \
+        head = &D_00653A00[work->top + i]; \
+        if (head->unk0 == 0xFF) { \
+            FSF_SetFont(0); \
+            FSF_SetDispArea(0, 0, 0x200, 0x1C0, 0); \
+            FSF_SetPriority(5); \
+            FSF_SetFontColor(work->unk18, work->unk18, work->unk18, 0xFF); \
+            FSF_MoveFocus(1, 196.0f, i * 0x40 + 0x60); \
+            FSF_Print("Corrupt data"); \
+        } else if (head->unk0 == 0xFE) { \
+            FSF_SetFont(0); \
+            FSF_SetDispArea(0, 0, 0x200, 0x1C0, 0); \
+            FSF_SetPriority(5); \
+            FSF_MoveFocus(1, 196.0f, i * 0x40 + 0x60); \
+            if (work->mode == 0) { \
+                FSF_SetFontColor(work->unk18 / 2, work->unk18 / 2, work->unk18 / 2, 0xFF); \
+                FSF_Print("Unused file"); \
+            } else { \
+                FSF_SetFontColor(work->unk18, work->unk18, work->unk18, 0xFF); \
+                FSF_Print("New data"); \
+            } \
+        } else { \
+            prim = B3D_Get2DDrawPrim(i + 0x70D); \
+            prim->unk8 |= 1; \
+            if (head->unk0 / 10 != 0) { \
+                prim = B3D_Get2DDrawPrim(i * 2 + 0x712); \
+                prim->unk8 |= 1; \
+                prim->unk2A = head->unk0 / 10 % 6 * 10; \
+                if (head->unk0 / 10 < 6) { \
+                    prim->unk2C = 0; \
+                } else { \
+                    prim->unk2C = 0x11; \
+                } \
+            } \
+            prim = B3D_Get2DDrawPrim(i * 2 + 0x713); \
+            prim->unk8 |= 1; \
+            prim->unk2A = head->unk0 % 10 % 6 * 10; \
+            if (head->unk0 % 10 < 6) { \
+                prim->unk2C = 0; \
+            } else { \
+                prim->unk2C = 0x11; \
+            } \
+            FSF_SetFont(0); \
+            FSF_SetDispArea(0, 0, 0x200, 0x1C0, 0); \
+            FSF_SetPriority(5); \
+            FSF_SetFontColor(work->unk18, work->unk18, work->unk18, 0xFF); \
+            FSF_MoveFocus(1, 120.0f, i * 0x40 + 0x54); \
+            FSF_Print("%s", head->unk1); \
+            FSF_SetFont(1); \
+            FSF_SetDispArea(0, 0, 0x200, 0x1C0, 0); \
+            FSF_SetPriority(5); \
+            FSF_SetFontColor(work->unk18, work->unk18, work->unk18, 0xFF); \
+            FSF_MoveFocus(1, 121.0f, i * 0x40 + 0x6D); \
+            FSF_Print("\x82\x6C\x82\x72\x81\x46%s", head->unkF); \
+            FSF_SetFont(1); \
+            FSF_SetDispArea(0, 0, 0x200, 0x1C0, 0); \
+            FSF_SetPriority(5); \
+            FSF_SetFontColor(work->unk18 * 9 / 255, work->unk18 * 200 / 255, work->unk18 * 102 / 255, 0xFF); \
+            FSF_MoveFocus(1, 378.0f, i * 0x40 + 0x6D); \
+            FSF_Print("TIME %2d:%02d", head->unk21, head->unk22); \
+            FSF_SetFont(0); \
+            FSF_SetDispArea(0, 0, 0x200, 0x1C0, 0); \
+            FSF_SetPriority(5); \
+            FSF_SetFontColor(work->unk18, work->unk18, work->unk18, 0xFF); \
+            FSF_MoveFocus(1, 264.0f, i * 0x40 + 0x54); \
+            if (head->unk24 == 1) { \
+                FSF_Print("%s", D_003B77E8[head->unk26]); \
+            } else if (head->unk24 == 2) { \
+                FSF_Print("%s", D_003B7B90[head->unk26]); \
+            } \
+        } \
+    }
+
+/* Task of the save-file list: builds its windows and prims, moves the cursor and scrolls, and prints the rows. */
+void func_0057B9D8(Task *task)
+{
+    SlFileListWork *work = (SlFileListWork *)task->state;
+    B3d2DDrawPrim *prim;
+    B3d2DQuadPrim *quad;
+    SlFileHead *head;
+    s32 i;
+    s32 j;
+    s32 k;
+    f32 right;
+
+    switch (work->state) {
+    case 0:
+        /* one window per row */
+        for (i = 0; i < 5; i++) {
+            D_00654348[i].unk0 = 3;
+            D_00654348[i].unk4 = i * 5 + 0x6DA;
+            D_00654348[i].unk8 = 0x18;
+            D_00654348[i].unkC = i * 0x40 + 0x50;
+            D_00654348[i].unk10 = 0x1C0;
+            D_00654348[i].unk14 = 0x30;
+            D_00654348[i].unk18 = 0xFF;
+            D_00654348[i].unk1C = 0xFF;
+            D_00654348[i].unk20 = 3;
+            D_00654348[i].unk38 = D_00654488[i];
+            D_00654348[i].unk3C = D_006545F0[i];
+            func_69E290(&D_00654348[i]);
+            func_69E930(&D_00654348[i]);
+        }
+        for (i = 0; i < 5; i++) {
+            prim = B3D_Get2DDrawPrim(i + 0x6F3);
+            prim->unk8 = 0xF80;
+            prim->unkC = 3;
+            prim->unkD = 1;
+            prim->unkE = 1;
+            prim->unkF = 3;
+            prim->color.r = 5;
+            prim->color.g = 5;
+            prim->color.b = 5;
+            prim->color.a = 0x80;
+            prim->unk28 = -1;
+            prim->unk2A = 0;
+            prim->unk2C = 0;
+            prim->unk2E = 0x200;
+            prim->unk30 = 0x2E;
+            prim->unk32 = 0;
+            prim->unk34 = 0;
+            prim->unk38 = 1.0f;
+            prim->unk3C = 0;
+            prim->x = 0.0f;
+            prim->y = i * 0x40 + 0x58;
+            prim->unk48 = 0.0f;
+            B3D_Link2DDrawPrim(i + 0x6F3);
+        }
+        /* four gradient panels per row */
+        for (i = 0; i < 5; i++) {
+            for (j = 0; j < 4; j++) {
+                quad = (B3d2DQuadPrim *)B3D_Get2DDrawPrim(i * 4 + 0x6F8 + j);
+                quad->unk8 = 0x4F84;
+                quad->unkC = 3;
+                quad->unkD = 1;
+                quad->unkE = 2;
+                quad->unkF = 3;
+                for (k = 0; k < 4; k++) {
+                    quad->colors[k].r = D_00593DE8[j][k].r;
+                    quad->colors[k].g = D_00593DE8[j][k].g;
+                    quad->colors[k].b = D_00593DE8[j][k].b;
+                    quad->colors[k].a = D_00593DE8[j][k].a;
+                }
+                quad->x[0] = D_00593D98[j].x;
+                right = quad->x[0] + D_00593D98[j].w;
+                quad->x[3] = quad->x[0];
+                quad->x[1] = right;
+                quad->x[2] = right;
+                quad->y[1] = quad->y[0] = i * 0x40 + 0x4A + D_00593D98[j].y;
+                quad->y[3] = quad->y[2] = quad->y[0] + D_00593D98[j].h;
+                quad->q[0] = 0.0f;
+                quad->q[1] = 0.0f;
+                quad->q[2] = 0.0f;
+                quad->q[3] = 0.0f;
+                quad->unk98 = -1;
+                B3D_Link2DDrawPrim(i * 4 + 0x6F8 + j);
+            }
+        }
+        /* cursor bar */
+        quad = (B3d2DQuadPrim *)B3D_Get2DDrawPrim(0x70C);
+        quad->unk8 = 0x4F85;
+        quad->unkC = 3;
+        quad->unkD = 2;
+        quad->unkE = 0xA;
+        quad->unkF = 3;
+        for (i = 0; i < 4; i++) {
+            quad->colors[i].r = D_00593DD8[i].r;
+            quad->colors[i].g = D_00593DD8[i].g;
+            quad->colors[i].b = D_00593DD8[i].b;
+            quad->colors[i].a = D_00593DD8[i].a;
+        }
+        quad->x[3] = quad->x[0] = 26.0f;
+        quad->x[2] = quad->x[1] = 470.0f;
+        quad->y[1] = quad->y[0] = work->cursor * 0x40 + 0x52;
+        quad->y[3] = quad->y[2] = quad->y[0] + 44.0f;
+        quad->q[0] = 0.0f;
+        quad->q[1] = 0.0f;
+        quad->q[2] = 0.0f;
+        quad->q[3] = 0.0f;
+        quad->unk98 = -1;
+        B3D_Link2DDrawPrim(0x70C);
+        for (i = 0; i < 5; i++) {
+            prim = B3D_Get2DDrawPrim(i + 0x70D);
+            prim->unk8 = 0xF80;
+            prim->unkC = 3;
+            prim->unkD = 1;
+            prim->unkE = 5;
+            prim->unkF = 3;
+            prim->color.r = 0xFF;
+            prim->color.g = 0xFF;
+            prim->color.b = 0xFF;
+            prim->color.a = 0xFF;
+            prim->unk28 = 0x42;
+            prim->unk2A = 0;
+            prim->unk2C = 0;
+            prim->unk2E = 0x14;
+            prim->unk30 = 0x11;
+            prim->unk32 = 0;
+            prim->unk34 = 0;
+            prim->unk38 = 1.0f;
+            prim->unk3C = 0;
+            prim->x = 69.0f;
+            prim->y = i * 0x40 + 0x54;
+            prim->unk48 = 0.0f;
+            B3D_Link2DDrawPrim(i + 0x70D);
+        }
+        for (i = 0; i < 10; i++) {
+            prim = B3D_Get2DDrawPrim(i + 0x712);
+            prim->unk8 = 0xF80;
+            prim->unkC = 3;
+            prim->unkD = 1;
+            prim->unkE = 5;
+            prim->unkF = 3;
+            prim->color.r = 0xFF;
+            prim->color.g = 0xFF;
+            prim->color.b = 0xFF;
+            prim->color.a = 0xFF;
+            prim->unk28 = 0x41;
+            prim->unk2A = 0;
+            prim->unk2C = 0;
+            prim->unk2E = 0xA;
+            prim->unk30 = 0x11;
+            prim->unk32 = 0;
+            prim->unk34 = 0;
+            prim->unk38 = 1.0f;
+            prim->unk3C = 0;
+            prim->x = i % 2 * 10 + 0x59;
+            prim->y = i / 2 * 0x40 + 0x54;
+            prim->unk48 = 0.0f;
+            B3D_Link2DDrawPrim(i + 0x712);
+        }
+        /* hide the rows that have no file */
+        if (D_006541F1 < 5) {
+            for (i = D_006541F1; i < 5; i++) {
+                func_69EB88(&D_00654348[i], 0);
+            }
+        }
+        for (i = 0; i < 5 && i < D_006541F1; i++) {
+            prim = B3D_Get2DDrawPrim(i + 0x6F3);
+            prim->unk8 |= 1;
+            for (j = 0; j < 4; j++) {
+                quad = (B3d2DQuadPrim *)B3D_Get2DDrawPrim(i * 4 + 0x6F8 + j);
+                quad->unk8 |= 1;
+            }
+        }
+        work->state = 1;
+        break;
+    case 1:
+        if (sys_padRepeat[0] & 0x1000) {
+            /* up */
+            work->cursor--;
+            if (work->top > 0) {
+                if (work->cursor <= 0) {
+                    work->cursor = 1;
+                    work->top--;
+                }
+                SNDDRV_StartSound(0xFC);
+            } else if (work->cursor < 0) {
+                if (sys_padTrig[0] & 0x1000) {
+                    if (D_006541F1 >= 5) {
+                        work->cursor = 4;
+                        work->top = D_006541F1 - 5;
+                    } else {
+                        work->cursor = D_006541F1 - 1;
+                    }
+                    if (work->cursor != 0) {
+                        SNDDRV_StartSound(0xFC);
+                    }
+                } else {
+                    work->cursor = 0;
+                    work->top = 0;
+                }
+            } else {
+                SNDDRV_StartSound(0xFC);
+            }
+        } else if (sys_padRepeat[0] & 0x4000) {
+            /* down */
+            work->cursor++;
+            if (work->top < D_006541F1 - 5) {
+                if (work->cursor >= 4) {
+                    work->cursor = 3;
+                    work->top++;
+                }
+                SNDDRV_StartSound(0xFC);
+            } else if (work->cursor >= 5) {
+                if (sys_padTrig[0] & 0x4000) {
+                    work->cursor = 0;
+                    work->top = 0;
+                } else {
+                    work->cursor = 4;
+                    work->top = D_006541F1 - 5;
+                }
+                if (work->cursor != 4) {
+                    SNDDRV_StartSound(0xFC);
+                }
+            } else if (work->cursor >= D_006541F1) {
+                if (sys_padTrig[0] & 0x4000) {
+                    work->cursor = 0;
+                    work->top = 0;
+                } else {
+                    work->cursor = D_006541F1 - 1;
+                }
+                if (work->cursor != D_006541F1 - 1) {
+                    SNDDRV_StartSound(0xFC);
+                }
+            } else {
+                SNDDRV_StartSound(0xFC);
+            }
+        }
+        if (sys_padTrig[0] & 0x20) {
+            work->result = 1;
+            SNDDRV_StartSound(0xFE);
+        } else if (sys_padTrig[0] & 0x40) {
+            work->result = 0;
+        } else {
+            work->result = -1;
+        }
+        SL_FILE_LIST_DRAW_ROWS();
+        quad = (B3d2DQuadPrim *)B3D_Get2DDrawPrim(0x70C);
+        quad->y[1] = quad->y[0] = work->cursor * 0x40 + 0x52;
+        quad->y[3] = quad->y[2] = quad->y[0] + 44.0f;
+        break;
+    case 2:
+        SL_FILE_LIST_DRAW_ROWS();
+        break;
+    case 3:
+        work->state = 4;
+        break;
+    }
+}
+
+#undef SL_FILE_LIST_DRAW_ROWS
 
 /* from ovl/tmap/work/port/func_0057CFF0.c */
 /* Returns the address of a section of a global data file from its offset table (offset rounded down to 4 bytes). */
@@ -38726,7 +45846,359 @@ void func_0057DFC8(Task *task)
     }
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0057EAF8);
+/* from ovl/tmap/work/bmap_port/func_0057EAF8.c */
+s32 func_0057EAF8(s32 overwrite, s16 arg1, s16 arg2)
+{
+    s32 bgColor[4][4] = {
+        { 0x80, 0, 0, 0 },
+        { 0, 0x80, 0, 0 },
+        { 0, 0, 0x80, 0 },
+        { 0x80, 0x80, 0x80, 0 },
+    };
+    f32 lightDir[3][4] = {
+        { 0.5f, 0.5f, 0.5f, 0.0f },
+        { 0.0f, -0.4f, -0.1f, 0.0f },
+        { -0.5f, -0.5f, 0.5f, 0.0f },
+    };
+    f32 lightColor[3][4] = {
+        { 0.48f, 0.48f, 0.03f, 0.0f },
+        { 0.5f, 0.33f, 0.2f, 0.0f },
+        { 0.14f, 0.14f, 0.38f, 0.0f },
+    };
+    f32 ambient[4] = { 0.5f, 0.5f, 0.5f, 0.0f };
+    char *digits[10] = {
+        "\x82\x4F", "\x82\x50", "\x82\x51", "\x82\x52", "\x82\x53",
+        "\x82\x54", "\x82\x55", "\x82\x56", "\x82\x57", "\x82\x58",
+    };
+    sceCdCLOCK clock;
+    char number[16];
+    s32 ret;
+    s32 handle;
+    s32 file;
+    u8 *data;
+
+    switch (D_00593E2C) {
+    case 0:
+        if (overwrite == 0) {
+            D_00654686 = D_006535C0 = func_0057B3E0();
+            sprintf(number, "%04d", D_006535C0);
+            strcpy(D_006541B0, "/");
+            strcat(D_006541B0, "BASLUS-21270G");
+            strcat(D_006541B0, number);
+            D_00593E2C = 7;
+        } else {
+            file = func_0057B3E0();
+            D_006535C0 = D_00653CE0[(u8)file].slot;
+            sprintf(number, "%04d", D_006535C0);
+            strcpy(D_006541B0, "/");
+            strcat(D_006541B0, "BASLUS-21270G");
+            strcat(D_006541B0, number);
+            strcpy(D_00653580, D_006541B0);
+            strcat(D_00653580, "/*");
+            D_00593E2C = 1;
+        }
+        break;
+    case 1:
+        ret = MC_GetDir(D_00653580, 6, D_00653180);
+        if (ret > 0) {
+            D_00593E2C = 8;
+        } else if (ret == -3) {
+            D_00593E2C = 7;
+        } else if (ret == -4) {
+            strcpy(D_00653580, D_006541B0);
+            strcat(D_00653580, "/");
+            strcat(D_00653580, "icon.sys");
+            D_00593E2C = 2;
+        } else if (ret == -1) {
+            D_00593E2C = 0;
+            return -1;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        }
+        break;
+    case 2:
+        ret = MC_Delete(D_00653580);
+        if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        }
+        if (ret != 0) {
+            strcpy(D_00653580, D_006541B0);
+            strcat(D_00653580, "/");
+            strcat(D_00653580, "user.ico");
+            D_00593E2C = 3;
+        }
+        break;
+    case 3:
+        ret = MC_Delete(D_00653580);
+        if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        }
+        if (ret != 0) {
+            strcpy(D_00653580, D_006541B0);
+            strcat(D_00653580, D_006541B0);
+            D_00593E2C = 4;
+        }
+        break;
+    case 4:
+        ret = MC_Delete(D_00653580);
+        if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        }
+        if (ret != 0) {
+            strcpy(D_00653580, D_006541B0);
+            strcat(D_00653580, "/");
+            strcat(D_00653580, "pad.bin");
+            D_00593E2C = 5;
+        }
+        break;
+    case 5:
+        ret = MC_Delete(D_00653580);
+        if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        }
+        if (ret != 0) {
+            D_00593E2C = 6;
+        }
+        break;
+    case 6:
+        ret = MC_Delete(D_006541B0);
+        if (ret == 1) {
+            D_00593E2C = 7;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        } else if (ret != 0) {
+            D_00593E2C = 0;
+            return -1;
+        }
+        break;
+    case 7:
+        ret = MC_MkDir(D_006541B0);
+        if (ret == 1) {
+            D_00593E2C = 8;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        } else if (ret != 0) {
+            D_00593E2C = 0;
+            return -1;
+        }
+        break;
+    case 8:
+        memset(&D_00653600, 0, 0x3C4);
+        strcpy(D_00653600.Head, "PS2D");
+        strcpy(D_00653600.TitleName, "\x82\x6C\x82\x72\x81\x40\x82\x72\x82\x60\x82\x66\x82\x60");
+        strcat(D_00653600.TitleName, "\x82\x65\x82\x68\x82\x6B\x82\x64\x81\x40\x81\x6D");
+        strcat(D_00653600.TitleName, digits[(D_006535C0 + 1) / 10]);
+        strcat(D_00653600.TitleName, digits[(D_006535C0 + 1) % 10]);
+        strcat(D_00653600.TitleName, "\x81\x6E\x81\x40");
+        if ((u8)(GAME_SYS_WORK->playHour / 10) != 0) {
+            strcat(D_00653600.TitleName, digits[GAME_SYS_WORK->playHour / 10]);
+        }
+        strcat(D_00653600.TitleName, digits[GAME_SYS_WORK->playHour % 10]);
+        strcat(D_00653600.TitleName, "\x81\x46");
+        strcat(D_00653600.TitleName, digits[GAME_SYS_WORK->playMinute / 10]);
+        strcat(D_00653600.TitleName, digits[GAME_SYS_WORK->playMinute % 10]);
+        D_00653600.OffsLF = 0xE;
+        D_00653600.TransRate = 0x60;
+        memcpy(D_00653600.BgColor, bgColor, sizeof(bgColor));
+        memcpy(D_00653600.LightDir, lightDir, sizeof(lightDir));
+        memcpy(D_00653600.LightColor, lightColor, sizeof(lightColor));
+        memcpy(D_00653600.Ambient, ambient, sizeof(ambient));
+        strcpy(D_00653600.FnameView, "user.ico");
+        strcpy(D_00653600.FnameCopy, "user.ico");
+        strcpy(D_00653600.FnameDel, "user.ico");
+        strcpy(D_00653580, D_006541B0);
+        strcat(D_00653580, "/");
+        strcat(D_00653580, "icon.sys");
+        D_00593E2C = 9;
+        break;
+    case 9:
+        ret = MC_GetDir(D_00653580, 1, D_00653140);
+        if (ret == 1) {
+            D_00593E2C = 0xA;
+        } else if (ret == -4 || ret == -3) {
+            D_00593E2C = 0xB;
+        } else if (ret == -1) {
+            D_00593E2C = 0;
+            return -1;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        }
+        break;
+    case 10:
+        ret = MC_Delete(D_00653580);
+        if (ret == 1) {
+            D_00593E2C = 0xB;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        } else if (ret != 0) {
+            D_00593E2C = 0;
+            return -1;
+        }
+        break;
+    case 11:
+        ret = MC_Write(D_00653580, (u8 *)&D_00653600, 0x3C4);
+        if (ret == 1) {
+            strcpy(D_00653580, D_006541B0);
+            strcat(D_00653580, "/");
+            strcat(D_00653580, "user.ico");
+            D_00593E2C = 0xC;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        } else if (ret != 0) {
+            D_00593E2C = 0;
+            return -1;
+        }
+        break;
+    case 12:
+        ret = MC_GetDir(D_00653580, 1, D_00653140);
+        if (ret == 1) {
+            D_00593E2C = 0xD;
+        } else if (ret == -4 || ret == -3) {
+            D_00593E2C = 0xE;
+        } else if (ret == -1) {
+            D_00593E2C = 0;
+            return -1;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        }
+        break;
+    case 13:
+        ret = MC_Delete(D_00653580);
+        if (ret == 1) {
+            D_00593E2C = 0xE;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        } else if (ret != 0) {
+            D_00593E2C = 0;
+            return -1;
+        }
+        break;
+    case 14:
+        handle = FIFO_GetHandle(DISC_GetFifoId(0x648A));
+        ret = MC_Write(D_00653580, data = FIFO_GetAddress(handle), 0x6A96);
+        if (ret == 1) {
+            strcpy(D_00653580, D_006541B0);
+            strcat(D_00653580, D_006541B0);
+            D_00593E2C = 0xF;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        } else if (ret != 0) {
+            D_00593E2C = 0;
+            return -1;
+        }
+        break;
+    case 15:
+        ret = MC_GetDir(D_00653580, 1, D_00653140);
+        if (ret == 1) {
+            D_00593E2C = 0x10;
+        } else if (ret == -4 || ret == -3) {
+            D_00593E2C = 0x11;
+        } else if (ret == -1) {
+            D_00593E2C = 0;
+            return -1;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        }
+        break;
+    case 16:
+        ret = MC_Delete(D_00653580);
+        if (ret == 1) {
+            D_00593E2C = 0x11;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        } else if (ret != 0) {
+            D_00593E2C = 0;
+            return -1;
+        }
+        break;
+    case 17:
+        handle = FIFO_GetHandle(0xD837);
+        ret = MC_Write(D_00653580, data = FIFO_GetAddress(handle), 0xF200);
+        if (ret == 1) {
+            D_00654180.unk0 = *(u8 *)0x01FDE88E;
+            strcpy(D_00654180.unk1, (char *)0x01FDE880);
+            strcpy(D_00654180.unkF, (char *)0x01FDEDA8);
+            D_00654180.unk21 = GAME_SYS_WORK->playHour;
+            D_00654180.unk22 = GAME_SYS_WORK->playMinute;
+            D_00654180.unk23 = GAME_SYS_WORK->playSecond;
+            D_00654180.unk26 = arg2;
+            D_00654180.unk24 = arg1;
+            sceCdReadClock(&clock);
+            D_00654180.unk28 = clock.year;
+            D_00654180.unk29 = clock.month;
+            D_00654180.unk2A = clock.day;
+            D_00654180.unk2B = clock.hour;
+            D_00654180.unk2C = clock.minute;
+            D_00654180.unk2D = clock.second;
+            strcpy(D_00653580, D_006541B0);
+            strcat(D_00653580, "/");
+            strcat(D_00653580, "pad.bin");
+            D_00593E2C = 0x12;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        } else if (ret != 0) {
+            D_00593E2C = 0;
+            return -1;
+        }
+        break;
+    case 18:
+        ret = MC_GetDir(D_00653580, 1, D_00653140);
+        if (ret == 1) {
+            D_00593E2C = 0x13;
+        } else if (ret == -4 || ret == -3) {
+            D_00593E2C = 0x14;
+        } else if (ret == -1) {
+            D_00593E2C = 0;
+            return -1;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        }
+        break;
+    case 19:
+        ret = MC_Delete(D_00653580);
+        if (ret == 1) {
+            D_00593E2C = 0x14;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        } else if (ret != 0) {
+            D_00593E2C = 0;
+            return -1;
+        }
+        break;
+    case 20:
+        ret = MC_Write(D_00653580, (u8 *)&D_00654180, 0x400);
+        if (ret == 1) {
+            D_00593E2C = 0;
+            return 1;
+        } else if (ret == -2) {
+            D_00593E2C = 0;
+            return -2;
+        } else if (ret != 0) {
+            D_00593E2C = 0;
+            return -1;
+        }
+        break;
+    }
+    return 0;
+}
 
 /* from ovl/tmap/work/port/func_0057F720.c */
 /* Builds the save file image: compresses the global data, then scrambles it with a key made from the clock; returns the image. */
@@ -38881,9 +46353,24 @@ void MCW_CloseMcWindow(void)
     work->unk1D = 2;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MCW_CloseMcWindowIsEnd);
+/* from ovl/tmap/work/named/MCW_CloseMcWindowIsEnd.c */
+s32 MCW_CloseMcWindowIsEnd(void)
+{
+    McCheckWork *work = (McCheckWork *)D_00654700->state;
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", MCW_GetMcWindowKey);
+    if ((*(s32 *)work) == 3) {
+        SYS_DelTask(D_00654700);
+        D_00654700 = NULL;
+        return 1;
+    }
+    return 0;
+}
+
+/* from ovl/tmap/work/named/MCW_GetMcWindowKey.c */
+s32 MCW_GetMcWindowKey(void)
+{
+    return *(s32 *)((u8 *)D_00654700->state + 0x8);
+}
 
 /* from ovl/tmap/work/port/func_0057FC28.c */
 /* Task of the memory card message window: builds the frame, the Yes/No cursor and the progress bar, prints the
