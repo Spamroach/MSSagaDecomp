@@ -1,4 +1,5 @@
 #include "common.h"
+#include "map_ms_id.h"
 #include "bmap_decls.h"
 
 /* from ovl/bmap/work/port/CHARFACE_LoadStart.c */
@@ -110,12 +111,6 @@ void CHARFACE_DelTexture(void)
 }
 
 /* from ovl/bmap/work/recovered/func_00516F50.c */
-/* Keep the masked ID unsigned for the EE compiler's bounds check. */
-#ifdef __mips__
-#define BMAP_IS_ENEMY_MS(id) ({ u32 delta = ((id) - 0x2EE) & 0xFFFF; __asm__("" : "+r"(delta)); delta < 0x10FU; })
-#else
-#define BMAP_IS_ENEMY_MS(id) ((u32)(u16)((id) - 0x2EE) < 0x10FU)
-#endif
 /* Steps one MS model slot: picks the model and idle motion for its MS, loads them, shows it and keeps its matrix up to date. */
 void func_00516F50(MsModelSlot *slot)
 {
@@ -155,7 +150,7 @@ retry:
             } else if (msNo >= 0x41A && msNo < 0x447) {
                 modelId = msNo - 0x400;
                 slot->animFile = -1;
-            } else if (BMAP_IS_ENEMY_MS(msNo)) {
+            } else if (MAP_IS_ENEMY_MS(msNo)) {
                 modelId = msNo - 0x2A7;
                 slot->animFile = -1;
             }
@@ -320,7 +315,6 @@ retry:
     }
 }
 
-#undef BMAP_IS_ENEMY_MS
 
 /* from ovl/bmap/work/n000/func_00517538.c */
 /* Releases one MS model slot: cancels a pending animation read, frees the animation and removes the model. */

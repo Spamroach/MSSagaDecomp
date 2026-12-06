@@ -2451,6 +2451,7 @@ extern s32 D_00651B34;
 extern s32 D_00651B4C;
 extern s32 D_00651B58;
 extern s8 D_00651B64;
+typedef struct MsModelEquipInfo { u8 pad0[2]; u16 level; u8 pad4[0xA]; u8 kind; u8 type; u8 pad10[0x10]; } MsModelEquipInfo;
 /* END */
 
 #endif

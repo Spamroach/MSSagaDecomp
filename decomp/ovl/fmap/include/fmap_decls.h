@@ -1923,6 +1923,7 @@ extern void func_692698(void);
 extern void func_6923D8(s32 chara);
 extern s32 func_005618F0(BmapPartsShopWork *work);
 extern s32 func_00562028(BmapPartsShopWork *work);
+typedef struct MsModelEquipInfo { u8 pad0[2]; u16 level; u8 pad4[0xA]; u8 kind; u8 type; u8 pad10[0x10]; } MsModelEquipInfo;
 /* END */
 
 #endif
