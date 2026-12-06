@@ -48086,7 +48086,85 @@ s32 func_00582780(B3d2DQuadPrim **prim)
     return B3D_UnLink2DDrawPrim(((BmapTexQuadPrim *)*prim)->id) == 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", ShopMenu_Open);
+/* from ovl/bmap/work/codex_20261206/ShopMenu_Open.c */
+/* Opens a town facility's top menu (the entries it offers and which are selectable) with its window. */
+s32 ShopMenu_Open(s32 kind, s32 shopNo, s32 camera)
+{
+    Task *task;
+    Task *winTask;
+    ShopMenuWork *work;
+    BmapWinWork *win;
+    u8 exist;
+    u8 enable;
+    u16 field12;
+    u16 windowWidth;
+    u16 windowHeight;
+    s32 windowParam;
+    s32 i;
+
+    if (D_0059B5F8 == NULL) {
+        task = SYS_RgstTask(func_00582D68, sizeof(ShopMenuWork), D_0059B5E8);
+        work = (ShopMenuWork *)task->state;
+        D_0059B5F8 = task;
+        work->state = 3;
+        work->shopNo = shopNo;
+        work->kind = kind;
+        work->camera = camera;
+        work->cursor = 0;
+        work->count = 0;
+        for (i = 0; i < 6; i++) {
+            work->item[i] = 0xFF;
+        }
+        TownNaibu_TopMenuSelectChk(work->kind, work->shopNo, &exist, &enable);
+        for (i = 0; i < 6; i++) {
+            if ((exist >> i) & 1) {
+                work->item[work->count] = i;
+                if ((enable >> i) & 1) {
+                    work->enable[work->count] = 1;
+                } else {
+                    work->enable[work->count] = 0;
+                }
+                work->count++;
+            }
+        }
+        if (work->kind == 0) {
+            TownNaibu_GetYadoyaCredit(work->shopNo, D_00658E40);
+        }
+        winTask = func_6A3E28(D_0059B5E8 - 1);
+        win = (BmapWinWork *)winTask->state;
+        D_0059B5F4 = winTask;
+        windowWidth = D_005A6048[kind];
+        win->unk0 = 0;
+        win->unk1 = 100;
+        win->unk2 = 100;
+        win->unk4 = 0x10;
+        win->unk6 = 0x38;
+        win->unk3 = 1;
+        win->unk8 = windowWidth;
+        field12 = D_005A6058[kind];
+        windowHeight = work->count * 0x1C + 0xC;
+        win->unk1C = 0.0f;
+        win->unkE = 4;
+        win->unkA = windowHeight;
+        win->unk10 = 8;
+        win->unk33 = 1;
+        win->unkC = 1;
+        win->unk16 = 100;
+        win->unk32 = 0;
+        win->unk17 = 0;
+        windowParam = D_0059B5F0;
+        win->unk28 = 1;
+        win->unk30 = D_0059B5EC;
+        win->unk12 = field12;
+        win->unk14 = 0x18;
+        win->unk24 = windowParam;
+        win->unk22 = 0;
+        win->unk2C = camera;
+        win->unk18 = 0.0f;
+        return 0;
+    }
+    return -1;
+}
 
 /* from ovl/bmap/work/n148/ShopMenu_Suspend.c */
 /* Suspends (2) or resumes (1) the shop menu; returns -1 when it is not open. */

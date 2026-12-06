@@ -2300,6 +2300,10 @@ typedef struct HFaceAnimHeader { u8 pad0[0xC]; u16 numChannels; u8 padE[2]; HFac
 extern const s32 D_005A23B0[];
 extern B3dQuat D_005A2420[];
 extern B3dV3d D_005A2460[][3];
+extern u8 D_0059B5E8;
+extern u16 D_0059B5EC;
+extern const u16 D_005A6048[];
+extern const u16 D_005A6058[];
 /* END */
 
 #endif
