@@ -18,10 +18,10 @@ Counts at the last fully verified state (2026-12-06, see the commit that last ch
 | [emov](decomp/ovl/emov/src/) | 142 | 142 | 0 | 100% |
 | [sub](decomp/ovl/sub/src/) | 585 | 585 | 0 | 100% |
 | [sento](decomp/ovl/sento/src/) (battle) | 896 | 895 | 1 | 99.6% |
-| [bmap](decomp/ovl/bmap/src/) | 1,216 | 1,212 | 4 | 99.5% |
+| [bmap](decomp/ovl/bmap/src/) | 1,216 | 1,213 | 3 | 99.6% |
 | [fmap](decomp/ovl/fmap/src/) | 1,034 | 765 | 269 | 70.3% |
 | [tmap](decomp/ovl/tmap/src/) | 1,243 | 980 | 263 | 74.2% |
-| **Total** | **6,154** | **5,604** | **550** | **89.8%** |
+| **Total** | **6,154** | **5,605** | **549** | **89.8%** |
 
 Counts include each overlay's libgcc and SDK objects. The main executable's 13 left are crt startup, six handwritten-assembly routines and one function kept as non-matching C. Most of what is left in `fmap` and `tmap` repeats `bmap` code and is filled in automatically as `bmap` completes ([port tool](decomp/tools/port.py)). More functions are already decompiled as staging files under `decomp/ovl/*/work/` and are waiting to be merged and verified.
 

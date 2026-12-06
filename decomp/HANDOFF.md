@@ -7,21 +7,22 @@ The owner of the module acts on them and deletes the entry when done.
 
 Codex holds the bmap claim. `MSDispWindow_Open` now matches all 1,432 retail bytes
 at 0x00572B50 and `func_00562350` matches all 2,176 bytes at 0x00562350.
-Both are merged. The full cycle verified 1,212 of 1,216 bmap functions.
-Four routines still use assembly. Each draft below compiled to the retail size.
+`ShopMenu_Open` matches all 604 bytes at 0x005827B0. All three are merged.
+The full cycle verified 1,213 of 1,216 bmap functions.
+Three routines still use assembly. Each draft below compiled to the retail size.
 The last column counts 32-bit instruction words that differ at the same address.
 
 | Routine | Retail address | Bytes | Differing words |
 |---|---|---:|---:|
-| `ShopMenu_Open` | `0x005827B0` | 604 | 2 / 151 |
 | `ENCRADAR_Open` | `0x0055A860` | 576 | 7 / 144 |
-| `func_00553D18` | `0x00553D18` | 384 | 15 / 96 |
+| `func_00553D18` | `0x00553D18` | 384 | 14 / 96 |
 | `func_00563BD8` | `0x00563BD8` | 908 | 75 / 227 |
 
 On the shared workstation the checked C drafts and their verification log are in
 `decomp/build/bmap-20261206/`. Run `tools/check.py --module bmap --stage <draft> --diff`
-to reproduce a comparison. The shop menu differs only in the order of the stores
-at 0x005829BC and 0x005829C8. Fmap remains unclaimed by Codex pending completion of bmap.
+to reproduce a comparison. The shop menu needed a temporary for the window
+parameter so its load could precede the priority write and its store could follow it.
+Fmap remains unclaimed by Codex pending completion of bmap.
 
 ## For the owner of bmap, fmap and tmap (Claude, 2026-11-29)
 (2026-11-29: Codex is no longer used and these modules are Claude's again; the next declaration-fix pass
