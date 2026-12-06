@@ -658,9 +658,82 @@ void sceVu0LightColorMatrix(f32 out[4][4], f32 *first, f32 *second, f32 *third, 
     sceVu0CopyVector(out[3], ambient);
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0ViewScreenMatrix);
+/* Compose the perspective projection and the scale and offset of the viewport. */
+void sceVu0ViewScreenMatrix(f32 out[4][4], f32 distance, f32 scaleX, f32 scaleY, f32 centerX,
+                            f32 centerY, f32 zMin, f32 zMax, f32 nearPlane, f32 farPlane)
+{
+    f32 screen[4][4] __attribute__((aligned(16)));
+    f32 depthOffset = (-zMax * nearPlane + zMin * farPlane) / (-nearPlane + farPlane);
+    f32 depthScale = farPlane * nearPlane * (-zMin + zMax) / (-nearPlane + farPlane);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", sceVu0DropShadowMatrix);
+    sceVu0UnitMatrix(out);
+    out[0][0] = distance;
+    out[1][1] = distance;
+    *(u32 *)&out[2][2] = 0;
+    *(u32 *)&out[3][3] = 0;
+    out[3][2] = 1.0f;
+    out[2][3] = 1.0f;
+    sceVu0UnitMatrix(screen);
+    screen[0][0] = scaleX;
+    screen[1][1] = scaleY;
+    screen[2][2] = depthScale;
+    screen[3][0] = centerX;
+    screen[3][1] = centerY;
+    screen[3][2] = depthOffset;
+    sceVu0MulMatrix(out, screen, out);
+}
+
+/* Construct a homogeneous shadow matrix for a point or directional light. */
+void sceVu0DropShadowMatrix(f32 matrix[4][4], f32 *light, s32 mode, f32 x, f32 y, f32 z)
+{
+    if (mode != 0) {
+        f32 lx = light[0];
+        f32 ly = light[1];
+        f32 lz = light[2];
+        f32 dot = x * lx + y * ly + z * lz;
+        f32 depth = 1.0f - dot;
+
+        matrix[0][0] = x * lx + depth;
+        matrix[1][0] = y * lx;
+        matrix[2][0] = z * lx;
+        matrix[3][0] = -lx;
+        matrix[0][1] = x * ly;
+        matrix[1][1] = y * ly + depth;
+        matrix[2][1] = z * ly;
+        matrix[3][1] = -ly;
+        matrix[0][2] = x * lz;
+        matrix[1][2] = y * lz;
+        matrix[2][2] = z * lz + depth;
+        matrix[3][2] = -lz;
+        matrix[0][3] = x;
+        matrix[1][3] = y;
+        matrix[2][3] = z;
+        matrix[3][3] = depth - 1.0f;
+    } else {
+        f32 lx = light[0];
+        f32 ly = light[1];
+        f32 lz = light[2];
+        f32 dot = x * lx + y * ly + z * lz;
+        f32 factor = -1.0f / dot;
+
+        matrix[0][0] = factor * (x * lx - dot);
+        matrix[1][0] = factor * (y * lx);
+        matrix[2][0] = factor * (z * lx);
+        matrix[3][0] = factor * -lx;
+        matrix[0][1] = factor * (x * ly);
+        matrix[1][1] = factor * (y * ly - dot);
+        matrix[2][1] = factor * (z * ly);
+        matrix[3][1] = factor * -ly;
+        matrix[0][2] = factor * (x * lz);
+        matrix[1][2] = factor * (y * lz);
+        matrix[2][2] = factor * (z * lz - dot);
+        matrix[3][2] = factor * -lz;
+        matrix[0][3] = 0.0f;
+        matrix[1][3] = 0.0f;
+        matrix[2][3] = 0.0f;
+        matrix[3][3] = factor * -dot;
+    }
+}
 
 void sceVu0RotTransPersN(s32 *dst, f32 matrix[4][4], f32 *vertices, s32 remaining, s32 mode)
 {

@@ -19,6 +19,7 @@ import os
 import re
 import struct
 import subprocess
+import tempfile
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -112,7 +113,20 @@ def compile_unit(src):
                                 'ee-gcc2.9-991111', 'bin', 'ee-gcc.exe')
         if not os.path.isfile(compiler):
             raise SystemExit('Missing ee-gcc2.9-991111 for libgcc (see decomp/README.md)')
-        subprocess.run([compiler, '-O2', '-G0', '-Iinclude', '-c', src, '-o', obj], cwd=ROOT, check=True)
+        if src == 'ovl/bmap/src/vu0.c':
+            # The SDK matrix object uses 991111-01, which schedules the R5900 division hazards.
+            external = os.path.abspath(os.path.join(ROOT, '..', 'external', 'decomp'))
+            sdk = os.path.join(external, 'compilers', 'ee-gcc2.9-991111-01-dtls13010')
+            python = os.path.join(external, 'sdk-python', 'Scripts', 'python.exe')
+            if not os.path.isdir(sdk) or not os.path.isfile(python):
+                raise SystemExit('Missing bmap SDK compiler or Python environment (see decomp/README.md)')
+            with tempfile.TemporaryDirectory(dir=os.path.dirname(obj)) as tmp:
+                subprocess.run([compiler, '-E', '-Iinclude', src, '-o', os.path.join(tmp, 'unit.i')],
+                               cwd=ROOT, check=True)
+                subprocess.run([python, os.path.join(HERE, 'sdk_cc1.py'), sdk, tmp], check=True)
+                subprocess.run([compiler, '-c', os.path.join(tmp, 'unit.s'), '-o', obj], cwd=ROOT, check=True)
+        else:
+            subprocess.run([compiler, '-O2', '-G0', '-Iinclude', '-c', src, '-o', obj], cwd=ROOT, check=True)
         return obj
     asm = obj[:-2] + '.s'
     r = subprocess.run([CC] + CFLAGS + [src, '-o', asm], cwd=ROOT, capture_output=True, text=True)

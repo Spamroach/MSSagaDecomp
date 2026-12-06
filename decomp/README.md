@@ -122,6 +122,15 @@ For a fresh checkout, unpack the [Windows compiler archive](https://github.com/d
 under `../external/decomp/compilers/ee-gcc2.9-991111/` (SHA-256
 `9ebbb042eb1e5d33d772293c5e9286a54dbec29865a3d7fbb398c97436f33583`).
 
+The bmap VU0 object uses the 991111-01 compiler revision. The later scheduling of floating-point divisions and their hazard nops affects the two matrix routines. Extract `ee-gcc2.9-991111-01-dtls13010.tar.gz` from the decomp.me compiler archive under `../external/decomp/compilers/ee-gcc2.9-991111-01-dtls13010/` (SHA-256 `3ab52a7ea962100f2a7df3e04d3e7a758aad669eb365251682e769b755d9d586`). On Windows, create the SDK compiler's Python environment once from `decomp/`:
+
+```powershell
+py -3.12 -m venv ../external/decomp/sdk-python
+& ../external/decomp/sdk-python/Scripts/python.exe -m pip install qiling==1.4.6 unicorn==2.1.4
+```
+
+The checker preprocesses and assembles with the Windows EE tools above and runs the archived Linux compiler proper with Qiling. The regular `py -3 tools/check.py --module bmap` command checks the entire linked overlay, including the VU0 object.
+
 Most of the game is in overlay modules (SN DLLs loaded at run time): `title`, `staff`, `emov`, `sub`,
 `sento` (battle), `bmap`, `fmap`, `tmap`. Each one is its own small project under `ovl/NAME/`, and every
 tool takes `--module NAME` (or the environment variable `MSSAGA_MODULE=NAME`); see `tools/module.py`.
