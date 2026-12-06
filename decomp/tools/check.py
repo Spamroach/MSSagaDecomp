@@ -49,6 +49,10 @@ UNITS = [
 LIBGCC_LAYOUT = {
     'bmap': [('runtime.c', 0x00583450), ('dp.c', 0x00583578),
              ('fp.c', 0x00584270), ('muldi3.c', 0x00584E50)],
+    'fmap': [('runtime.c', 0x00574480), ('dp.c', 0x005745A8),
+             ('fp.c', 0x005752A0), ('muldi3.c', 0x00575E80)],
+    'tmap': [('runtime.c', 0x005806D0), ('dp.c', 0x005807F8),
+             ('fp.c', 0x005814F0), ('muldi3.c', 0x005820D0)],
     'staff': [('runtime.c', 0x005180C0), ('dp.c', 0x005181E8),
               ('fp.c', 0x00518EE0), ('muldi3.c', 0x00519AC0)],
     'emov': [('runtime.c', 0x00524110)],
@@ -59,12 +63,14 @@ LIBGCC_LAYOUT = {
     'title': [('runtime.c', 0x0052D190), ('dp.c', 0x0052D2B8),
               ('fp.c', 0x0052DFB0), ('muldi3.c', 0x0052EB90)],
 }
+VU0_LAYOUT = {'bmap': 0x00584EB0, 'fmap': 0x00575EE0, 'tmap': 0x00582130}
+vu0_src = f'ovl/{MOD.NAME}/src/vu0.c' if MOD.NAME in VU0_LAYOUT else None
 libgcc_units = {f'ovl/{MOD.NAME}/src/{name}': start
                 for name, start in LIBGCC_LAYOUT.get(MOD.NAME, [])}
 if libgcc_units:
     starts = [(MOD.SRC, MOD.TEXT[0]), *libgcc_units.items()]
-    if MOD.NAME == 'bmap':
-        starts.append(('ovl/bmap/src/vu0.c', 0x00584EB0))
+    if vu0_src:
+        starts.append((vu0_src, VU0_LAYOUT[MOD.NAME]))
     ends = [start for _, start in starts[1:]] + [MOD.TEXT[1]]
     UNITS = [(src, start, end) for (src, start), end in zip(starts, ends)]
 
@@ -108,18 +114,18 @@ def asm_names(src):
 def compile_unit(src):
     obj = os.path.join(ROOT, 'build', os.path.splitext(src)[0].replace('/', '_') + '.o')
     os.makedirs(os.path.dirname(obj), exist_ok=True)
-    if src in libgcc_units or src == 'ovl/bmap/src/vu0.c':
+    if src in libgcc_units or src == vu0_src:
         compiler = os.path.join(ROOT, '..', 'external', 'decomp', 'compilers',
                                 'ee-gcc2.9-991111', 'bin', 'ee-gcc.exe')
         if not os.path.isfile(compiler):
             raise SystemExit('Missing ee-gcc2.9-991111 for libgcc (see decomp/README.md)')
-        if src == 'ovl/bmap/src/vu0.c':
+        if src == vu0_src:
             # The SDK matrix object uses 991111-01, which schedules the R5900 division hazards.
             external = os.path.abspath(os.path.join(ROOT, '..', 'external', 'decomp'))
             sdk = os.path.join(external, 'compilers', 'ee-gcc2.9-991111-01-dtls13010')
             python = os.path.join(external, 'sdk-python', 'Scripts', 'python.exe')
             if not os.path.isdir(sdk) or not os.path.isfile(python):
-                raise SystemExit('Missing bmap SDK compiler or Python environment (see decomp/README.md)')
+                raise SystemExit('Missing VU0 SDK compiler or Python environment (see decomp/README.md)')
             with tempfile.TemporaryDirectory(dir=os.path.dirname(obj)) as tmp:
                 subprocess.run([compiler, '-E', '-Iinclude', src, '-o', os.path.join(tmp, 'unit.i')],
                                cwd=ROOT, check=True)
