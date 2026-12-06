@@ -8,7 +8,7 @@ No game data is included. You need your own copy of the disc to verify the sourc
 
 ## Decompilation progress
 
-Counts at the last fully verified state (2026-12-05, with bmap reverified on 2026-12-06, see the commit that last changed this table). They cover the game-code segment of the main executable and all eight overlays the retail game loads. Every counted function is merged into its module's C source, and the whole module compiles back to the PS2 original byte for byte ([matching checker](decomp/tools/check.py), [progress table](decomp/PROGRESS.md)). Each function counts once per module, even when several modules share its code.
+Counts at the last fully verified state (2026-12-06, see the commit that last changed this table). They cover the game-code segment of the main executable and all eight overlays the retail game loads. Every counted function is merged into its module's C source, and the whole module compiles back to the PS2 original byte for byte ([matching checker](decomp/tools/check.py), [progress table](decomp/PROGRESS.md)). Each function counts once per module, even when several modules share its code.
 
 | Module | Total functions | Verified C | Left | Code bytes done |
 | --- | ---: | ---: | ---: | ---: |

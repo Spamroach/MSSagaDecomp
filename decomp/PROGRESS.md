@@ -1,8 +1,6 @@
 # MS Saga decompilation progress
 
-Last cycle: 2026-12-05 19:40 (written by `tools/cycle.py`). Counts include each module's libgcc/SDK objects. "Non-matching C" are functions kept as readable C that does not match byte for byte (`config/nonmatching.txt`, `tools/accept.py`); they are not in the matching counts.
-
-Bmap was rechecked against the retail overlay on 2026-12-06.
+Last cycle: 2026-12-06 00:54 (written by `tools/cycle.py`). Counts include each module's libgcc/SDK objects. "Non-matching C" are functions kept as readable C that does not match byte for byte (`config/nonmatching.txt`, `tools/accept.py`); they are not in the matching counts.
 
 | Module | Verified | Matching functions | Non-matching C | Code bytes | Done |
 |---|---|---|---|---|---|
