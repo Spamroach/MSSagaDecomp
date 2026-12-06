@@ -12,8 +12,8 @@ The last column counts 32-bit instruction words that differ at the same address.
 
 | Routine | Retail address | Bytes | Differing words |
 |---|---|---:|---:|
+| `ShopMenu_Open` | `0x005827B0` | 604 | 7 / 151 |
 | `ENCRADAR_Open` | `0x0055A860` | 576 | 7 / 144 |
-| `ShopMenu_Open` | `0x005827B0` | 604 | 12 / 151 |
 | `func_00562350` | `0x00562350` | 2176 | 14 / 544 |
 | `func_00553D18` | `0x00553D18` | 384 | 16 / 96 |
 | `func_00563BD8` | `0x00563BD8` | 908 | 75 / 227 |
