@@ -1585,7 +1585,7 @@ extern s32 FMAP_setNpcStop(FmapNpc *npc);
 extern void func_00559C58(CptPart *part);
 extern void func_005596D8(CptPart *part);
 extern s32 func_0056D2F8(MnmfMapMenuWork *work);
-extern void MSDispWindow_Open(s32 mode);
+extern s32 MSDispWindow_Open(s32 camera);
 extern s32 MSDispWindow_SetUnitNo(s32 unitNo);
 extern s32 MSDispWindow_Rotation(s32 mode);
 extern s32 MSDispWindow_Close(void);
@@ -2286,6 +2286,15 @@ typedef s32 (*MsfCurCallBack)(s32 msg, s32 phase, s32 result);
 extern B3dQuat D_00657E40;
 extern B3dV3d D_00657E50;
 extern B3dV3d D_005A5DE8[2][8];
+typedef struct MsDispLight { u8 pad0[8]; s8 unk8; u8 pad9; s16 unkA; s32 unkC; s32 unk10; B3dMatrix *matrix; B3dRGBA color; } MsDispLight;
+typedef struct MsDispPanel { s16 x; s16 y; s16 w; s16 h; s16 priority; B3dRGBA color[4]; } MsDispPanel;
+extern s32 D_0059ABAC;
+extern const B3dRGBA D_005A5150;
+extern const B3dRGBA D_005A5158;
+extern const B3dRGBA D_005A5160;
+extern const B3dQuat D_005A5168;
+extern const B3dQuat D_005A5178;
+extern const MsDispPanel D_005A5218[75];
 /* END */
 
 #endif

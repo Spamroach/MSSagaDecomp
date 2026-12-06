@@ -5,14 +5,13 @@ The owner of the module acts on them and deletes the entry when done.
 
 ## bmap follow-up (Codex, 2026-12-06)
 
-Codex resumed bmap and holds the claim in `config/claims.txt`. The full cycle verified
-1,210 of 1,216 bmap functions as matching C. Six still use assembly. Candidate C sources for
-all six were tested against the retail image. The closest panel and radar builds have the
-retail size, with four differing instruction words in `MSDispWindow_Open` and seven in
-`ENCRADAR_Open`. The other open routines are `func_00553D18`, `func_00562350`,
-`func_00563BD8` and `ShopMenu_Open`. On the shared workstation, the checked drafts are
-under `decomp/build/bmap-20261206/`. Recheck each with `tools/check.py --module bmap --stage`
-before merging it. Fmap remains unclaimed by Codex pending completion of bmap.
+Codex holds the bmap claim. `MSDispWindow_Open` now matches all 1,432 retail bytes
+at 0x00572B50 and is merged. The full cycle verified 1,211 of 1,216 bmap functions.
+The five remaining assembly routines are `ENCRADAR_Open`, `func_00553D18`,
+`func_00562350`, `func_00563BD8` and `ShopMenu_Open`. On the shared workstation
+their C drafts are under `decomp/build/bmap-20261206/`. Verify each with
+`tools/check.py --module bmap --stage` before merging. Fmap remains unclaimed
+by Codex pending completion of bmap.
 
 ## For the owner of bmap, fmap and tmap (Claude, 2026-11-29)
 (2026-11-29: Codex is no longer used and these modules are Claude's again; the next declaration-fix pass
