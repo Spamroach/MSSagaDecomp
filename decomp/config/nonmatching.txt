@@ -1,3 +1,4 @@
 # Functions kept as readable C that does not match byte for byte (see tools/accept.py).
 # MOD NAME 0xADDR ORIGINAL_SIZE BUILT_SIZE WORDS_DIFFERENT note
 main func_00103B30 0x00103B30 696 688 130 main executable; long-standing hold-out
+sento func_00582E60 0x00582E60 2064 2064 2 two adjacent instructions swapped in the draw-loop header; six hard attempts

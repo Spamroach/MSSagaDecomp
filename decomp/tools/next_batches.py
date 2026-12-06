@@ -1,6 +1,6 @@
 """Pick the next batches of overlay functions to work on (for the scheduled decompilation runs).
 
-Usage (from decomp/):  py -3 tools/next_batches.py [--limit 40] [--dry]
+Usage (from decomp/):  py -3 tools/next_batches.py [--limit 40] [--dry] [--max-funcs 8] [--only MOD,MOD]
 
 Looks at every overlay module in priority order and lists the game functions that are still INCLUDE_ASM.
 A function is left out when the same code (address fields masked) is still undecompiled in a module of
@@ -77,6 +77,8 @@ def existing(mod, name):
 def main():
     args = sys.argv[1:]
     limit = int(args[args.index('--limit') + 1]) if '--limit' in args else 40
+    max_funcs = int(args[args.index('--max-funcs') + 1]) if '--max-funcs' in args else MAX_FUNCS
+    only = args[args.index('--only') + 1].split(',') if '--only' in args else None
     counter_path = os.path.join(ROOT, 'build', 'sched_counter.txt')
     counter = int(open(counter_path).read()) if os.path.exists(counter_path) else 0
     claimed = set()                    # code signatures a higher-priority module still has to do
@@ -99,7 +101,7 @@ def main():
         batches, cur, size = [], [], 0
         for f in mine:
             gap = cur and f[1] - (cur[-1][1] + cur[-1][2]) > 0x4000
-            if cur and (size + f[2] > MAX_BYTES or len(cur) >= MAX_FUNCS or gap):
+            if cur and (size + f[2] > MAX_BYTES or len(cur) >= max_funcs or gap):
                 batches.append(cur)
                 cur, size = [], 0
             cur.append(f)
@@ -107,6 +109,8 @@ def main():
         if cur:
             batches.append(cur)
         for b in batches:
+            if only and mod not in only:
+                break
             if len(items) >= limit:
                 break
             counter += 1
