@@ -157,7 +157,7 @@ extern s32 D_00591C48;
 extern s32 D_00591C4C;
 extern s32 D_00591C50;
 extern s32 D_00650308[];
-extern s8 D_00651318[];
+extern u8 D_00651318[];
 extern f32 D_00651B24;
 extern s32 D_00651B28;
 extern s32 D_00651B3C;
@@ -203,9 +203,9 @@ extern s32 KyokaMenu_Reflesh(s32 no);
 typedef struct KyokaUnitRec { u8 msNo; u8 pad1[0xB]; } KyokaUnitRec;
 typedef struct KyokaMsPart { u16 type; u16 item; } KyokaMsPart;
 typedef struct KyokaMsRec { u8 pad0[0x22]; KyokaMsPart parts[6]; u8 pad3A[0x42]; } KyokaMsRec;
-typedef struct KyokaStockItem { u8 unk0; u8 pad1[0x1E]; u8 kind; u16 no; u8 pad22[6]; } KyokaStockItem;
+typedef struct KyokaStockItem { u8 unk0; u8 pad1[0x1D]; u8 icon; u8 kind; u16 no; u8 pad22[6]; } KyokaStockItem;
 typedef struct KyokaEquipInfo { u8 pad0[2]; u16 unk2; u8 pad4[6]; s16 unkA; u8 padC[2]; u8 unkE; u8 padF[0x11]; } KyokaEquipInfo;
-typedef struct KyokaGlbData { u8 pad0[0xB89]; u8 unitIndex[6]; u8 padB8F; KyokaUnitRec unit[6]; u8 padBD8[0x11D0]; KyokaMsRec ms[11]; KyokaStockItem item[983]; u8 padBC94[0x314]; KyokaEquipInfo equip[440]; } KyokaGlbData;
+typedef struct KyokaGlbData { s32 money; u8 pad4[0x7AE]; s8 count[983]; u8 unitIndex[6]; u8 padB8F; KyokaUnitRec unit[6]; u8 padBD8[0x11D0]; KyokaMsRec ms[11]; KyokaStockItem item[983]; u8 padBC94[0x314]; KyokaEquipInfo equip[440]; } KyokaGlbData;
 #define KYOKA_GLB ((KyokaGlbData *)0x01FDD000)
 static inline KyokaGlbData *Kyoka_GetGlb(void) { return KYOKA_GLB; };
 #define KYOKA_ITEM(i) (((KyokaGlbData *)((u8 *)Kyoka_GetGlb() + (i) * sizeof(KyokaStockItem)))->item[0])
@@ -2444,6 +2444,13 @@ extern s32 func_0053EA80(CmmvMainWork *work);
 extern s32 func_0053FBF8(CmmvMainWork *work);
 extern s32 func_00000000();
 extern s32 func_0053E830(CmmvMainWork *work);
+extern char *D_00591C58[4];
+extern char *D_00591C68;
+extern s8 D_00591C6C;
+extern s32 D_00651B34;
+extern s32 D_00651B4C;
+extern s32 D_00651B58;
+extern s8 D_00651B64;
 /* END */
 
 #endif

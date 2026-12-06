@@ -2,7 +2,7 @@
 #include "game_decls.h"
 #include "tmap_decls.h"
 /* decls */
-typedef struct TmapWinWork { u8 unk0; u8 unk1; u8 unk2; u8 unk3; s16 unk4; s16 unk6; u16 unk8; u16 unkA; u8 unkC; u8 padD; s16 unkE; s16 unk10; s16 unk12; s16 unk14; u8 unk16; u8 unk17; f32 unk18; f32 unk1C; u8 pad20[2]; s16 unk22; s32 unk24; u8 unk28; u8 pad29[3]; s32 unk2C; s16 unk30; u8 unk32; u8 unk33; } TmapWinWork;
+typedef struct TmapWinWork { u8 unk0; u8 unk1; u8 unk2; u8 unk3; s16 unk4; s16 unk6; u16 unk8; u16 unkA; u8 unkC; u8 padD; s16 unkE; s16 unk10; s16 unk12; s16 unk14; u8 unk16; u8 unk17; f32 unk18; f32 unk1C; s16 unk20; s16 unk22; s32 unk24; u8 unk28; u8 pad29[3]; s32 unk2C; s16 unk30; u8 unk32; u8 unk33; } TmapWinWork;
 typedef struct KyokaUnitRec { u8 msNo; u8 pad1[0xB]; } KyokaUnitRec;
 typedef struct KyokaMsPart { u16 type; u16 item; } KyokaMsPart;
 typedef struct KyokaMsRec { u8 pad0[0x22]; KyokaMsPart parts[6]; u8 pad3A[0x42]; } KyokaMsRec;
@@ -45,7 +45,7 @@ extern s32 D_00651B60;
 extern s8 D_00651B64;
 extern s32 D_00651B68[6];
 extern s16 D_00651B80[6];
-extern s16 D_00651B8C;
+extern u16 D_00651B8C;
 extern s8 D_00651B8E;
 /* code */
 /* Task of the shop's item list: cursor/scroll and amount input, then draws the list, total, owned and equip windows. */
@@ -425,7 +425,7 @@ void func_0056DED0(void)
                     FSF_Print("<CL=$ffffff>%s</CL>", &KYOKA_GLB->ms[D_00651B68[i]]);
                     FSF_MoveFocus(1, 128.0f, (f32)(i * 24 + 9));
                     equipped = D_00651B80[i];
-                    value = D_00651B8C;
+                    value = (s16)D_00651B8C;
                     if (equipped < value) {
                         /* "%3d(arrow)<CL=$6bcaf2>%3d</CL>" */
                         FSF_Print("%3d\201\250<CL=$6bcaf2>%3d</CL>", equipped, value);
