@@ -17768,7 +17768,81 @@ s32 func_0053E570(CmmvMainWork *work)
     return 1;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0053E830);
+/* from ovl/tmap/work/verified/func_0053E830.c */
+/* Big map screen sequence: fades out the field, opens the field or dungeon big map, waits for it to close and returns. */
+s32 func_0053E830(CmmvMainWork *work)
+{
+    switch (work->step) {
+    case 0:
+        SWEF_BlurStop(1);
+        func_00541070(work);
+        work->flags |= 0x80000000;
+        ESEF_LFilterSetDispChunk(0);
+        FMAP_TaskDispOff();
+        work->flags |= 0x20000000;
+        SWEF_FadeOut(0xFF, 1, 0);
+        work->step++;
+        break;
+    case 1:
+        if (D_0058BFB0 == 0) {
+            ((void (*)(void))func_0) /* GM_OpenBigFGMap */();
+        } else if (D_0058BFB0 == 2) {
+            ((void (*)(s32 mapNo))func_0) /* GM_OpenBigDGMap */(*(u16 *)0x01FFF57A);
+        }
+        work->step++;
+        break;
+    case 2:
+        if (D_0058BFB0 == 0) {
+            if (((s32 (*)(void))func_00000000) /* GM_GetJotaiBigFGMap */() != 1) {
+                break;
+            }
+        } else if (D_0058BFB0 == 2) {
+            if (((s32 (*)(void))func_0) /* GM_GetJotaiBigDGMap */() != 1) {
+                break;
+            }
+        }
+        SWEF_FadeIn(0x30, 1, 0);
+        work->step++;
+    case 3:
+        if (SWEF_FadeSync() != 0) {
+            break;
+        }
+        if (D_0058BFB0 == 0) {
+            ((void (*)(void))func_0) /* GM_SetPadBigFGMap */();
+        } else if (D_0058BFB0 == 2) {
+            ((void (*)(void))func_0) /* GM_SetPadBigDGMap */();
+        }
+        work->step++;
+    case 4:
+        if (D_0058BFB0 == 0) {
+            if (((s32 (*)(void))func_00000000) /* GM_GetJotaiBigFGMap */() != 4) {
+                break;
+            }
+        } else if (D_0058BFB0 == 2) {
+            if (((s32 (*)(void))func_0) /* GM_GetJotaiBigDGMap */() != 4) {
+                break;
+            }
+        }
+        SWEF_FadeOut(0xFF, 1, 0);
+        work->step++;
+        break;
+    case 5:
+        if (SWEF_FadeSync() != 0) {
+            break;
+        }
+        if (D_0058BFB0 == 0) {
+            ((void (*)(void))func_0) /* GM_CloseBigFGMap */();
+        } else if (D_0058BFB0 == 2) {
+            ((void (*)(void))func_0) /* GM_CloseBigDGMap */();
+        }
+        SWEF_FadeIn(0x30, 1, 0);
+        work->unk0 = 2;
+        work->step = 0;
+        work->flags |= 0x400;
+        break;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/aligned/func_0053EA80.c */
 /* Map event state: starts the map's event script, runs it, then handles doors, item boxes and BGM and picks the next main state; returns 1 when the main state did not change. */

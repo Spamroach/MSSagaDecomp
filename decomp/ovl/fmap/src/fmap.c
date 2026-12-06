@@ -31928,7 +31928,168 @@ void func_00561130(MnmfMapMenuWork *work, s32 list)
     work->step = 0;
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00561230);
+/* from ovl/fmap/work/verified/func_00561230.c */
+/* Parts shop main step: unit list, status window, parts list and the buy/equip confirmation. */
+s32 func_00561230(BmapPartsShopWork *work)
+{
+    s32 sel;
+    s32 msgOfs;
+    s32 result;
+
+    switch (work->state) {
+    case 0:
+        if (func_00565260(work)) {
+            if (work->result == 1) {
+                work->chara = work->cursor;
+                SWEF_FadeOut(0x30, 1, 0);
+                work->state = 2;
+            } else if (work->result == 2) {
+                ((s32 (*)(void))func_0) /* MSList_Close */();
+                work->unk0 = 2;
+                work->state = 0;
+                return 1;
+            } else if (work->result == 3) {
+                work->chara = work->cursor;
+                ((void (*)(s32 chara))func_0) /* TMENU_StatusWinOpen */(work->chara);
+                work->state = 1;
+            list_off:
+                func_00565B20(work);
+                ((s32 (*)(s32 disp))func_0) /* ShopMenu_Disp */(0);
+                MSF_MsgOff(work->msgId);
+            }
+        }
+        break;
+    case 1:
+        func_00565500(work);
+        if (work->result == 2) {
+            ((void (*)(void))func_0) /* TMENU_StatusWinClose */();
+            work->state = 0;
+            func_00565AF0(work);
+        list_on:
+            ((s32 (*)(s32 disp))func_0) /* ShopMenu_Disp */(1);
+            ((s32 (*)(void))func_0) /* ShopMenu_Refresh */();
+            msgOfs = (work->flags2 & 1) ? 3 : 2;
+            MSF_MsgOn(work->msgId, work->msgBase + msgOfs);
+        }
+        break;
+    case 2:
+        if (SWEF_FadeSync() == 0) {
+            FMAP_TaskDispOff();
+            func_0(work->chara, work->unk8, 3);
+            func_68EDB0(work->chara, 8, 0x38);
+            func_690AE0(work->chara, 8, 0x10A, 1);
+            func_005617B8(work, 0, -1);
+            func_0(1);
+            func_005659E8(work, 1);
+            if (!(work->flags & 0x4000)) {
+                func_00565C20(work, 1);
+            }
+            SWEF_FadeIn(0x30, 1, 0);
+            ESEF_LFilterSetDispChunk(0);
+            func_68D610(0x52, NULL);
+            work->state = 3;
+            goto list_off;
+        }
+        break;
+    case 3:
+        if (SWEF_FadeSync() == 0) {
+            func_0(0);
+            work->state = 4;
+        }
+        break;
+    case 4:
+        sel = func_0();
+        func_68D610(sel + 0x52, NULL);
+        func_005617B8(work, sel, -1);
+        if (func_00565580(work)) {
+            result = work->result;
+            if (result == 1) {
+                work->unk1A = work->cursor;
+                ((s32 (*)(s32 type, s16 x, s16 y, s32 msg))func_0) /* Kakunin2_Open */(1, 0x158, 0x82, 3);
+                func_0(1, 3);
+                func_0(1, func_005662A8(work->unk8, work->chara, work->unk1A));
+                if (!(work->flags & 0x4000)) {
+                    func_00565C20(work, 1);
+                }
+                ((s32 (*)(void))func_0) /* SosaGuide_Close */();
+                ((s32 (*)(s32 suspend))func_0) /* MSList_Suspend */(1);
+                work->state = 5;
+            } else if (result == 2) {
+                SWEF_FadeOut(0x30, 1, 0);
+                work->state = 6;
+            } else if (result == 3) {
+                func_00565C20(work, !(work->flags & 0x4000));
+                func_00565CB0(work);
+            } else if (result == 5 || result == 6) {
+                func_00565A80(work);
+                func_0(work->chara);
+                func_68EE68(work->chara);
+                func_690BE0(work->chara);
+                func_005617B8(work, sel, -1);
+            }
+        }
+        break;
+    case 5:
+        if (func_00565170(work)) {
+            result = work->result;
+            if (result == 1) {
+                work->flags2 |= 1;
+                func_005663F8(work->unk8, work->chara, work->unk1A);
+                func_0(work->chara);
+                ((s32 (*)(void))func_0) /* MSList_Refresh */();
+                func_005617B8(work, work->unk1A, -1);
+                func_0(0, func_00565F10());
+                func_0(1, func_005662A8(work->unk8, work->chara, work->unk1A));
+            } else if (result != 2) {
+                break;
+            }
+            ((s32 (*)(void))func_0) /* Kakunin2_Close */();
+            func_0(1);
+            if (work->flags & 0x2000) {
+                ((s32 (*)(s32 camera))func_0) /* SosaGuide_Open */(3);
+            } else if (work->flags & 0x4000) {
+                func_00565C20(work, 0);
+            }
+            func_0(0);
+            func_690C10();
+            ((s32 (*)(s32 suspend))func_0) /* MSList_Suspend */(0);
+            ((s32 (*)(s32 mode))func_00000000) /* MSList_ButtonMode */(2);
+            work->state = 4;
+        }
+        break;
+    case 6:
+        if (SWEF_FadeSync() == 0) {
+            func_0();
+            func_68EEB0();
+            func_690C28();
+            func_00565A40(work);
+            if (work->flags & 0x4000) {
+                func_00565C20(work, 0);
+            }
+            work->state = 7;
+        }
+        break;
+    case 7:
+        if (((s32 (*)(void))func_0) /* MSDispWindow_GetStat */() == 0) {
+            func_68D610(D_00589CE8[work->unk6].msg[work->unkC], NULL);
+            FMAP_TaskDispOn();
+            SWEF_FadeIn(0x30, 1, 0);
+            ESEF_LFilterSetDispChunk(1);
+            func_00565AF0(work);
+            ((s32 (*)(s32 suspend))func_0) /* MSList_Suspend */(1);
+            work->state = 8;
+            goto list_on;
+        }
+        break;
+    case 8:
+        if (SWEF_FadeSync() == 0) {
+            ((s32 (*)(s32 suspend))func_0) /* MSList_Suspend */(0);
+            work->state = 0;
+        }
+        break;
+    }
+    return 1;
+}
 
 /* from ovl/fmap/work/bmap_port/func_005617B8.c */
 /* Shows the status values of the selected unit, or the values it would have with part itemNo in the current slot. */
@@ -31965,9 +32126,437 @@ void func_005617B8(BmapPartsShopWork *work, s32 arg1, s32 itemNo)
     func_690BB0((s16)status[6], (s16)status[0], (s16)status[5], (s16)status[1], (s16)status[3], (s16)status[2], (s16)status[4]);
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_005618F0);
+/* from ovl/fmap/work/verified/func_005618F0.c */
+/* Parts shop state machine: pick a unit, open its parts list, try on and buy parts. */
+s32 func_005618F0(BmapPartsShopWork *work)
+{
+    BmapMsgParam param;
+    u16 buf[16];
+    register u16 *items __asm__("$18");
+    register s16 error __asm__("$16");
+    s32 itemNo;
+    s32 msg;
+    s32 ofs;
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00562028);
+    switch (work->state) {
+    case 0:
+        if (func_00565260(work)) {
+            s32 result = work->result;
+            if (result == 1) {
+                work->chara = work->cursor;
+                if (work->cancel < 0) {
+                    ((s32 (*)(s32 bright))func_0) /* MSList_Bright */(50);
+                    param.no = work->chara;
+                    param.arg = 0xFFFF;
+                    func_6A1650(0x25, &param);
+                    work->state = 12;
+                } else {
+                    SWEF_FadeOut(0x30, 1, 0);
+                    work->state = 2;
+                }
+            } else if (result == 2) {
+                ((s32 (*)(void))func_0) /* MSList_Close */();
+                work->unk0 = result;
+                work->state = 0;
+                return 1;
+            } else if (result == 3) {
+                work->chara = work->cursor;
+                ((void (*)(s32 chara))func_0) /* TMENU_StatusWinOpen */(work->chara);
+                work->state = 1;
+            msgoff:
+                func_00565B20(work);
+                ((s32 (*)(s32 disp))func_0) /* ShopMenu_Disp */(0);
+                MSF_MsgOff(work->msgId);
+                return 1;
+            } else {
+                return 1;
+            }
+        }
+        break;
+    case 12:
+        func_6A16F8(&work->result);
+        if (work->result != 1 && work->result != 2) {
+            return 1;
+        }
+        func_6A16D8();
+        ((s32 (*)(s32 bright))func_0) /* MSList_Bright */(100);
+        goto resume;
+    case 1:
+        func_00565500(work);
+        if (work->result == 2) {
+            ((void (*)(void))func_0) /* TMENU_StatusWinClose */();
+            work->state = 0;
+            func_00565AF0(work);
+        msgon:
+            ((s32 (*)(s32 disp))func_0) /* ShopMenu_Disp */(1);
+            ((s32 (*)(void))func_0) /* ShopMenu_Refresh */();
+            ofs = (work->flags2 & 2) ? 5 : 4;
+            MSF_MsgOn(work->msgId, work->msgBase + ofs);
+        }
+        return 1;
+    case 2:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        FMAP_TaskDispOff();
+        if (work->unk4 == 2) {
+            FMAP_TaskSleepOn();
+            FMAP_MsFree();
+            work->msFreed = 1;
+        }
+        func_692308(work->chara, 8, 0x38, 1);
+        func_690AE0(work->chara, 8, 0x12B, 1);
+        func_005617B8(work, -1, -1);
+        func_005659E8(work, 1);
+        SWEF_FadeIn(0x30, 1, 0);
+        ESEF_LFilterSetDispChunk(0);
+        func_68D610(0x3C, NULL);
+        work->state = 3;
+        goto msgoff;
+    case 3:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        work->state = 4;
+        break;
+    case 4: {
+        s32 result;
+
+        func_692430(&work->result);
+        msg = work->cursor - 3;
+        if (msg < 0) {
+            msg = 0;
+        }
+        func_68D610(msg + 0x3C, NULL);
+        func_005617B8(work, -1, -1);
+        func_00565648(work);
+        result = work->result;
+        if (result == 1) {
+            work->slot = work->cursor;
+            ((s32 (*)(s32 slot, s32 ms, s32 camera))func_0) /* PartsList_Open */(work->slot, work->chara, 3);
+            ((s32 (*)(void))func_0) /* SosaGuide_Close */();
+            ((s32 (*)(s32 suspend))func_00000000) /* MSList_Suspend */(1);
+            work->state = 5;
+        } else if (result == 2) {
+            SWEF_FadeOut(0x30, 1, 0);
+            work->state = 7;
+        } else if (result == 3) {
+            func_00565CB0(work);
+            return 1;
+        } else if (result == 5 || result == 6) {
+            func_00565A80(work);
+            func_6923D8(work->chara);
+            func_690BE0(work->chara);
+            func_005617B8(work, -1, -1);
+            return 1;
+        } else if (result == 10) {
+            func_6A1B20(0x24, NULL);
+            ((s32 (*)(void))func_0) /* SosaGuide_Close */();
+            ((s32 (*)(s32 suspend))func_00000000) /* MSList_Suspend */(1);
+            func_692650();
+            func_690BF8();
+            work->state = 11;
+        } else {
+            return 1;
+        }
+        break;
+    }
+    case 5:
+        itemNo = ((s32 (*)(void))func_0) /* PartsList_GetSelectItem */();
+        func_68D610(func_00564FE0(itemNo), NULL);
+        func_005617B8(work, -1, itemNo);
+        if (func_005656A8(work)) {
+            s32 result = work->result;
+            if (result == 1) {
+                if (work->cursor < 0) {
+                    goto close;
+                }
+                {
+                    register u16 *arg __asm__("$7");
+                    s32 character;
+                    register s32 item __asm__("$2");
+                    arg = buf;
+                    __asm__ ("" : "+r"(arg));
+                    character = work->chara;
+                    item = (u16)work->cursor;
+                    __asm__ ("" : "+r"(item));
+                    items = arg;
+                    __asm__ ("" : : "r"(items) : "memory");
+                    work->itemNo = item;
+                    __asm__ volatile ("" :  : "r"(arg));
+                    error = func_00566560(character, work->slot, (u16)item, arg);
+                }
+                work->errMsg = error;
+                work->flags &= ~1;
+                if (work->errMsg == -1) {
+                    work->flags2 |= 2;
+                    work->errMsg = func_00566840(work, work->chara, work->slot, work->itemNo, items, 1, 0, 0);
+                    if (work->errMsg == -1) {
+                        goto refresh;
+                    }
+                    work->flags |= 1;
+                }
+                ((s32 (*)(s32 brightness))func_0) /* PartsList_SetBright */(50);
+                func_6A1650(work->errMsg, (BmapMsgParam *)items);
+                work->state = 6;
+            } else if (result == 2) {
+            close:
+                ((s32 (*)(void))func_0) /* PartsList_Close */();
+            back:
+                func_692668();
+                if (work->flags & 0x2000) {
+                    ((s32 (*)(s32 camera))func_0) /* SosaGuide_Open */(3);
+                }
+                ((s32 (*)(s32 suspend))func_00000000) /* MSList_Suspend */(0);
+                ((s32 (*)(s32 mode))func_0) /* MSList_ButtonMode */(2);
+                work->state = 4;
+            } else {
+                return 1;
+            }
+        }
+        break;
+    case 6:
+        func_6A16F8(&work->result);
+        if (work->result != 1 && work->result != 2) {
+            return 1;
+        }
+        ((s32 (*)(s32 brightness))func_0) /* PartsList_SetBright */(100);
+        func_6A16D8();
+        if (work->flags & 1) {
+            func_00566840(work, work->chara, work->slot, work->itemNo, NULL, 1, 1, 0);
+        refresh:
+            ((s32 (*)(void))func_0) /* MSDispWindow_Refresh */();
+            func_005617B8(work, -1, -1);
+            goto close;
+        }
+        ((s32 (*)(s32 suspend))func_0) /* PartsInfoPanel_Suspend */(0);
+        work->state = 5;
+        break;
+    case 7:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        func_692698();
+        func_690C28();
+        func_00565A40(work);
+        work->state = 8;
+        break;
+    case 8:
+        if (((s32 (*)(void))func_0) /* MSDispWindow_GetStat */() != 0) {
+            return 1;
+        }
+        if (work->msFreed) {
+            FMAP_TaskSleepOff();
+            FMAP_MsReload();
+        }
+        work->state = 9;
+        break;
+    case 9:
+        if (work->msFreed != 0 && FMAP_chkMsReloadIsEnd() == 0) {
+            return 1;
+        }
+        work->msFreed = 0;
+        func_68D610(D_00589CE8[work->unk6].msg[work->unkC], NULL);
+        FMAP_TaskDispOn();
+        SWEF_FadeIn(0x30, 1, 0);
+        ESEF_LFilterSetDispChunk(1);
+        func_00565AF0(work);
+        ((s32 (*)(s32 suspend))func_00000000) /* MSList_Suspend */(1);
+        work->state = 10;
+        goto msgon;
+    case 10:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+    resume:
+        ((s32 (*)(s32 suspend))func_00000000) /* MSList_Suspend */(0);
+        work->state = 0;
+        break;
+    case 11:
+        func_6A1BF0(&work->result);
+        if (work->result != 1 && work->result != 2) {
+            return 1;
+        }
+        func_6A1BD0();
+        func_690C10();
+        if (work->result == 1) {
+            work->unk56 = 6;
+            work->unk58 = 0x100;
+            func_00566CF8(work);
+            func_005617B8(work, -1, -1);
+        }
+        goto back;
+    }
+    return 1;
+}
+
+/* from ovl/fmap/work/verified/func_00562028.c */
+/* Weapon shop state machine: pick a unit, open its weapon list and change its weapons. */
+s32 func_00562028(BmapPartsShopWork *work)
+{
+    BmapMsgParam param;
+    s32 ofs;
+
+    switch (work->state) {
+    case 0:
+        if (func_00565260(work)) {
+            s32 result = work->result;
+            if (result == 1) {
+                work->chara = work->cursor;
+                if (work->cancel < 0) {
+                    ((s32 (*)(s32 bright))func_0) /* MSList_Bright */(50);
+                    param.no = work->chara;
+                    param.arg = 0xFFFF;
+                    func_6A1650(0x26, &param);
+                    work->state = 9;
+                } else {
+                    SWEF_FadeOut(0x30, 1, 0);
+                    work->state = 2;
+                }
+            } else if (result == 2) {
+                ((s32 (*)(void))func_0) /* MSList_Close */();
+                work->unk0 = result;
+                work->state = 0;
+                return 1;
+            } else if (result == 3) {
+                work->chara = work->cursor;
+                ((void (*)(s32 chara))func_0) /* TMENU_StatusWinOpen */(work->chara);
+                work->state = 1;
+            msgoff:
+                func_00565B20(work);
+                ((s32 (*)(s32 disp))func_0) /* ShopMenu_Disp */(0);
+                MSF_MsgOff(work->msgId);
+                return 1;
+            } else {
+                return 1;
+            }
+        }
+        break;
+    case 9:
+        func_6A16F8(&work->result);
+        if (work->result != 1 && work->result != 2) {
+            return 1;
+        }
+        func_6A16D8();
+        ((s32 (*)(s32 bright))func_0) /* MSList_Bright */(100);
+        goto resume;
+    case 1:
+        func_00565500(work);
+        if (work->result == 2) {
+            ((void (*)(void))func_0) /* TMENU_StatusWinClose */();
+            work->state = 0;
+            func_00565AF0(work);
+        msgon:
+            ((s32 (*)(s32 disp))func_0) /* ShopMenu_Disp */(1);
+            ((s32 (*)(void))func_0) /* ShopMenu_Refresh */();
+            ofs = (work->flags2 & 4) ? 7 : 6;
+            MSF_MsgOn(work->msgId, work->msgBase + ofs);
+        }
+        return 1;
+    case 2:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        FMAP_TaskDispOff();
+        func_0(work->chara, 3);
+        func_0(1);
+        func_005659E8(work, 1);
+        SWEF_FadeIn(0x30, 1, 0);
+        ESEF_LFilterSetDispChunk(0);
+        func_68D610(0x43, NULL);
+        work->state = 3;
+        goto msgoff;
+    case 3:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        func_0(0);
+        work->state = 4;
+        break;
+    case 4: {
+        s32 result;
+
+        func_68D610(func_0() + 0x43, NULL);
+        if (func_00565728(work) == 0) {
+            break;
+        }
+        result = work->result;
+        if (result == 1) {
+            work->slot = work->cursor;
+            func_0(3);
+            ((s32 (*)(void))func_0) /* SosaGuide_Close */();
+            ((s32 (*)(s32 suspend))func_0) /* MSList_Suspend */(1);
+            work->state = 5;
+        } else if (result == 2) {
+            SWEF_FadeOut(0x30, 1, 0);
+            work->state = 6;
+        } else if (result == 3) {
+            func_00565CB0(work);
+            return 1;
+        } else if (result == 5 || result == 6) {
+            func_00565A80(work);
+            func_0(work->chara);
+            return 1;
+        } else {
+            return 1;
+        }
+        break;
+    }
+    case 5:
+        if (func_005657F0(work)) {
+            s32 result = work->result;
+            if (result == 1) {
+                work->flags2 |= 4;
+                func_00567388(work->chara, work->slot, work->cursor);
+                func_0(work->chara);
+                ((s32 (*)(void))func_0) /* MSDispWindow_Refresh */();
+                goto close;
+            } else if (result == 2) {
+            close:
+                func_0();
+                func_0(0);
+                if (work->flags & 0x2000) {
+                    ((s32 (*)(s32 camera))func_0) /* SosaGuide_Open */(3);
+                }
+                ((s32 (*)(s32 suspend))func_0) /* MSList_Suspend */(0);
+                ((s32 (*)(s32 mode))func_00000000) /* MSList_ButtonMode */(2);
+                work->state = 4;
+            } else {
+                return 1;
+            }
+        }
+        break;
+    case 6:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        func_0();
+        func_00565A40(work);
+        work->state = 7;
+        break;
+    case 7:
+        if (((s32 (*)(void))func_0) /* MSDispWindow_GetStat */() != 0) {
+            return 1;
+        }
+        func_68D610(D_00589CE8[work->unk6].msg[work->unkC], NULL);
+        FMAP_TaskDispOn();
+        SWEF_FadeIn(0x30, 1, 0);
+        ESEF_LFilterSetDispChunk(1);
+        func_00565AF0(work);
+        ((s32 (*)(s32 suspend))func_0) /* MSList_Suspend */(1);
+        work->state = 8;
+        goto msgon;
+    case 8:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+    resume:
+        ((s32 (*)(s32 suspend))func_0) /* MSList_Suspend */(0);
+        work->state = 0;
+        break;
+    }
+    return 1;
+}
 
 /* from ovl/fmap/work/bmap_port/func_005624A0.c */
 /* Map menu MS list step: pick an MS, show its status window, confirm dialog or fade out to the MS viewer. */
@@ -33922,7 +34511,19 @@ void func_00565A40(BmapPartsShopWork *work)
     }
 }
 
-INCLUDE_ASM("ovl/fmap/asm/nonmatchings/fmap", func_00565A80);
+/* from ovl/fmap/work/verified/func_00565A80.c */
+/* Takes the selected character (pilot or member list) or MS from the active list and shows it in the MS window. */
+void func_00565A80(BmapPartsShopWork *work)
+{
+    if (work->flags & 0x400) {
+        work->chara = work->unk10 = ((s32 (*)(void))func_00000000) /* PilotList_GetCharNo */();
+    } else if (work->flags & 0x100) {
+        work->chara = work->unk10 = ((s32 (*)(void))func_0) /* MemberList_GetCharaNo */();
+    } else {
+        work->chara = ((s32 (*)(void))func_0) /* MSList_GetMSNo */();
+    }
+    ((s32 (*)(s32 unitNo))func_0) /* MSDispWindow_SetUnitNo */(work->chara);
+}
 
 /* from ovl/fmap/work/bmap_port/func_00565AF0.c */
 /* Shows the MS list, resumes it and sets button mode 1. */

@@ -2442,6 +2442,8 @@ extern void SWEF_SetLFilterForBattle(s32 on);
 extern s32 func_0053F888(s16 id, s16 *arg1, s16 *arg2, s16 *arg3, s16 *arg4, s32 mode);
 extern s32 func_0053EA80(CmmvMainWork *work);
 extern s32 func_0053FBF8(CmmvMainWork *work);
+extern s32 func_00000000();
+extern s32 func_0053E830(CmmvMainWork *work);
 /* END */
 
 #endif

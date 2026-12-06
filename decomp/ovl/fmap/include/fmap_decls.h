@@ -1908,6 +1908,21 @@ extern EsefBlurParam D_00589FB0[3];
 extern EsefGradDef D_0058A010[20];
 extern void func_67EEA0(void);
 extern s32 func_67EF10(void);
+extern void func_690C28(void);
+extern void func_68EEB0(void);
+extern void func_68EDB0(s32 unit, s32 x, s32 y);
+extern void func_68EE68(s32 chara);
+extern void func_690AE0(s32 chara, s32 x, s32 y, u8 mode);
+extern void func_690BE0(s32 chara);
+extern void func_690C10(void);
+extern s32 func_00561230(BmapPartsShopWork *work);
+extern void func_692650(void);
+extern void func_690BF8(void);
+extern void func_692308(s32 chara, s32 x, s32 y, s32 suspend);
+extern void func_692698(void);
+extern void func_6923D8(s32 chara);
+extern s32 func_005618F0(BmapPartsShopWork *work);
+extern s32 func_00562028(BmapPartsShopWork *work);
 /* END */
 
 #endif
