@@ -1,0 +1,4 @@
+func_00578BB0 0x00578BB0 1516 fix ovl/bmap/work/port/func_00578BB0.c
+func_005791A0 0x005791A0 148 fix ovl/bmap/work/port/func_005791A0.c
+func_00579238 0x00579238 976 fix ovl/bmap/work/port/func_00579238.c
+func_0057C390 0x0057C390 332 fix ovl/bmap/work/port/func_0057C390.c

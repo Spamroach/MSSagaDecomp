@@ -1,0 +1,2 @@
+func_0052F6F8 0x0052F6F8 88 fix ovl/bmap/work/q0141/func_0052F6F8.c
+func_0052F7D8 0x0052F7D8 1220 fix ovl/bmap/work/q0141/func_0052F7D8.c

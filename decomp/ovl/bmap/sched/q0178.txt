@@ -1,0 +1,4 @@
+func_00535010 0x00535010 648 fix ovl/bmap/work/q0146/func_00535010.c
+func_00535298 0x00535298 776 fix ovl/bmap/work/q0146/func_00535298.c
+FMAP_IventSetOriru 0x00538028 388 fix ovl/bmap/work/q0147/FMAP_IventSetOriru.c
+FMAP_IventSetToujyo 0x00538218 392 fix ovl/bmap/work/q0147/FMAP_IventSetToujyo.c

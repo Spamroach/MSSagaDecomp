@@ -18,16 +18,16 @@ Counts at the last fully verified state (2026-12-05, see the commit that last ch
 | [emov](decomp/ovl/emov/src/) | 142 | 142 | 0 | 100% |
 | [sub](decomp/ovl/sub/src/) | 585 | 585 | 0 | 100% |
 | [sento](decomp/ovl/sento/src/) (battle) | 896 | 895 | 1 | 99.6% |
-| [bmap](decomp/ovl/bmap/src/) | 1,216 | 1,172 | 44 | 87.6% |
+| [bmap](decomp/ovl/bmap/src/) | 1,216 | 1,190 | 26 | 94.8% |
 | [fmap](decomp/ovl/fmap/src/) | 1,034 | 765 | 269 | 70.3% |
 | [tmap](decomp/ovl/tmap/src/) | 1,243 | 980 | 263 | 74.2% |
-| **Total** | **6,154** | **5,564** | **590** | **87.5%** |
+| **Total** | **6,154** | **5,582** | **572** | **88.9%** |
 
 Counts include each overlay's libgcc and SDK objects. The main executable's 13 left are crt startup, six handwritten-assembly routines and one function kept as non-matching C. Most of what is left in `fmap` and `tmap` repeats `bmap` code and is filled in automatically as `bmap` completes ([port tool](decomp/tools/port.py)). More functions are already decompiled as staging files under `decomp/ovl/*/work/` and are waiting to be merged and verified.
 
 Matching is the default, but it does not hold up the port: a function that still differs after a dedicated hard attempt is kept as readable C that does not match byte for byte ([list](decomp/config/nonmatching.txt), sources under `decomp/ovl/*/nonmatching/`). Those are never counted as verified; the table above counts matching functions only.
 
-Claude does the decompilation in scheduled multi-agent runs ([runbook](decomp/SCHEDULE.md)); `sento` (battle) has 1 function left; `bmap`, `tmap` and `fmap` are next.
+Claude does the decompilation in scheduled multi-agent runs ([runbook](decomp/SCHEDULE.md)); `sento` (battle) is done apart from one function kept as non-matching C; `bmap`, `tmap` and `fmap` are next.
 
 - **Title screen.** The last 34 routines in the title module have been matched. A match means the recovered C compiles to the same machine code as the original routine with the PS2 toolchain. [Title module source](decomp/ovl/title/src/)
 - **Main executable.** Recovered functions sit in their original order alongside assembly placeholders for unfinished routines. The font-loading code is one example where you can follow the original task setup in C. [Main game source](decomp/src/game.c)

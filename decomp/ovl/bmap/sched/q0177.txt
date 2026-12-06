@@ -1,0 +1,2 @@
+func_00532750 0x00532750 2068 fix ovl/bmap/work/q0145/func_00532750.c
+func_00534E18 0x00534E18 384 fix ovl/bmap/work/q0146/func_00534E18.c

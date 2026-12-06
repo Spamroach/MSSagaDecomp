@@ -6371,7 +6371,182 @@ s32 func_005245C0(void)
     return 0;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00524C68);
+/* from ovl/bmap/work/fixb0/func_00524C68.c */
+/* Collects the NPC the player is touching (nearest first) into the touch list, drops the ids that were
+ * already touched last time and keeps the touched-last-time list in step; returns 1 (and sets flag 8)
+ * when a new NPC is touched. */
+s32 func_00524C68(void)
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    FmapNpcBlock *block;
+    FmapNpcEntry *npc;
+    FmapNpcEntry *self;
+    f32 nearDist[8];
+    s16 nearId[8];
+    f32 dx;
+    f32 dz;
+    f32 reach;
+    f32 selfRadius;
+    s32 handle;
+    s16 count;
+    s16 i;
+    s16 j;
+    s16 k;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (func_00534038(work->unk68) != 0) {
+        return 0;
+    }
+    for (i = 0; i < 2; i++) {
+        work->unk44[i] = -1;
+    }
+    for (i = 0; i < 8; i++) {
+        nearId[i] = -1;
+    }
+
+    map = FMAP_maddress(work->unk68);
+    handle = map->unk88;
+    self = (FmapNpcEntry *)func_0052A270(handle, -1, FMAP_glb_player.unk10, -1, -1);
+    if (self != NULL) {
+        switch (self->type) {
+        case 0:
+        case 1:
+        case 2:
+            selfRadius = self->unkC;
+            break;
+        }
+    } else {
+        selfRadius = 0.0f;
+    }
+
+    count = 0;
+    for (handle = map->unk88; func_00534038(handle) == 0; handle = func_00534040(handle)) {
+        block = (FmapNpcBlock *)func_00533FF8(handle);
+        if (func_00532248(block->cond) == 0) {
+            continue;
+        }
+        npc = block->entry;
+        for (i = 0; i < block->entryNum; i++) {
+            switch (npc->type) {
+            case 1:
+            case 2:
+                if (func_00532248(&npc->cond) == 0) {
+                    break;
+                }
+                if (self != NULL && npc == self) {
+                    break;
+                }
+                if (!(npc->radius > 0.0)) {
+                    break;
+                }
+                /* the NPC must be level with the player: 1 unit on type-1 maps, 5 elsewhere */
+                if (map->type == 1) {
+                    if (FMAP_glb_player.pos[1] - 1.0f > npc->pos[1] + npc->ofs[1] || FMAP_glb_player.pos[1] + 1.0f < npc->pos[1] + npc->ofs[1]) {
+                        break;
+                    }
+                } else {
+                    if (FMAP_glb_player.pos[1] - 5.0f > npc->pos[1] + npc->ofs[1] || FMAP_glb_player.pos[1] + 5.0f < npc->pos[1] + npc->ofs[1]) {
+                        break;
+                    }
+                }
+                dx = npc->pos[0] + npc->ofs[0] - FMAP_glb_player.pos[0];
+                dz = npc->pos[2] + npc->ofs[2] - FMAP_glb_player.pos[2];
+                reach = npc->radius + selfRadius;
+                reach = reach * reach;
+                if (!(dx * dx + dz * dz <= reach)) {
+                    break;
+                }
+                for (j = 0; j < count; j++) {
+                    if (reach < nearDist[j]) {
+                        break;
+                    }
+                }
+                for (k = 7; k > j; k--) {
+                    nearDist[k] = nearDist[k - 1];
+                    nearId[k] = nearId[k - 1];
+                }
+                nearDist[j] = reach;
+                nearId[j] = npc->id;
+                if (count < 1) {
+                    count++;
+                }
+                break;
+            case 0:
+            case 3:
+                break;
+            }
+            switch (npc->type) {
+            case 0:
+            case 1:
+            case 2:
+                npc = (FmapNpcEntry *)((u8 *)npc + 0xAC);
+                break;
+            case 3:
+                npc = (FmapNpcEntry *)((u8 *)npc + 8);
+                break;
+            }
+        }
+    }
+
+    if (count > 0) {
+        /* append the touched ids to the touch list */
+        for (i = 0; i < 1 && work->unk44[i] != -1; i++) {
+        }
+        for (j = 0; j < count && i + j < 1; j++) {
+            work->unk44[i + j] = nearId[j];
+        }
+        /* mark the ones that were already touched last time */
+        for (i = 0; i < 1 && work->unk44[i] != -1; i++) {
+            for (j = 0; j < 1 && work->unk9A[j] != -1; j++) {
+                if (work->unk44[i] == work->unk9A[j]) {
+                    work->unk44[i] = -2;
+                    break;
+                }
+            }
+        }
+        for (i = 0; i < 1 && work->unk44[i] != -1; i++) {
+            while (work->unk44[i] == -2) {
+                for (j = i; j < 1; j++) {
+                    work->unk44[j] = work->unk44[j + 1];
+                }
+                work->unk44[j] = -1;
+            }
+        }
+        /* forget the previously touched ids that are no longer touched */
+        for (i = 0; i < 1 && work->unk9A[i] != -1; i++) {
+            for (j = 0; j < 8; j++) {
+                if (nearId[j] == -1) {
+                    j = 8;
+                    break;
+                }
+                if (work->unk9A[i] == nearId[j]) {
+                    break;
+                }
+            }
+            if (j >= 8) {
+                work->unk9A[i] = -2;
+            }
+        }
+        for (i = 0; i < 1 && work->unk9A[i] != -1; i++) {
+            while (work->unk9A[i] == -2) {
+                for (j = i; j < 1; j++) {
+                    work->unk9A[j] = work->unk9A[j + 1];
+                }
+                work->unk9A[j] = -1;
+            }
+        }
+        if (work->unk44[0] != -1) {
+            work->unk18 |= 8;
+            return 1;
+        }
+    } else {
+        for (i = 0; i < 1; i++) {
+            work->unk9A[i] = -1;
+        }
+    }
+    return 0;
+}
 
 /* from ovl/bmap/work/n025/FMAP_IventChk.c */
 /* Copies the field map's pending event info into *info; returns whether an event is pending. */
@@ -6676,7 +6851,87 @@ s32 FMAP_IventCloseBox(s16 id)
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_IventMoveElevator);
+/* from ovl/bmap/work/fixb0/FMAP_IventMoveElevator.c */
+/* Starts the elevator ride to floor `floor`: picks the elevator event, sets the player NPC moving and flags the ride (FmapTaskWork.flags bit 0x10). */
+s32 FMAP_IventMoveElevator(s16 floor)
+{
+    s16 event;
+    FmapTaskWork *work;
+    s16 mode;
+
+    switch (floor) {
+    case 0:
+        event = 0xED8;
+        break;
+    case 127:
+        event = 0xEE3;
+        break;
+    case -1:
+        event = 0xED9;
+        break;
+    case -999:
+        event = 0xED9;
+        break;
+    case 1:
+        event = 0xEDA;
+        break;
+    case -998:
+        event = 0xEDA;
+        break;
+    case 2:
+        event = 0xEDB;
+        break;
+    case -997:
+        event = 0xEDB;
+        break;
+    case 3:
+        event = 0xEDC;
+        break;
+    case -996:
+        event = 0xEDC;
+        break;
+    case 4:
+        event = 0xEDD;
+        break;
+    case -995:
+        event = 0xEDD;
+        break;
+    case 5:
+        event = 0xEDE;
+        break;
+    case -994:
+        event = 0xEDE;
+        break;
+    case 6:
+        event = 0xEDF;
+        break;
+    case -993:
+        event = 0xEDF;
+        break;
+    case 7:
+        event = 0xEE0;
+        break;
+    case -992:
+        event = 0xEE0;
+        break;
+    }
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    switch (FMAP_maddress(work->unk68)->type) {
+    case 1:
+        mode = 1;
+        break;
+    case 0:
+    case 2:
+        mode = 0x44C;
+        break;
+    }
+    FMAP_setNpcMoveAUTO((FmapNpc *)FMAP_getNpcData(-1, -1, mode));
+    work->unk106 = event;
+    func_0052AE28(event, mode);
+    func_005244B8(event);
+    work->flags |= 0x10;
+    return 1;
+}
 
 /* from ovl/bmap/work/n026/FMAP_IventStatElevator.c */
 /* Returns 1 while an elevator ride started by FMAP_IventMoveElevator is running. */
@@ -9061,7 +9316,260 @@ s32 func_0052AE28(s16 id, s16 npcId)
     return 0;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0052AF58);
+/* from ovl/bmap/work/fixb0/func_0052AF58.c */
+/* Runs the NPC scripts of the map's events (command 0x10): move/turn/animate NPCs, waits, sounds, doors, map changes. */
+void func_0052AF58(void)
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    FmapEvCmd *cmd;
+    FmapEvCmd *next;
+    FmapEvOp *op;
+    FmapNpc *npc;
+    FmapGatePoint *gate;
+    s32 handle;
+    s16 i;
+    s32 done;   /* what the IsEnd checks return once the NPC has finished turning/moving */
+    u16 flags;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (work->flags & 0x40) {
+        return;
+    }
+    if (func_00534038(work->unk68) != 0) {
+        return;
+    }
+    map = FMAP_maddress(work->unk68);
+    for (handle = map->unk8C; func_00534038(handle) == 0; handle = func_00534040(handle)) {
+        done = 1;
+        cmd = ((FmapEvBlock *)func_00533FF8(handle))->cmd;
+        while (1) {
+            while (cmd->type != 0x10 && cmd->type != 0) {
+                cmd = (FmapEvCmd *)func_0052ACC0((u16 *)cmd);
+            }
+            if (cmd->type == 0) {
+                break;
+            }
+            next = cmd + 1;
+            if (cmd->npcId != -1) {
+                npc = (FmapNpc *)func_0052A270(map->unk88, -1, -1, cmd->npcId, -1);
+                if (npc != NULL && !(npc->flags & 0x800) && FMAP_chkNpcLookAtIsEnd(npc) == done
+                    && FMAP_chkNpcMoveIsEnd(npc) == done) {
+                    while (1) {
+                        op = (FmapEvOp *)((u8 *)cmd + (cmd->pc + sizeof(FmapEvCmd)));
+                        if (op->type == 0xF0) {
+                            break;
+                        }
+                        flags = npc->flags | 0x200;
+                        npc->flags = flags;
+                        if (cmd->wait > 0) {
+                            cmd->wait--;
+                            break;
+                        }
+                        if (op->type == 0x10) {
+                            break;
+                        }
+                        if (op->type == 0xF1) {
+                            cmd->pc = 0;
+                        } else if (op->type == 0x20) {
+                            if (npc->animWork[0] & 1) {
+                                FMAP_setNpcAnime(npc, op->arg, 1, 1.0f, 999.0f);
+                                npc->flags &= ~0x800;
+                                cmd->pc += 4;
+                            }
+                            break;
+                        } else if (op->type == 0x70) {
+                            if (!(npc->animWork[0] & 1)) {
+                                break;
+                            }
+                            if ((s16)op->arg != 0) {
+                                npc->cond[1] &= 0x7FFF;
+                            } else {
+                                npc->cond[1] |= 0x8000;
+                            }
+                            cmd->pc += 4;
+                        } else if (op->type == 0x30) {
+                            if ((s16)op->arg != 0) {
+                                cmd->wait = op->arg;
+                                cmd->pc += 4;
+                            }
+                            break;
+                        } else if (op->type == 0x42) {
+                            gate = func_0052A3B8(map->unk88, cmd->npcId, -1);
+                            npc->pos[0] = gate->pos[0];
+                            npc->pos[1] = gate->pos[1];
+                            npc->pos[2] = gate->pos[2];
+                            flags = npc->flags | 0x200;
+                            npc->flags = flags;
+                            cmd->pc += 8;
+                        } else if (op->type == 0x41) {
+                            gate = func_0052A3B8(map->unk88, op->arg, -1);
+                            npc->pos[0] = gate->pos[0];
+                            npc->pos[1] = gate->pos[1];
+                            npc->pos[2] = gate->pos[2];
+                            flags = npc->flags | 0x200;
+                            npc->flags = flags;
+                            cmd->pc += 8;
+                        } else if (op->type == 0x40) {
+                            npc->pos[0] = op->f[0];
+                            npc->pos[1] = op->f[1];
+                            npc->pos[2] = op->f[2];
+                            cmd->pc += 0x14;
+                        } else if (op->type == 0x52) {
+                            gate = func_0052A3B8(map->unk88, cmd->npcId, -1);
+                            FMAP_setNpcMoveXZ(npc, gate->pos[0], gate->pos[2], op->f[0]);
+                            npc->flags &= ~0x800;
+                            if (FMAP_chkNpcMoveIsEnd(npc) != done) {
+                                break;
+                            }
+                            cmd->pc += 8;
+                        } else if (op->type == 0x51) {
+                            gate = func_0052A3B8(map->unk88, op->arg, -1);
+                            FMAP_setNpcMoveXZ(npc, gate->pos[0], gate->pos[2], op->f[0]);
+                            npc->flags &= ~0x800;
+                            if (FMAP_chkNpcMoveIsEnd(npc) != done) {
+                                break;
+                            }
+                            cmd->pc += 8;
+                        } else if (op->type == 0x50) {
+                            FMAP_setNpcMoveXZ(npc, op->f[0], op->f[2], op->f[3]);
+                            npc->flags &= ~0x800;
+                            if (FMAP_chkNpcMoveIsEnd(npc) != done) {
+                                break;
+                            }
+                            cmd->pc += 0x14;
+                        } else if (op->type == 0x61) {
+                            if (FMAP_setNpcLookAtNpc(npc, op->arg, op->f[0]) == 0) {
+                                gate = func_0052A3B8(map->unk88, op->arg, -1);
+                                FMAP_setNpcLookAtPos(npc, gate->pos[0], gate->pos[1], gate->pos[2], op->f[0]);
+                            }
+                            npc->flags &= ~0x800;
+                            if (FMAP_chkNpcLookAtIsEnd(npc) != done) {
+                                break;
+                            }
+                            cmd->pc += 8;
+                        } else if (op->type == 0x55) {
+                            gate = func_0052A3B8(map->unk88, cmd->npcId, -1);
+                            FMAP_setNpcSlidXZ(npc, gate->pos[0], gate->pos[2], op->f[0]);
+                            npc->flags &= ~0x800;
+                            if (FMAP_chkNpcMoveIsEnd(npc) != done) {
+                                break;
+                            }
+                            cmd->pc += 8;
+                        } else if (op->type == 0x54) {
+                            gate = func_0052A3B8(map->unk88, op->arg, -1);
+                            FMAP_setNpcSlidXZ(npc, gate->pos[0], gate->pos[2], op->f[0]);
+                            npc->flags &= ~0x800;
+                            if (FMAP_chkNpcMoveIsEnd(npc) != done) {
+                                break;
+                            }
+                            cmd->pc += 8;
+                        } else if (op->type == 0x53) {
+                            FMAP_setNpcSlidXZ(npc, op->f[0], op->f[2], op->f[3]);
+                            npc->flags &= ~0x800;
+                            if (FMAP_chkNpcMoveIsEnd(npc) != done) {
+                                break;
+                            }
+                            cmd->pc += 0x14;
+                        } else if (op->type == 0x58) {
+                            gate = func_0052A3B8(map->unk88, cmd->npcId, -1);
+                            FMAP_setNpcShiftXYZ(npc, gate->pos[0], gate->pos[1], gate->pos[2], op->f[0]);
+                            npc->flags &= ~0x800;
+                            if (FMAP_chkNpcMoveIsEnd(npc) != done) {
+                                break;
+                            }
+                            cmd->pc += 8;
+                        } else if (op->type == 0x57) {
+                            gate = func_0052A3B8(map->unk88, op->arg, -1);
+                            FMAP_setNpcShiftXYZ(npc, gate->pos[0], gate->pos[1], gate->pos[2], op->f[0]);
+                            npc->flags &= ~0x800;
+                            if (FMAP_chkNpcMoveIsEnd(npc) != done) {
+                                break;
+                            }
+                            cmd->pc += 8;
+                        } else if (op->type == 0x56) {
+                            FMAP_setNpcShiftXYZ(npc, op->f[0], op->f[1], op->f[2], op->f[3]);
+                            npc->flags &= ~0x800;
+                            if (FMAP_chkNpcMoveIsEnd(npc) != done) {
+                                break;
+                            }
+                            cmd->pc += 0x14;
+                        } else if (op->type == 0x64) {
+                            FMAP_setNpcLook(npc, op->f[0], op->f[1]);
+                            npc->flags &= ~0x800;
+                            if (FMAP_chkNpcLookAtIsEnd(npc) != done) {
+                                break;
+                            }
+                            cmd->pc += 0xC;
+                        } else if (op->type == 0x60) {
+                            FMAP_setNpcLookAtPos(npc, op->f[0], op->f[1], op->f[2], op->f[3]);
+                            npc->flags &= ~0x800;
+                            if (FMAP_chkNpcLookAtIsEnd(npc) != done) {
+                                break;
+                            }
+                            cmd->pc += 0x14;
+                        } else if (op->type == 0xF2) {
+                            if (func_005242B8(op->arg, (FmapChengInfo *)&work->unk1C) != 0) {
+                                work->unk18 |= 1;
+                                work->unk48[0] = op->arg;
+                            }
+                            cmd->pc += 4;
+                        } else if (op->type == 0xF5) {
+                            if (func_005242B8(work->unk106, (FmapChengInfo *)&work->unk1C) != 0) {
+                                work->unk18 |= 1;
+                                work->unk48[0] = work->unk106;
+                            }
+                            cmd->pc += 4;
+                        } else if (op->type == 0xF3) {
+                            work->unk18 |= 4;
+                            for (i = 0; i < 1; i++) {
+                                if (work->unk40[i] == -1) {
+                                    break;
+                                }
+                            }
+                            work->unk40[i] = op->arg;
+                            cmd->pc += 4;
+                        } else if (op->type == 0xF4) {
+                            if ((s16)op->arg != 0) {
+                                func_00520C28();
+                            } else {
+                                func_00520C38();
+                            }
+                            cmd->pc += 4;
+                        } else if (op->type == 0xE0) {
+                            FMAP_effect_town_ev_camera_set((s16)op->arg);
+                            cmd->pc += 4;
+                        } else if (op->type == 0xE6) {
+                            if ((s16)op->arg != 0) {
+                                work->flags |= 0x10;
+                            } else {
+                                func_00523820();
+                                work->flags &= ~0x10;
+                            }
+                            cmd->pc += 4;
+                        } else if (op->type == 0xE1) {
+                            SNDDRV_StartSound(op->arg);
+                            cmd->pc += 4;
+                        } else if (op->type == 0xE2) {
+                            SNDDRV_StopSound(op->arg);
+                            cmd->pc += 4;
+                        } else if (op->type == 0xE3) {
+                            FMAP_IventOpenDoor(op->arg, NULL);
+                            cmd->pc += 4;
+                        } else if (op->type == 0xE4) {
+                            func_0052AE28(op->arg, *(s16 *)&op->f[0]);
+                            break;
+                        } else if (op->type == 0xE5) {
+                            func_0052AE28(op->arg, *(s16 *)&op->f[0]);
+                            cmd->pc += 8;
+                        }
+                    }
+                }
+            }
+            cmd = next;
+        }
+    }
+}
 
 /* from ovl/bmap/work/n035/func_0052B798.c */
 /* Preloads the animation objects (op 0x20) of every map event script (command 0x10) run by NPC npcId (-1: all). */
@@ -10539,7 +11047,179 @@ s32 func_0052E820(FmapAnimBlend *anim, s32 id, s32 mode, f32 speed, f32 blendTim
     return anim->cur;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0052EA70);
+/* from ovl/bmap/work/fixb0/func_0052EA70.c */
+/* Handles one chunk of a loaded field-map file by its tag (MDL, HIT, NPC, MOV, ENC, FGM, DGM, LFD, NAC, FAC): copies it to its buffer and links it into the current map. */
+void func_0052EA70(u8 *data, s32 size, s16 mapNo, s16 newId)
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    u8 *block;
+    FmapModelObj *mdl;
+    FmapNpcBlock *npcs;
+    FmapNpcEntry *entry;
+    s32 copySize;
+    s32 i;
+    s16 handle;
+    s16 id;
+    s32 index;
+    s32 npc;
+    s32 result;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    map = FMAP_maddress(work->unk68);
+    if (func_0051F8A0(data, "MDL")) {
+        copySize = 0x84;
+    } else if (func_0051F8A0(data, "FGM")) {
+        copySize = 0;
+    } else if (func_0051F8A0(data, "DGM")) {
+        copySize = 0;
+    } else if (func_0051F8A0(data, "NAC")) {
+        block = D_00626BE0;
+        for (i = 0; i < size - sizeof(u32); i += sizeof(u32)) {
+            *(u32 *)(block + i) = *(u32 *)(data + i);
+        }
+        for (; i < size; i++) {
+            block[i] = data[i];
+        }
+        copySize = 0;
+    } else if (func_0051F8A0(data, "FAC")) {
+        block = D_0062E3E0;
+        for (i = 0; i < size - sizeof(u32); i += sizeof(u32)) {
+            *(u32 *)(block + i) = *(u32 *)(data + i);
+        }
+        for (; i < size; i++) {
+            block[i] = data[i];
+        }
+        copySize = 0;
+    } else {
+        copySize = size;
+    }
+    if (copySize > 0) {
+        handle = func_00533BF0(copySize, -1);
+        block = (u8 *)FMAP_maddress(handle);
+        for (i = 0; i < copySize - sizeof(u32); i += sizeof(u32)) {
+            *(u32 *)(block + i) = *(u32 *)(data + i);
+        }
+        for (; i < copySize; i++) {
+            block[i] = data[i];
+        }
+    }
+    if (func_0051F8A0(data, "HIT")) {
+        func_00534060(&map->hitList, handle);
+        ((FmapBlockHead *)block)->cond[2] = mapNo;
+    } else if (func_0051F8A0(data, "MDL")) {
+        mdl = (FmapModelObj *)block;
+        mdl->cond[2] = mapNo;
+        if (newId != -1) {
+            if (mdl->animeInit == (mdl->animNo & 0x7FFF)) {
+                mdl->animeInit = newId;
+            }
+            mdl->texNo = newId;
+            mdl->cond[1] = newId | (mdl->cond[1] & 0x8000);
+            mdl->cond[0] = newId;
+            mdl->id = newId;
+            mdl->animNo = newId | (mdl->animNo & 0x8000);
+        }
+        func_0052C458(mdl, data);
+        func_00534060(&map->mdlList, handle);
+        result = FMAP_ChkID(mdl->id);
+        switch (result) {
+        case 3:
+            id = mdl->id;
+            index = id - 2000;
+            if (index < 0x100) {
+                result = EvtGetHairetsu(0x60, index);
+            } else if (index < 0x200) {
+                result = EvtGetHairetsu(0x61, id - 0x8D0);
+            } else {
+                result = EvtGetHairetsu(0x62, id - 0x9D0);
+            }
+            if (result == 1) {
+                npc = func_0052A270(map->unk88, -1, mdl->id, -1, -1);
+                if (npc != 0) {
+                    func_0052E820((FmapAnimBlend *)(npc + 0x54), mdl->id, 1, 1000.0f, 0.0f);
+                } else {
+                    func_0052E820((FmapAnimBlend *)&mdl->animWork, mdl->id, 1, 1000.0f, 0.0f);
+                }
+            }
+            break;
+        case 5:
+            break;
+        case 6:
+            mdl->cond[0] = 0;
+            mdl->cond[1] = 0x8000;
+            break;
+        }
+    } else if (func_0051F8A0(data, "NPC")) {
+        npcs = (FmapNpcBlock *)block;
+        func_00534060(&map->unk88, handle);
+        entry = npcs->entry;
+        npcs->cond[2] = mapNo;
+        for (i = 0; i < npcs->entryNum; i++) {
+            entry->face1 = -1;
+            if (map->type == 0) {
+                if (entry->pos[0] > D_00630BE0) {
+                    do {
+                        entry->pos[0] -= D_00630BE0;
+                    } while (D_00630BE0 < entry->pos[0]);
+                }
+                while (entry->pos[0] < 0.0) {
+                    entry->pos[0] += D_00630BE0;
+                }
+                while (D_00630BE0 < entry->pos[2]) {
+                    entry->pos[2] -= D_00630BE0;
+                }
+                while (entry->pos[2] < 0.0) {
+                    entry->pos[2] += D_00630BE0;
+                }
+            }
+            switch (entry->type) {
+            case 0:
+            case 1:
+            case 2:
+                if ((work->flags & 0x80) && func_005388F0(entry->id, FMAP_glb_player.unk4) == 0) {
+                    entry->cond = 0;
+                    entry->flags = 0x8000;
+                    entry->id = -1;
+                    entry->msNo = -1;
+                }
+                break;
+            }
+            switch (entry->type) {
+            case 0:
+            case 1:
+            case 2:
+                entry = (FmapNpcEntry *)((u8 *)entry + 0xAC);
+                break;
+            case 3:
+                entry = (FmapNpcEntry *)((u8 *)entry + 8);
+                break;
+            }
+        }
+    } else if (func_0051F8A0(data, "MOV")) {
+        func_00534060(&map->unk8C, handle);
+        ((FmapBlockHead *)block)->cond[2] = mapNo;
+    } else if (func_0051F8A0(data, "ENC")) {
+        func_00534060(&map->unk90, handle);
+        ((FmapEncBlock *)block)->mapNo = mapNo;
+    } else if (func_0051F8A0(data, "FGM")) {
+        if (!(FMAP_glb_player.unk0 & 1)) {
+            GM_SetFGMap(data);
+            work->unkF4 = 1;
+        }
+    } else if (func_0051F8A0(data, "DGM")) {
+        if (!(FMAP_glb_player.unk0 & 1)) {
+            GM_SetDGMap((f32 *)data, *(u16 *)0x01FFF57A);
+            work->unkF4 = 2;
+        }
+    } else if (func_0051F8A0(data, "LFD")) {
+        if (!(FMAP_glb_player.unk0 & 1)) {
+            ESEF_LFilterMakeChunk(data);
+        }
+    } else if (func_0051F8A0(data, "NAC")) {
+    } else if (func_0051F8A0(data, "FAC")) {
+    }
+}
 
 /* from ovl/bmap/work/n040/func_0052F120.c */
 /* Finds the first run of `num` free split-model slots (from slot 6 on); returns its first slot or -1. */
@@ -10563,9 +11243,161 @@ s16 func_0052F120(s16 num)
     return -1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0052F200);
+/* from ovl/bmap/work/fixb0/func_0052F200.c */
+/* Steps split-load slot `slot`: reads its file into memory and hands the pieces over, then sets up its MS model and eye model. */
+void func_0052F200(FmapBunkatsu *slot)
+{
+    FmapTaskWork *work;
+    FmapBunkatsuFile *file;
+    FmapCustomMs *cms;
+    B3dModel *model;
+    B3dModelParam *param;
+    s32 readId;
+    s32 count;
+    s32 i;
+    s32 start;
+    s32 size;
+    s16 eye;
+    s32 handle;
+    u8 *data;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0052F6F8);
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+next:
+    switch (slot->state) {
+    case 0:
+    case 4:
+        return;
+    case 1:
+        if (slot->fileNo == -1) {
+            if (slot->msSlot == slot->fileNo) {
+                slot->state = 0;
+                return;
+            }
+            slot->state = 6;
+            goto next;
+        }
+        if (func_00534C68(slot->fileNo)) {
+            return;
+        }
+        if (FIFO_CheckID(DISC_GetFifoId(slot->fileNo), 0) != 1) {
+            readId = FMAP_DISC_RegistReadFile(slot->fileNo, 4, 0xFFFFFFFF);
+            if (readId < 0) {
+                if (readId >= -2) {
+                    return;
+                }
+            }
+            slot->readId = readId;
+            slot->state = 2;
+            goto next;
+        }
+        FIFO_CloseMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        FIFO_LockMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        slot->index = 0;
+        slot->state = 3;
+        goto next;
+    case 2:
+        if (DISC_ReadEndChk(slot->readId) != 1) {
+            return;
+        }
+        FIFO_LockMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        slot->index = 0;
+        slot->state = 3;
+        /* fallthrough */
+    case 3:
+        file = FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        count = file->count;
+        FMAP_maddress(work->unk68);
+        for (i = slot->index; i < count; i++) {
+            start = *(file->ofs + i);
+            data = (u8 *)file + start;
+            if (i != count - 1) {
+                size = *(file->ofs + 1 + i) - start;
+            } else {
+                size = file->size - start;
+            }
+            if (work->state == 9 && work->unk108 != 0 && work->unk108 + size > 0x20000) {
+                slot->index = i;
+                i = -1;
+                break;
+            }
+            func_0052EA70(data, size, slot->group, slot->unk4);
+            work->unk108 += size;
+        }
+        if (i == -1) {
+            return;
+        }
+        FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        slot->state = 4;
+        return;
+    case 6:
+        if (!waitMsModel(slot->msSlot)) {
+            return;
+        }
+        slot->model = cutMsModel(slot->msSlot);
+        ((B3dModelParam *)B3D_GetModel(slot->model))->flags &= ~1;
+        FMAP_glb_customMsModel[slot->msSlot] = FMAP_glb_gBornModel;
+        cms = &FMAP_glb_customMsModel[slot->msSlot];
+        cms->group = slot->group;
+        cms->msNo = slot->msNo;
+        cms->model = slot->model;
+        cms->eyeModel = -1;
+        cms->anim = -1;
+        cms->nextAnim = -1;
+        func_00534060(&FMAP_maddress(work->unk68)->mdlList, (s32)cms);
+        if (cms->msNo >= 0x446 && cms->msNo <= 0x44B) {
+            FMAP_setEyeLightModel(cms->msNo, 0);
+        } else {
+            FMAP_setEyeLightModel(cms->msNo, 1);
+        }
+        slot->state = 8;
+        /* fallthrough */
+    case 8:
+        cms = &FMAP_glb_customMsModel[slot->msSlot];
+        eye = cms->eyeModel;
+        if (eye != -1) {
+            return;
+        }
+        handle = FMAP_MlHandleSerch(0x3015);
+        if (handle == eye) {
+            return;
+        }
+        cms->eyeModel = func_005331F0(handle, -1);
+        if (cms->msNo >= 0x2EE && cms->msNo <= 0x3FC) {
+            cms->eyeLight = eye;
+            cms->eyeScale = 0.1f;
+        } else {
+            cms->eyeLight = -0x7FFF;
+            cms->eyeScale = 0.1f;
+        }
+        model = B3D_GetModel(cms->eyeModel & 0x7FFF);
+        param = (B3dModelParam *)model;
+        param->world = work->unk58[0];
+        param->flags = 0;
+        param->animHn[0] = -1;
+        param->animHn[1] = -1;
+        param->animParam[0] = 0.0f;
+        param->animParam[1] = 0.0f;
+        param->animParam[2] = 0.0f;
+        param->animParam[3] = 1.0f;
+        model->matrix->pos.y = -999999.0f;
+        return;
+    default:
+        return;
+    }
+}
+
+/* from ovl/bmap/work/fixb1/func_0052F6F8.c */
+/* Resets the split-load byte counter and steps every split-load slot once. */
+void func_0052F6F8(void)
+{
+    u32 i;
+
+    ((FmapTaskWork *)FMAP_glb_task_info->state)->unk108 = 0;
+    for (i = 0; i < 64; i++) {
+        func_0052F200(&FMAP_glb_bunkatsu[i]);
+    }
+}
 
 /* from ovl/bmap/work/n041/func_0052F750.c */
 /* Sets split-load slot `no` to file `fileNo` (no MS model). */
@@ -10588,7 +11420,137 @@ void func_0052F7A8(s16 no, s16 msNo)
     func_0052F7D8(no, -1, msNo, -1);
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0052F7D8);
+/* from ovl/bmap/work/fixb1/func_0052F7D8.c */
+/* Releases what split-load slot `no` holds (file, objects of its group, MS model) and sets it up for file `fileNo` / MS `msNo`. */
+void func_0052F7D8(s16 no, s32 fileNo, s16 msNo, s16 arg3)
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    FmapBunkatsu *slot;
+    FmapGroupObj *obj;
+    FmapCustomMs *cms;
+    B3dModelParam *model;
+    s32 handle;
+    s16 i;
+    s16 flags;
+    s32 ms;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    map = FMAP_maddress(work->unk68);
+    slot = &FMAP_glb_bunkatsu[no];
+    switch (slot->state) {
+    case 2:
+        if (DISC_ReadEndChk(slot->readId) != 1) {
+            FMAP_DISC_ReadCancel(slot->readId, slot->fileNo);
+        } else {
+            FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        }
+        slot->state = 1;
+        break;
+    case 3:
+        FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(slot->fileNo)));
+        /* fallthrough */
+    case 4:
+        for (handle = map->hitList; !func_00534038(handle); ) {
+            obj = func_00533FF8(handle);
+            handle = func_00534040(handle);
+            if (obj->group == slot->group) {
+                func_005340C8(&map->hitList, (s32)obj);
+                func_00533CF0((s32)obj);
+            }
+        }
+        for (handle = map->unk8C; !func_00534038(handle); ) {
+            obj = func_00533FF8(handle);
+            handle = func_00534040(handle);
+            if (obj->group == slot->group) {
+                func_005340C8(&map->unk8C, (s32)obj);
+                func_00533CF0((s32)obj);
+            }
+        }
+        for (handle = map->mdlList; !func_00534038(handle); ) {
+            obj = func_00533FF8(handle);
+            handle = func_00534040(handle);
+            if (obj->group == slot->group) {
+                func_005340C8(&map->mdlList, (s32)obj);
+                func_0052DF90((FmapModelObj *)obj);
+                func_00533CF0((s32)obj);
+            }
+        }
+        for (handle = map->unk88; !func_00534038(handle); ) {
+            obj = func_00533FF8(handle);
+            handle = func_00534040(handle);
+            if (obj->group == slot->group) {
+                func_005340C8(&map->unk88, (s32)obj);
+                FMAP_NpcDelete((FmapNpcBlock *)obj);
+                func_00533CF0((s32)obj);
+            }
+        }
+        for (handle = map->unk90; !func_00534038(handle); ) {
+            obj = func_00533FF8(handle);
+            handle = func_00534040(handle);
+            if (obj->encGroup == slot->group) {
+                func_005340C8(&map->unk90, (s32)obj);
+                func_00533CF0((s32)obj);
+            }
+        }
+        /* fallthrough */
+    case 0:
+        slot->state = 1;
+        break;
+    case 8:
+        model = (B3dModelParam *)B3D_GetModel(slot->model);
+        model->flags &= ~3;
+        model->animHn[0] = -1;
+        model->animHn[1] = -1;
+        model->animParam[0] = 0.0f;
+        model->animParam[1] = 0.0f;
+        model->animParam[2] = 0.0f;
+        model->animParam[3] = 0.0f;
+        LDMS_SceneSetModel(slot->model, -1);
+        if (slot->model != 1) {
+            if (slot->model > 0) {
+                if (slot->model < 4) {
+                    FMAP_LDMS_RemoveModel(slot->model);
+                }
+            }
+        }
+        cms = &FMAP_glb_customMsModel[slot->msSlot];
+        if (cms->eyeModel != -1) {
+            func_00533320(cms->eyeModel & 0x7FFF);
+            cms->eyeModel = -1;
+        }
+        func_005340C8(&FMAP_maddress(work->unk68)->mdlList, (s32)&FMAP_glb_customMsModel[slot->msSlot]);
+        FMAP_glb_customMsModel[slot->msSlot].used = 0;
+        FMAP_glb_customMsModel[slot->msSlot].msNo = -1;
+        FMAP_glb_customMsEye[slot->msSlot] = -1;
+        slot->state = 1;
+        FMAP_glb_customMsModel[slot->msSlot].model = -1;
+        break;
+    }
+    slot->fileNo = fileNo;
+    slot->unk4 = arg3;
+    if (msNo != -1) {
+        for (i = 0; i < 3 && FMAP_glb_customMsModel[i].used; i++) {
+        }
+        if ((u16)(msNo - 0x40C) <= 10) {
+            flags = 0x27;
+        } else if ((u16)(msNo - 0x446) <= 5) {
+            flags = 0x17;
+        } else {
+            flags = 7;
+        }
+        ms = openMsModel2(i, msNo, work->unk58[0], flags);
+        slot->msNo = msNo;
+        slot->msSlot = ms;
+        FMAP_glb_customMsModel[(s8)ms].used = 0x4D;
+    } else {
+        slot->msSlot = msNo;
+    }
+    if (slot->fileNo == -1 && slot->msSlot == -1) {
+        slot->state = 0;
+    }
+}
 
 /* from ovl/bmap/work/n041/func_0052FCA0.c */
 /* Releases split-load slots 63 down to 0 (mode 0) or down to 1 (mode 1). */
@@ -10757,7 +11719,231 @@ void func_00530258(void)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_005302E0);
+/* from ovl/bmap/work/fixb1/func_005302E0.c */
+/* Camera mode 0 of the field map: follows the player or a target NPC and places the B3D camera. */
+void func_005302E0(void)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    FmapMapData *map;
+    FmapNpc *npc;
+    B3dCamera *camera;
+    B3dV3d *pos;
+    B3dV3d at;
+    s32 kind;
+    f32 dx;
+    f32 dz;
+    f32 dist;
+
+    if (func_00534038(work->unk68) != 0) {
+        return;
+    }
+    map = FMAP_maddress(work->unk68);
+    switch (map->unk11) {
+    case 0:
+        if (FMAP_glb_camera.target != -1) {
+            npc = FMAP_getNpcData(-1, FMAP_glb_camera.target, -1);
+            if (npc != NULL) {
+                FMAP_glb_camera.unk20[0] = map->camOfs[0] + npc->pos[0];
+                FMAP_glb_camera.unk20[1] = map->camOfs[1] + npc->pos[1];
+                FMAP_glb_camera.unk20[2] = map->camOfs[2] + npc->pos[2];
+                FMAP_glb_camera.unk20[3] = 1.0f;
+                FMAP_glb_camera.unk30[0] = npc->pos[0];
+                FMAP_glb_camera.unk30[1] = npc->pos[1];
+                FMAP_glb_camera.unk30[2] = npc->pos[2];
+                FMAP_glb_camera.unk30[3] = 1.0f;
+                switch (FMAP_ChkID(FMAP_glb_camera.target)) {
+                case 0:
+                    FMAP_glb_camera.unk30[1] += 1.5f;
+                    break;
+                case 1:
+                case 10:
+                    FMAP_glb_camera.unk30[1] += 7.0f;
+                    break;
+                }
+            }
+        } else {
+            FMAP_glb_camera.unk20[0] = map->camOfs[0] + FMAP_glb_player.pos[0];
+            FMAP_glb_camera.unk20[1] = map->camOfs[1] + FMAP_glb_player.pos[1];
+            FMAP_glb_camera.unk20[2] = map->camOfs[2] + FMAP_glb_player.pos[2];
+            FMAP_glb_camera.unk20[3] = 1.0f;
+            FMAP_glb_camera.unk30[0] = FMAP_glb_player.pos[0];
+            FMAP_glb_camera.unk30[1] = FMAP_glb_player.pos[1];
+            FMAP_glb_camera.unk30[2] = FMAP_glb_player.pos[2];
+            FMAP_glb_camera.unk30[3] = 1.0f;
+            npc = FMAP_getNpcData(-1, 0x44C, -1);
+            kind = 2;
+            if (npc == NULL) {
+                npc = FMAP_getNpcData(-1, 1, -1);
+                kind = 1;
+                if (npc == NULL) {
+                    kind = 3;
+                }
+            }
+            switch (kind) {
+            case 1:
+                FMAP_glb_camera.unk30[1] += 1.5f;
+                break;
+            case 2:
+                FMAP_glb_camera.unk30[1] += 7.0f;
+                break;
+            case 3:
+                FMAP_glb_camera.unk30[1] += 1.5f;
+                if (FMAP_glb_camera.unk30[1] < 8.3) {
+                    FMAP_glb_camera.unk30[1] = 8.3f;
+                }
+                break;
+            }
+            if (FMAP_glb_camera.blend != 0.0) {
+                FMAP_glb_camera.unk20[0] = FMAP_glb_camera.unk20[0] * (1.0 - FMAP_glb_camera.blend) + FMAP_glb_camera.unk80[0] * FMAP_glb_camera.blend;
+                FMAP_glb_camera.unk20[1] = FMAP_glb_camera.unk20[1] * (1.0 - FMAP_glb_camera.blend) + FMAP_glb_camera.unk80[1] * FMAP_glb_camera.blend;
+                FMAP_glb_camera.unk20[2] = FMAP_glb_camera.unk20[2] * (1.0 - FMAP_glb_camera.blend) + FMAP_glb_camera.unk80[2] * FMAP_glb_camera.blend;
+                FMAP_glb_camera.unk20[3] = 1.0f;
+                FMAP_glb_camera.unk30[0] = FMAP_glb_camera.unk30[0] * (1.0 - FMAP_glb_camera.blend) + FMAP_glb_camera.unk90[0] * FMAP_glb_camera.blend;
+                FMAP_glb_camera.unk30[1] = FMAP_glb_camera.unk30[1] * (1.0 - FMAP_glb_camera.blend) + FMAP_glb_camera.unk90[1] * FMAP_glb_camera.blend;
+                FMAP_glb_camera.unk30[2] = FMAP_glb_camera.unk30[2] * (1.0 - FMAP_glb_camera.blend) + FMAP_glb_camera.unk90[2] * FMAP_glb_camera.blend;
+                FMAP_glb_camera.unk30[3] = 1.0f;
+                FMAP_glb_camera.blend -= 0.1f;
+                if (FMAP_glb_camera.blend < 0.0) {
+                    FMAP_glb_camera.blend = 0.0f;
+                }
+            }
+        }
+        FMAP_glb_camera.moved = 1;
+        if (work->camera[0] != -1) {
+            camera = B3D_GetCamera(work->camera[0]);
+            camera->unk34 = map->camNear;
+            camera->unk38 = map->camFar;
+            if (camera->unk34 > 1.0f) {
+                camera->unk34 = 1.0f;
+            }
+            if (camera->unk54 >= camera->unk38) {
+                camera->unk54 = camera->unk38 - 1.0f;
+            }
+            pos = &camera->matrix->pos;
+            pos->x = FMAP_glb_camera.unk20[0];
+            pos->y = FMAP_glb_camera.unk20[1];
+            pos->z = FMAP_glb_camera.unk20[2];
+            at.x = FMAP_glb_camera.unk30[0];
+            at.y = FMAP_glb_camera.unk30[1];
+            at.z = FMAP_glb_camera.unk30[2];
+            B3D_SetMatrixLookAt(camera->matrix, &at, &D_0058DDE0);
+        }
+        break;
+    case 1:
+        FMAP_glb_camera.unk20[0] = map->camOfs[0];
+        FMAP_glb_camera.unk20[1] = map->camOfs[1];
+        FMAP_glb_camera.unk20[2] = map->camOfs[2];
+        FMAP_glb_camera.unk20[3] = 1.0f;
+        if (FMAP_glb_camera.target != -1) {
+            npc = FMAP_getNpcData(-1, FMAP_glb_camera.target, -1);
+            if (npc != NULL) {
+                FMAP_glb_camera.unk30[0] = npc->pos[0];
+                FMAP_glb_camera.unk30[1] = npc->pos[1];
+                FMAP_glb_camera.unk30[2] = npc->pos[2];
+                FMAP_glb_camera.unk30[3] = 1.0f;
+                switch (FMAP_ChkID(FMAP_glb_camera.target)) {
+                case 0:
+                    FMAP_glb_camera.unk30[1] += 1.5f;
+                    break;
+                case 1:
+                case 10:
+                    FMAP_glb_camera.unk30[1] += 7.0f;
+                    break;
+                }
+            }
+        } else {
+            FMAP_glb_camera.unk30[0] = FMAP_glb_player.pos[0];
+            FMAP_glb_camera.unk30[1] = FMAP_glb_player.pos[1];
+            FMAP_glb_camera.unk30[2] = FMAP_glb_player.pos[2];
+            FMAP_glb_camera.unk30[3] = 1.0f;
+            switch (map->type) {
+            case 1:
+                npc = FMAP_getNpcData(-1, 1, -1);
+                kind = 1;
+                if (npc == NULL) {
+                    npc = FMAP_getNpcData(-1, 0x44C, -1);
+                    if (npc != NULL) {
+                        kind = 2;
+                    }
+                }
+                break;
+            case 2:
+                npc = FMAP_getNpcData(-1, 0x44C, -1);
+                kind = 2;
+                if (npc == NULL) {
+                    npc = FMAP_getNpcData(-1, 1, -1);
+                    if (npc != NULL) {
+                        kind = 1;
+                    }
+                }
+                break;
+            }
+            if (npc != NULL) {
+                switch (kind) {
+                case 1:
+                    FMAP_glb_camera.unk30[1] += 1.4f;
+                    break;
+                case 2:
+                    FMAP_glb_camera.unk30[1] += 7.0f;
+                    break;
+                }
+            }
+        }
+        func_00535010(FMAP_glb_camera.unk30, FMAP_glb_camera.unk20, FMAP_glb_camera.unk30);
+        func_00535298(FMAP_glb_camera.unk20, FMAP_glb_camera.unk30);
+        dx = FMAP_glb_camera.unk20[0] - FMAP_glb_camera.unk30[0];
+        dz = FMAP_glb_camera.unk20[2] - FMAP_glb_camera.unk30[2];
+        dist = dx * dx + dz * dz;
+        switch (kind) {
+        case 1:
+            if (dist < 1.0f && dist != 0.0) {
+                /* close enough: keep the height */
+            } else if (dist < 9.0f && dist != 0.0) {
+                dist = sqrt(dist);
+                FMAP_glb_camera.unk30[1] = FMAP_glb_camera.unk30[1] - (dist - 1.0f) * 0.7 * 0.5;
+            } else if (dist < 100.0f && dist != 0.0) {
+                FMAP_glb_camera.unk30[1] = FMAP_glb_camera.unk30[1] - 0.7;
+            } else if (dist < 225.0f && dist != 0.0) {
+                dist = sqrt(dist);
+                FMAP_glb_camera.unk30[1] = FMAP_glb_camera.unk30[1] - ((15.0f - dist) * 0.85 / 5.0 - 0.15);
+            } else {
+                FMAP_glb_camera.unk30[1] = FMAP_glb_camera.unk30[1] + 0.15;
+            }
+            break;
+        case 2:
+            if (dist < 25.0f && dist != 0.0) {
+                /* close enough: keep the height */
+            } else if (dist < 225.0f && dist != 0.0) {
+                dist = sqrt(dist);
+                FMAP_glb_camera.unk30[1] = FMAP_glb_camera.unk30[1] - (dist - 5.0f) * 4.5 / 10.0;
+            } else {
+                FMAP_glb_camera.unk30[1] = FMAP_glb_camera.unk30[1] - 4.5;
+            }
+            break;
+        }
+        FMAP_glb_camera.moved = 1;
+        if (work->camera[0] != -1) {
+            camera = B3D_GetCamera(work->camera[0]);
+            camera->unk34 = map->camNear;
+            camera->unk38 = map->camFar;
+            if (camera->unk34 > 1.0f) {
+                camera->unk34 = 1.0f;
+            }
+            if (camera->unk54 >= camera->unk38) {
+                camera->unk54 = camera->unk38 - 1.0f;
+            }
+            pos = &camera->matrix->pos;
+            pos->x = FMAP_glb_camera.unk20[0];
+            pos->y = FMAP_glb_camera.unk20[1];
+            pos->z = FMAP_glb_camera.unk20[2];
+            at.x = FMAP_glb_camera.unk30[0];
+            at.y = FMAP_glb_camera.unk30[1];
+            at.z = FMAP_glb_camera.unk30[2];
+            B3D_SetMatrixLookAt(camera->matrix, &at, &D_0058DDE0);
+        }
+        break;
+    }
+}
 
 /* from ovl/bmap/work/q0143/func_00530F40.c */
 /* Event camera of the field map: places the camera around the target NPC/gate from a preset table and updates the B3D camera. */
@@ -10975,7 +12161,337 @@ void func_00530F40(void)
     B3D_SetMatrixLookAt(camera->matrix, &target, &D_0058DE00);
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00531600);
+/* from ovl/bmap/work/fixb1/func_00531600.c */
+/* Field map main task: loads the map file, places the player and objects, runs the map each frame
+ * and tears everything down when the map is left. */
+void func_00531600(Task *task)
+{
+    FmapTaskWork *work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    FmapMapData *map = FMAP_maddress(work->unk68);
+    FmapStartPoint *start;
+    FmapGatePoint *gate;
+    FmapMsObj *obj;
+    B3dLightSlot *light;
+    u8 *src;
+    u8 *dst;
+    s32 size;
+    s16 readId;
+    s16 i;
+    f32 angleY;
+    f32 groundY;
+    f32 rotMatrix[4][4];
+
+    D_00587F2E = 0;
+    func_00525EC8();
+again:
+    switch (work->state) {
+    case 1:
+        func_0052FD90();
+        work->state = 2;
+        work->unk2 = FMAP_glb_map2fileId[(s16)D_00587F34];
+        work->unkF4 = 0;
+        FMAP_glb_camera.target = -1;
+        FMAP_glb_camera.mode = 0;
+        FMAP_glb_camera.speed = 1.0f;
+        FMAP_glb_camera.angle = 0;
+        FMAP_glb_camera.blend = 0.0f;
+        FMAP_glb_camera.moved = 0;
+        EvtSetHensu(0x1F, 0);
+        goto again;
+    case 2:
+        if (func_00534DA0() == 0) {
+            return;
+        }
+        readId = ((s32 (*)(u16, u8, u32))FMAP_DISC_RegistReadFile)(work->unk2, 4, 0xFFFFFFFF);
+        if (readId < 0) {
+            if (readId >= -2) {
+                return;
+            }
+        }
+        work->unk4 = readId;
+        work->state = 3;
+        goto again;
+    case 3:
+        if (DISC_ReadEndChk(work->unk4) != 1) {
+            break;
+        }
+        FIFO_LockMemory(FIFO_GetHandle(DISC_GetFifoId(work->unk2)));
+        work->state = 4;
+        goto again;
+    case 4:
+        work->moveDistance = 0.0f;
+        map = FIFO_GetAddress(FIFO_GetHandle(DISC_GetFifoId(work->unk2)));
+        D_00630BE0 = map->cellW * map->width;
+        D_00630BE4 = map->cellH * map->height;
+        D_00630BE8 = D_00630BE0 * 0.5f;
+        D_00630BEC = D_00630BE4 * 0.5f;
+        size = map->dataSize;
+        src = (u8 *)map;
+        work->unk68 = func_00533BF0(size, work->unk6);
+        dst = (u8 *)FMAP_maddress(work->unk68);
+        for (i = 0; i < size; i++) {
+            *dst++ = *src++;
+        }
+        map = FMAP_maddress(work->unk68);
+        FIFO_UnLockMemory(FIFO_GetHandle(DISC_GetFifoId(work->unk2)));
+        FIFO_OpenMemory(FIFO_GetHandle(DISC_GetFifoId(work->unk2)));
+        func_00532750();
+        FMAP_effect_init();
+        for (i = 0; i < 4; i++) {
+            FMAP_glb_MapBuff[i] = -1;
+        }
+        light = B3D_GetLight(work->unk5C[0]);
+        light->unk8 = work->unk58[0];
+        B3D_QuatConvertToMatrix((B3dMatrix *)light->unk14, map->quat[0], map->quat[1], map->quat[2], map->quat[3]);
+        B3D_MatrixUpdate((B3dMatrix *)light->unk14);
+        func_00534E18();
+        if (FMAP_glb_player.unk6 != -1) {
+            start = (FmapStartPoint *)((s32)&map->grid[map->width * map->height] + 3 & ~3U);
+            for (i = 0; i < map->objNum; i++, start++) {
+                if (FMAP_glb_player.unk6 == -2 || start->id == FMAP_glb_player.unk6) {
+                    if (!(start->flags & 1)) {
+                        /* both branches are the same in the original */
+                        if (start->flags & 4) {
+                            FMAP_glb_player.rot[0] = start->rot[0];
+                            FMAP_glb_player.rot[1] = start->rot[1];
+                        } else {
+                            FMAP_glb_player.rot[0] = start->rot[0];
+                            FMAP_glb_player.rot[1] = start->rot[1];
+                        }
+                        FMAP_glb_player.rot[2] = start->rot[2];
+                    }
+                    if (!(start->flags & 2)) {
+                        FMAP_glb_player.pos[0] = start->pos[0];
+                        FMAP_glb_player.pos[1] = start->pos[1];
+                        FMAP_glb_player.pos[2] = start->pos[2];
+                    }
+                    break;
+                }
+            }
+            if (i >= map->objNum) {
+                FMAP_glb_player.pos[0] = FMAP_glb_player.pos[1] = FMAP_glb_player.pos[2] = FMAP_glb_player.rot[0] = FMAP_glb_player.rot[1] = FMAP_glb_player.rot[2] = 0.0f;
+            }
+        }
+        switch (map->type) {
+        case 0:
+            FMAP_glb_player.stickLatch = 0;
+            switch (GLB_DATA->unkB8F) {
+            case 0:
+                FMAP_CreateObj(0x44C);
+                FMAP_glb_player.unk10 = 0x44C;
+                break;
+            case 1:
+            case 2:
+                FMAP_CreateObj(0x44C);
+                FMAP_glb_player.unk10 = 0x44C;
+                FMAP_CreateObj(func_00537E60());
+                obj = (FmapMsObj *)func_0052A270(map->unk88, -1, func_00537E60(), -1, -1);
+                if (obj != NULL) {
+                    obj->pos[0] = SL_FIELD_POS->playerPos[0];
+                    obj->pos[1] = SL_FIELD_POS->playerPos[1];
+                    obj->pos[2] = SL_FIELD_POS->playerPos[2];
+                    obj->rot[0] = SL_FIELD_POS->playerRot[0];
+                    obj->rot[1] = SL_FIELD_POS->playerRot[1];
+                    obj->rot[2] = SL_FIELD_POS->playerRot[2];
+                }
+                FMAP_glb_player.movementState = 4;
+                break;
+            case 0x81:
+            case 0x82:
+                FMAP_glb_player.unk10 = func_00537E60();
+                FMAP_CreateObj(func_00537E60());
+                obj = (FmapMsObj *)func_0052A270(map->unk88, -1, func_00537E60(), -1, -1);
+                if (obj != NULL) {
+                    obj->pos[0] = SL_FIELD_POS->playerPos[0];
+                    obj->pos[1] = SL_FIELD_POS->playerPos[1];
+                    obj->pos[2] = SL_FIELD_POS->playerPos[2];
+                    obj->rot[0] = SL_FIELD_POS->playerRot[0];
+                    obj->rot[1] = SL_FIELD_POS->playerRot[1];
+                    obj->rot[2] = SL_FIELD_POS->playerRot[2];
+                }
+                FMAP_glb_player.pos[0] = SL_FIELD_POS->playerPos[0];
+                FMAP_glb_player.pos[1] = SL_FIELD_POS->playerPos[1];
+                FMAP_glb_player.pos[2] = SL_FIELD_POS->playerPos[2];
+                FMAP_glb_player.rot[0] = SL_FIELD_POS->playerRot[0];
+                FMAP_glb_player.rot[1] = SL_FIELD_POS->playerRot[1];
+                FMAP_glb_player.rot[2] = SL_FIELD_POS->playerRot[2];
+                FMAP_glb_player.movementState = 2;
+                break;
+            }
+            break;
+        case 1:
+            FMAP_glb_player.unk10 = 1;
+            break;
+        case 2:
+            FMAP_glb_player.unk10 = 0x44C;
+            break;
+        }
+        work->state = 5;
+    case 5:
+        if (func_00534DA0() == 0) {
+            break;
+        }
+        if (map->unkA4 > 0) {
+            func_0052F780(0, map->unkA4 + 0x43CB);
+        }
+        if (map->unkA6 > 0) {
+            func_0052F780(1, map->unkA6 + 0x43CB);
+        }
+        work->state = 6;
+    case 6:
+        work->flags |= 0x80;
+        func_0052F6F8();
+        work->flags &= 0x7F;
+        if (func_0052FD20() == 0) {
+            break;
+        }
+        func_00529F98(1);
+        if (FMAP_glb_player.unk6 >= 0) {
+            gate = func_0052A3B8(map->unk88, FMAP_glb_player.unk6, -1);
+            if (gate != NULL) {
+                FMAP_glb_player.pos[0] = gate->pos[0];
+                FMAP_glb_player.pos[1] = gate->pos[1];
+                FMAP_glb_player.pos[2] = gate->pos[2];
+                FMAP_glb_player.rot[0] = gate->rotX;
+                FMAP_glb_player.rot[1] = gate->rotY;
+                FMAP_glb_player.rot[2] = gate->rotZ;
+                obj = (FmapMsObj *)func_0052A270(map->unk88, -1, FMAP_glb_player.unk10, -1, -1);
+                if (obj != NULL) {
+                    obj->pos[0] = gate->pos[0];
+                    obj->pos[1] = gate->pos[1];
+                    obj->pos[2] = gate->pos[2];
+                    obj->rot[0] = gate->rotX;
+                    obj->rot[1] = gate->rotY;
+                    obj->rot[2] = gate->rotZ;
+                }
+            }
+        }
+        for (i = 0; i < D_00587F2C; i++) {
+            FMAP_CreateObj(D_00630BF0[i]);
+            D_00630BF0[i] = -1;
+        }
+        D_00587F2C = 0;
+        func_00538AD0();
+        if (FMAP_glb_player.stickLatch == 1) {
+            angleY = FMAP_glb_player.rot[1] - FMAP_glb_player.unk40;
+            while (angleY > 3.141592653589793) {
+                angleY -= 6.283185307179586;
+            }
+            while (angleY < -3.141592653589793) {
+                angleY += 6.283185307179586;
+            }
+            sceVu0UnitMatrix(rotMatrix);
+            sceVu0RotMatrixY(rotMatrix, rotMatrix, angleY);
+            sceVu0MulMatrix(D_006592C0, D_006592C0, rotMatrix);
+        }
+        work->state = 7;
+        break;
+    case 7:
+        /* called without a prototype in the original: the map handle is passed as a full word */
+        ((void (*)(s32))func_0052FDC8)(work->unk68);
+        func_0052F6F8();
+        func_00529F98(1);
+        func_005272D0(1);
+        ((void (*)(s32))func_00530258)(1);
+        func_0052DDE0();
+        func_0052DD68();
+        func_00538E78();
+        FMAP_effect_task();
+        if (map->type == 0) {
+            switch (GLB_DATA->unkB8F) {
+            case 0x81:
+            case 0x82:
+                if (func_00521C80(D_00587F50, 0, &groundY, 4) != 0) {
+                    D_00587F50[1] = groundY;
+                }
+                break;
+            }
+        }
+        if (func_0052FD20() == 0 || MEFFECT_SozaiGetStat(-1) == 0 || SNDDRV_ReadAdxDataEndChk() == 0) {
+            break;
+        }
+        if (FMAP_glb_player.unk6 != -1) {
+            switch (FMAP_maddress(work->unk68)->type) {
+            case 0:
+            case 2:
+                func_0052AE28(FMAP_glb_player.unk6, 0x44C);
+                break;
+            case 1:
+                func_0052AE28(FMAP_glb_player.unk6, 1);
+                break;
+            }
+        }
+        work->flags |= 1;
+        func_00523820();
+        func_0052B798(-1);
+        ((void (*)(s32))func_0052AF58)(1);
+        work->state = 9;
+        break;
+    case 9:
+        if (work->flags & 4) {
+            work->flags &= ~4;
+            work->state = 10;
+            goto again;
+        }
+        func_00523BF8();
+        work->unkC = sys_pad[0];
+        work->unk10 = sys_padTrig[0];
+        ((void (*)(s32))func_0052FDC8)(work->unk68);
+        func_0052F6F8();
+        if (work->flags & 1) {
+            func_00529F98(1);
+            ((void (*)(s32))func_0052AF58)(1);
+            func_005272D0(1);
+            ((void (*)(s32))func_00530258)(1);
+            func_00523C68(1);
+        } else {
+            func_00529F98(0);
+            ((void (*)(s32))func_0052AF58)(0);
+            func_005272D0(0);
+            ((void (*)(s32))func_00530258)(0);
+            func_00523C68(0);
+            func_00520C78(0, 0);
+        }
+        func_0052DDE0();
+        func_0052DD68();
+        func_00538E78();
+        FMAP_effect_task();
+        break;
+    case 10:
+        FMAP_glb_player.stickLatch = 1;
+        FMAP_glb_player.unk40 = FMAP_glb_player.rot[1];
+        work->state = 11;
+    case 11:
+        FMAP_effect_close();
+        func_0052FCA0(0);
+        func_00534BE0();
+        if (work->unkF4 == 1) {
+            GM_EndFGMap();
+        } else if (work->unkF4 == 2) {
+            GM_EndDGMap();
+        }
+        work->state = 12;
+        SNDDRV_AllStopADXSE();
+    case 12:
+        func_0052F6F8();
+        if (func_0052DDE0() == 0 && func_0052FD20() != 0 && FMAP_DISC_ReadCancelIsEnd() != 0
+            && func_00534DA0() != 0 && MEFFECT_GetStat() == 0 && SNDDRV_EndChkAllStopADXSE() != 0) {
+            func_00532F68();
+            func_00533CF0(work->unk6);
+            func_00533BE8();
+            SNDDRV_DelAdxData_All();
+            work->state = 0xFF;
+            SYS_DelTask(FMAP_glb_task_info);
+            FMAP_glb_task_info = NULL;
+            return;
+        }
+        break;
+    case 0:
+    case 8:
+        break;
+    }
+    func_00533E18();
+}
 
 /* from ovl/bmap/work/q0145/func_00532248.c */
 /* Evaluates a map condition (flag id in cond[0], bit 15 = negate; cond[1] bit 15 = never): 1 if it holds. */
@@ -11145,7 +12661,185 @@ s32 FMAP_getModelTaikei(s16 id)
     return D_005868D8[id - 1];
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00532750);
+/* from ovl/bmap/work/fixb1/func_00532750.c */
+/* Builds the field map's 3D setup: scene space, lights, camera and fog (per map), and clears the model slot tables. */
+s32 func_00532750(void)
+{
+    FmapTaskWork *work;
+    FmapLightDef *def;
+    FmapLightDef *ld;
+    B3dLightSlot *light;
+    B3dCamera *cam;
+    FmapCameraDef *camDef;
+    FmapCameraDef *camDefs;
+    FmapMapData *map;
+    B3dV3d *pos;
+    f32 m[4][4];
+    f32 t;
+    s32 lightCount;
+    s32 handle;
+    s32 kind;
+    s32 n;
+    s16 i;
+    s16 j;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    for (i = 0; i < 1; i++) {
+        work->unk58[i] = B3D_MakeSceneSpace(&D_00588008[i * 2], &D_00588008[i * 2 + 1], i);
+    }
+
+    lightCount = 2;
+    if (FMAP_glb_player.unk4 >= 0x298 && FMAP_glb_player.unk4 <= 0x2CC) {
+        lightCount = 3;
+    }
+    for (i = 0; i < lightCount; i++) {
+        def = &D_00588020[i];
+        kind = def->kind & 0xF;
+        switch (kind) {
+        case 0:
+            handle = B3D_MakeLight(0, i);
+            work->unk5C[i] = handle;
+            light = B3D_GetLight(handle);
+            light->unk8 = work->unk58[def->scene];
+            light->unkC = def->unk38;
+            *(f32 *)light->pad10 = def->unk3C;
+            for (n = 0; FMAP_glb_lightfog[n].mapNo != -1 && FMAP_glb_lightfog[n].mapNo != FMAP_glb_player.unk4; n++) {
+            }
+            light->unk18 = FMAP_glb_lightfog[n].ambientColor[0];
+            light->unk19 = FMAP_glb_lightfog[n].ambientColor[1];
+            light->unk1A = FMAP_glb_lightfog[n].ambientColor[2];
+            light->unk1B = FMAP_glb_lightfog[n].ambientColor[3];
+            light->unkA |= def->flags;
+            break;
+        case 1:
+            handle = B3D_MakeLight(1, i);
+            work->unk5C[i] = handle;
+            light = B3D_GetLight(handle);
+            light->unk8 = work->unk58[def->scene];
+            light->unkC = def->unk38;
+            *(f32 *)light->pad10 = def->unk3C;
+            for (n = 0; FMAP_glb_lightfog[n].mapNo != -1 && FMAP_glb_lightfog[n].mapNo != FMAP_glb_player.unk4; n++) {
+            }
+            light->unk18 = FMAP_glb_lightfog[n].lightColor[0];
+            light->unk19 = FMAP_glb_lightfog[n].lightColor[1];
+            light->unk1A = FMAP_glb_lightfog[n].lightColor[2];
+            light->unk1B = FMAP_glb_lightfog[n].lightColor[3];
+            ld = &D_00588020[i];
+            light->unkA |= ld->flags;
+            if (!(ld->kind & 0x80)) {
+                func_00526300(m, D_00588020[i].quat);
+                LIGHT_MATRIX(light)->right.x = m[0][0];
+                LIGHT_MATRIX(light)->right.y = m[0][1];
+                LIGHT_MATRIX(light)->right.z = m[0][2];
+                LIGHT_MATRIX(light)->up.x = m[1][0];
+                LIGHT_MATRIX(light)->up.y = m[1][1];
+                LIGHT_MATRIX(light)->up.z = m[1][2];
+                LIGHT_MATRIX(light)->at.x = m[2][0];
+                LIGHT_MATRIX(light)->at.y = m[2][1];
+                LIGHT_MATRIX(light)->at.z = m[2][2];
+            } else {
+                B3D_QuatConvertToMatrix(LIGHT_MATRIX(light), ld->quat[0], ld->quat[1],
+                                        ld->quat[2], ld->quat[3]);
+            }
+            B3D_MatrixUpdate(LIGHT_MATRIX(light));
+            break;
+        case 2:
+            handle = B3D_MakeLight(0, i);
+            work->unk5C[i] = handle;
+            light = B3D_GetLight(handle);
+            light->unk8 = work->unk58[def->scene];
+            light->unkC = def->unk38;
+            *(f32 *)light->pad10 = def->unk3C;
+            for (j = 0; FMAP_glb_lightscene[j].mapNo != -1 && FMAP_glb_lightscene[j].mapNo != FMAP_glb_player.unk4; j++) {
+            }
+            light->unk18 = FMAP_glb_lightscene[j].color[0];
+            light->unk19 = FMAP_glb_lightscene[j].color[1];
+            light->unk1A = FMAP_glb_lightscene[j].color[2];
+            light->unk1B = FMAP_glb_lightscene[j].color[3];
+            light->unkA |= def->flags;
+            break;
+        }
+    }
+
+    camDefs = (FmapCameraDef *)&D_0058DB40;
+    for (i = 0; i < 1; i++) {
+        handle = B3D_CreateCamera(i + 3);
+        work->camera[i] = handle;
+        cam = B3D_GetCamera(handle);
+        camDef = &camDefs[i];
+        if (camDef->unk4 == -1) {
+            cam->unk12 = -1;
+        }
+        cam->unk11 = work->unk58[camDef->scene];
+        pos = &cam->matrix->pos;
+        pos->x = camDef->pos.x;
+        pos->y = camDef->pos.y;
+        pos->z = camDef->pos.z;
+        cam->unk4C = D_00587F20;
+        cam->unk4D = D_00587F21;
+        cam->unk4E = D_00587F22;
+        cam->unk4F = 0;
+        cam->unk20 = camDef->flags;
+        cam->unk34 = camDef->nearPlane;
+        cam->unk38 = camDef->farPlane;
+        cam->unk22 = -1;
+        ((s32 *)cam->pad24)[0] = 0;
+        ((s32 *)cam->pad24)[1] = 0;
+        ((s32 *)cam->pad24)[2] = 0;
+        ((s32 *)cam->pad24)[3] = 0;
+        cam->unk44 = 0;
+        cam->unk48 = 0;
+        t = tan(camDef->fov * 3.1415927f / 180.0f * 0.5f);
+        cam->unk3C = t;
+        cam->unk40 = t * 0.75f;
+        for (j = 0; FMAP_glb_lightfog[j].mapNo != -1 && FMAP_glb_lightfog[j].mapNo != FMAP_glb_player.unk4; j++) {
+        }
+        switch (FMAP_glb_lightfog[j].fogType) {
+        case 0:
+            *(s32 *)cam->pad50 = 0;
+            break;
+        case 1:
+            *(s32 *)cam->pad50 = 1;
+            break;
+        case 2:
+            *(s32 *)cam->pad50 = 2;
+            break;
+        }
+        cam->unk54 = FMAP_glb_lightfog[j].fogStart;
+        if (cam->unk38 <= cam->unk54) {
+            cam->unk54 = cam->unk38 - 1.0f;
+        }
+        cam->unk58 = (f32)FMAP_glb_lightfog[j].fogDensity / 100.0;
+        cam->fogR = FMAP_glb_lightfog[j].fogColor[0];
+        cam->fogG = FMAP_glb_lightfog[j].fogColor[1];
+        cam->fogB = FMAP_glb_lightfog[j].fogColor[2];
+        if (FMAP_glb_lightfog[j].fogStart == 0) {
+            cam->unk20 &= ~0x40;
+        } else {
+            cam->unk20 |= 0x40;
+        }
+    }
+
+    map = FMAP_maddress(work->unk68);
+    for (n = 0; FMAP_glb_lightfog[n].mapNo != -1 && FMAP_glb_lightfog[n].mapNo != FMAP_glb_player.unk4; n++) {
+    }
+    map->unk74 = FMAP_glb_lightfog[n].unk12;
+    map->unk78 = FMAP_glb_lightfog[n].unk14;
+    D_00587F20 = D_00587F21 = D_00587F22 = 0;
+    for (i = 0; i < 16; i++) {
+        D_00630C70[i] = 0;
+    }
+    for (i = 0; i < 1; i++) {
+        D_00630C80[i] = 0;
+    }
+    for (i = 0; i < 5; i++) {
+        D_00630C88[i] = 0;
+    }
+    for (i = 0; i < 8; i++) {
+        D_00630C90[i] = 0;
+    }
+    return 1;
+}
 
 /* from ovl/bmap/work/n047/func_00532F68.c */
 /* Deletes the field map's lights (3 on maps 0x298-0x2CC, else 2), its camera and its scene. */
@@ -12146,7 +13840,52 @@ s32 func_00534DA0(void)
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00534E18);
+/* from ovl/bmap/work/fixb2/func_00534E18.c */
+/* Sets up the map's camera limit directions (XZ) from its two rotations; camRotA[3] == 3 means no limit. */
+void func_00534E18(void)
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    f32 vec[4];
+    f32 rot[4];
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    map = FMAP_maddress(work->unk68);
+    if (map->camRotA[3] == 3.0f) {
+        map->camArea = 3;
+        return;
+    }
+    rot[0] = map->camRotA[0];
+    rot[1] = map->camRotA[1];
+    rot[2] = map->camRotA[2];
+    rot[3] = map->camRotA[3];
+    func_0051F2F0(vec, rot);
+    vec[1] = 0.0f;
+    sceVu0Normalize(vec, vec);
+    map->camDirA[0] = vec[0];
+    map->camDirA[1] = vec[2];
+    rot[0] = map->camRotB[0];
+    rot[1] = map->camRotB[1];
+    rot[2] = map->camRotB[2];
+    rot[3] = map->camRotB[3];
+    func_0051F2F0(vec, rot);
+    vec[1] = 0.0f;
+    sceVu0Normalize(vec, vec);
+    map->camDirB[0] = vec[0];
+    map->camDirB[1] = vec[2];
+    vec[0] = map->camDirA[1] - map->camDirB[1];
+    vec[1] = 0.0f;
+    vec[2] = -map->camDirA[0] + map->camDirB[0];
+    vec[3] = 1.0f;
+    sceVu0Normalize(vec, vec);
+    map->camDirMid[0] = vec[0];
+    map->camDirMid[1] = vec[2];
+    if (-map->camDirA[1] * map->camDirB[0] + map->camDirA[0] * map->camDirB[1] > 0.0f) {
+        map->camArea = 0;
+    } else {
+        map->camArea = 1;
+    }
+}
 
 /* from ovl/bmap/work/n052/func_00534F98.c */
 /* Projects vec onto the direction of axis: out = normalize(axis) * dot(vec, normalize(axis)). */
@@ -12163,9 +13902,172 @@ void func_00534F98(f32 out[4], f32 vec[4], f32 axis[4])
     out[3] = 1.0f;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00535010);
+/* from ovl/bmap/work/fixb2/func_00535010.c */
+/* Clamps pos (seen from center) into the map's camera area; returns 1 when it had to be moved onto a limit line. */
+s32 func_00535010(f32 out[4], f32 center[4], f32 pos[4])
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    f32 axis[4];
+    f32 vec[4];
+    f32 dx;
+    f32 dz;
+    s32 side;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00535298);
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    map = FMAP_maddress(work->unk68);
+    if (map->camArea == 3) {
+        out[0] = pos[0];
+        out[1] = pos[1];
+        out[2] = pos[2];
+        out[3] = 1.0f;
+        return 0;
+    }
+    dx = pos[0] - center[0];
+    dz = pos[2] - center[2];
+    side = 0;
+    if (dx * -map->camDirA[1] + dz * map->camDirA[0] < 0.0f) {
+        side = 1;
+    }
+    if (dx * map->camDirB[1] + dz * -map->camDirB[0] < 0.0f) {
+        side |= 2;
+    }
+    if (side == 0) {
+        out[0] = pos[0];
+        out[1] = pos[1];
+        out[2] = pos[2];
+        out[3] = 1.0f;
+        return 0;
+    }
+    if (map->camArea == 0) {
+        switch (side & 3) {
+        case 1:
+            axis[0] = map->camDirA[0];
+            axis[1] = 0.0f;
+            axis[2] = map->camDirA[1];
+            axis[3] = 1.0f;
+            break;
+        case 2:
+            axis[0] = map->camDirB[0];
+            axis[1] = 0.0f;
+            axis[2] = map->camDirB[1];
+            axis[3] = 1.0f;
+            break;
+        case 3:
+            if (dx * map->camDirMid[1] + dz * -map->camDirMid[0] < 0.0f) {
+                axis[0] = map->camDirA[0];
+                axis[1] = 0.0f;
+                axis[2] = map->camDirA[1];
+                axis[3] = 1.0f;
+            } else {
+                axis[0] = map->camDirB[0];
+                axis[1] = 0.0f;
+                axis[2] = map->camDirB[1];
+                axis[3] = 1.0f;
+            }
+            break;
+        }
+    } else {
+        switch (side & 3) {
+        case 1:
+        case 2:
+            out[0] = pos[0];
+            out[1] = pos[1];
+            out[2] = pos[2];
+            out[3] = 1.0f;
+            return 0;
+        case 3:
+            if (dx * map->camDirMid[1] + dz * -map->camDirMid[0] < 0.0f) {
+                axis[0] = map->camDirA[0];
+                axis[1] = 0.0f;
+                axis[2] = map->camDirA[1];
+                axis[3] = 1.0f;
+            } else {
+                axis[0] = map->camDirB[0];
+                axis[1] = 0.0f;
+                axis[2] = map->camDirB[1];
+                axis[3] = 1.0f;
+            }
+            break;
+        }
+    }
+    vec[0] = dx;
+    vec[1] = 0.0f;
+    vec[2] = dz;
+    vec[3] = 1.0f;
+    func_00534F98(vec, vec, axis);
+    dx = vec[0];
+    dz = vec[2];
+    out[0] = dx + center[0];
+    out[1] = pos[1];
+    out[2] = dz + center[2];
+    out[3] = 1.0f;
+    return 1;
+}
+
+/* from ovl/bmap/work/fixb2/func_00535298.c */
+/* Sets the map camera's view window from its fov, zooming in as the distance between from and to grows past unk74. */
+s32 func_00535298(f32 from[4], f32 to[4])
+{
+    FmapTaskWork *work;
+    FmapMapData *map;
+    B3dCamera *camera;
+    f32 dx;
+    f32 dy;
+    f32 dz;
+    f32 dist2;
+    f32 view;
+    f32 zoom;
+    f32 base;
+    f32 near;
+
+    work = (FmapTaskWork *)FMAP_glb_task_info->state;
+    if (work->flags & 8) {
+        return 0;
+    }
+    map = FMAP_maddress(work->unk68);
+    camera = (B3dCamera *)B3D_GetCamera(work->camera[0]);
+    dx = to[0] - from[0];
+    dy = to[1] - from[1];
+    dz = to[2] - from[2];
+    if (map->unk74 == 0.0) {
+        base = tan(map->camFov * 3.1415927f / 180.0f * 0.5f);
+        camera->unk3C = base;
+        camera->unk40 = base * 0.75f;
+        return 0;
+    }
+    switch (map->type) {
+    case 0:
+    case 2:
+        if (map->unk74 == -1.0f) {
+            map->unk74 = 100.0f;
+        }
+        if (map->unk78 == -1.0f) {
+            map->unk78 = 50.0f;
+        }
+        break;
+    case 1:
+        if (map->unk74 == -1.0f) {
+            map->unk74 = 10.0f;
+        }
+        if (map->unk78 == -1.0f) {
+            map->unk78 = 50.0f;
+        }
+        break;
+    }
+    dist2 = dx * dx + dy * dy + dz * dz;
+    view = tan(map->camFov * 3.1415927f / 180.0f * 0.5f);
+    if (dist2 < map->unk74 * map->unk74) {
+        camera->unk3C = view;
+        camera->unk40 = view * 0.75f;
+        return 0;
+    }
+    near = (sqrt(dist2) - map->unk74) * (100.0 - map->unk78) / 100.0 + map->unk74;
+    zoom = view * map->unk74 / near;
+    camera->unk3C = zoom;
+    camera->unk40 = zoom * 0.75f;
+    return 1;
+}
 
 /* from ovl/bmap/work/n053/FMAP_MoveAutoOFF.c */
 /* Turns automatic player movement off (sets flag 0x40 of the field map task). */
@@ -13455,7 +15357,49 @@ s32 FMAP_IventStatTyakuriku(s16 msNo)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_IventSetOriru);
+/* from ovl/bmap/work/q0147/FMAP_IventSetOriru.c */
+/* Disembark event: spawns the ship model 0x44C at the player, sends it off and makes the player walk on foot. */
+void FMAP_IventSetOriru(s16 msNo)
+{
+    FmapPlayerWork *player;
+    FmapMapData *map;
+    FmapNpc *npc;
+    B3dV3d dest;
+
+    if (msNo != -1 && func_00537E60() != msNo) {
+        return;
+    }
+    if (msNo == -1) {
+        msNo = func_00537E60();
+    }
+    player = &FMAP_glb_player;
+    FMAP_glb_camera.unk80[0] = FMAP_glb_camera.unk20[0];
+    FMAP_glb_camera.unk80[1] = FMAP_glb_camera.unk20[1];
+    FMAP_glb_camera.unk80[2] = FMAP_glb_camera.unk20[2];
+    FMAP_glb_camera.unk90[0] = FMAP_glb_camera.unk30[0];
+    FMAP_glb_camera.unk90[1] = FMAP_glb_camera.unk30[1];
+    FMAP_glb_camera.unk90[2] = FMAP_glb_camera.unk30[2];
+    dest.x = player->pos[0];
+    dest.z = player->pos[2] + 19.0f;
+    dest.y = player->pos[1];
+    FMAP_glb_camera.blend = 1.0f;
+    map = FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68);
+    FMAP_CreateObj(0x44C);
+    npc = (FmapNpc *)func_0052A270(map->unk88, -1, 0x44C, -1, -1);
+    npc->pos[0] = player->pos[0];
+    npc->pos[1] = player->pos[1];
+    npc->pos[2] = player->pos[2] + 4.75f;
+    npc->rot[0] = player->rot[0];
+    npc->rot[1] = player->rot[1];
+    npc->rot[2] = player->rot[2];
+    FMAP_setNpcMoveXZ(npc, dest.x, dest.z, 1.4811428f);
+    FMAP_effect_woldMSalphaStart(1);
+    npc->flags |= 0x100;
+    player->unk8 = -1;
+    player->unk10 = 0x44C;
+    player->pos[2] = dest.z;
+    player->rot[1] = 0.0f;
+}
 
 /* from ovl/bmap/work/n059/FMAP_IventStatOriru.c */
 /* Returns 1 once the ship sent off by FMAP_IventSetOriru has stopped moving. */
@@ -13477,7 +15421,44 @@ s32 FMAP_IventStatOriru(s16 msNo)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", FMAP_IventSetToujyo);
+/* from ovl/bmap/work/q0147/FMAP_IventSetToujyo.c */
+/* Boarding event: brings ship model 0x44C to the saved boarding point and puts the player back into ship `msNo`. */
+void FMAP_IventSetToujyo(s16 msNo)
+{
+    FmapNpc *npc;
+    f32 dx;
+    f32 dz;
+
+    if (msNo == -1) {
+        msNo = func_00537E60();
+    }
+    FMAP_glb_camera.unk80[0] = FMAP_glb_camera.unk20[0];
+    FMAP_glb_camera.unk80[1] = FMAP_glb_camera.unk20[1];
+    FMAP_glb_camera.unk80[2] = FMAP_glb_camera.unk20[2];
+    FMAP_glb_camera.unk90[0] = FMAP_glb_camera.unk30[0];
+    FMAP_glb_camera.unk90[1] = FMAP_glb_camera.unk30[1];
+    FMAP_glb_camera.unk90[2] = FMAP_glb_camera.unk30[2];
+    FMAP_glb_camera.blend = 1.0f;
+    npc = (FmapNpc *)func_0052A270(FMAP_maddress(((FmapTaskWork *)FMAP_glb_task_info->state)->unk68)->unk88, -1, 0x44C, -1, -1);
+    if (npc != NULL) {
+        dx = FMAP_SAVE_WORK->playerPos[0] - npc->pos[0];
+        dz = FMAP_SAVE_WORK->playerPos[2] - npc->pos[2];
+        if (dx * dx + dz * dz < 10000.0f) {
+            FMAP_setNpcMoveXZ(npc, (FMAP_SAVE_WORK->playerPos[0] + npc->pos[0]) * 0.5f,
+                              (FMAP_SAVE_WORK->playerPos[2] + npc->pos[2]) * 0.5f, 0.8137421f);
+            npc->flags |= 0x100;
+            FMAP_effect_woldMSalphaStart(2);
+        }
+    }
+    FMAP_glb_player.pos[0] = FMAP_SAVE_WORK->playerPos[0];
+    FMAP_glb_player.pos[1] = FMAP_SAVE_WORK->playerPos[1];
+    FMAP_glb_player.pos[2] = FMAP_SAVE_WORK->playerPos[2];
+    FMAP_glb_player.rot[0] = FMAP_SAVE_WORK->playerRot[0];
+    FMAP_glb_player.rot[1] = FMAP_SAVE_WORK->playerRot[1];
+    FMAP_glb_player.rot[2] = FMAP_SAVE_WORK->playerRot[2];
+    FMAP_glb_player.unk10 = msNo;
+    FMAP_glb_player.movementState = 4;
+}
 
 /* from ovl/bmap/work/n059/FMAP_IventStatToujyo.c */
 /* Returns 1 once the ship called by FMAP_IventSetToujyo has arrived (and removes the temporary ship model). */
@@ -23454,7 +25435,7 @@ s32 func_00550CD8(CmmvMainWork *work)
         cheng = (FmapChengInfo *)&work->ivent.kind;
         func_00551710(D_00594DB8);
         MEFFECT_Init();
-        EvtSet_EvtFunc(EVENT_funcM);
+        EvtSet_EvtFunc((EvtCallback)EVENT_funcM);
         LFaceAnimInit();
         MNMF_MapMenuMsgInit();
         func_005555B8();
@@ -25585,7 +27566,101 @@ s32 func_00554C08(s32 kind, s32 *itemNo, s32 *count)
     return msg;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00554D90);
+/* from ovl/bmap/work/q0151/func_00554D90.c */
+/* Main state 10: leaves the current map (bgm, effects, field task), loads the next one and requests the map change. */
+s32 func_00554D90(CmmvMainWork *work)
+{
+    s32 bgm;
+    s32 newBgm;
+
+    switch (work->step) {
+    case 0:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        if ((work->flags & 0x100000) && ESEF_ScreenEffectQuery(0xB) != 0) {
+            return 1;
+        }
+        bgm = CMMV_hbgm_map;
+        if (GLB_DATA->unkB8F & 0x80) {
+            bgm = CMMV_RETURN_SAVE->bgm[0];
+        }
+        if (bgm >= 0) {
+            if ((u32)(SNDDRV_GetStat(bgm) - 1) < 2) {
+                if ((CMMV_RETURN_SAVE->unk2D21 == 0 && (work->flags & 0x10000) && func_00551150(D_00594DB8, 1) < 0)
+                    || ((newBgm = func_00551150(D_00594DB8, 1)) >= 0 && bgm != newBgm)) {
+                    if (EvtGetHairetsu(0x66, 0) == 0) {
+                        SNDDRV_StopSound(bgm);
+                        if (newBgm == 3) {
+                            work->flags |= 4;
+                            CMMV_hbgm_plane = newBgm;
+                        }
+                        work->flags |= 1;
+                    }
+                }
+            }
+        }
+        func_00551710(work->ivent.kind);
+        work->flags &= ~0x300000;
+        EVPF_PachiStop();
+        HFaceAnimDelTask();
+        func_00555500(work);
+        ESEF_LFilterRemove();
+        SWEF_FadeCancel();
+        work->step++;
+    case 1:
+        if (FMAP_TaskClose() != 0) {
+            return 1;
+        }
+        if (work->flags & 0x10000) {
+            work->loadFlags = 0;
+            work->bgFileId = -1;
+            work->sceneFileId = -1;
+            work->bgReadId = -1;
+            work->sceneReadId = -1;
+        }
+        func_00551D68(work);
+        work->step++;
+        break;
+    case 2:
+        if (func_00551E10(work) == 0) {
+            return 1;
+        }
+        work->step++;
+    case 3:
+        if (work->flags & 0x10000) {
+            if (func_00550F18(work, work->ivent.kind) == 0) {
+                return 1;
+            }
+            work->step++;
+            break;
+        }
+        if (work->msgNo == func_00551390(D_00594DB8)) {
+            goto change;
+        }
+        work->step = 5;
+        goto reset;
+    case 4:
+        if (func_00550FF0(work) == 0) {
+            return 1;
+        }
+        work->step++;
+    case 5:
+    reset:
+        work->msgNo = func_00551390(work->ivent.kind);
+        if (EVMF_ResetMsg(work->msgNo, 0) != 0) {
+            return 1;
+        }
+    change:
+        func_00555270((FmapChengInfo *)&work->ivent.kind, (work->flags & 0x10000) ? work->ivent.kind : D_00594DB8);
+        FMAP_ChengSet((FmapChengInfo *)&work->ivent.kind);
+        work->unk0 = 7;
+        work->flags = (work->flags | 0x1800000) & ~0x10000;
+        work->step = 0;
+        return 0;
+    }
+    return 1;
+}
 
 /* from ovl/bmap/work/n089/func_005550B8.c */
 /* Main state 11: waits for screen effect 11 to end, hides the field map and goes back to main state 1. */
@@ -28228,7 +30303,1477 @@ void func_0055B258(Task *task)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", EVENT_funcM);
+/* from ovl/bmap/work/fixb3/EVENT_funcM.c */
+/* Map event command handler: runs event script command cmd with its arguments (debug-logs it) and starts a wait task for commands that take time. */
+void EVENT_funcM(s32 cmd, s32 *args, s32 argc)
+{
+    u32 i;
+
+    switch (cmd) {
+    case 0x0:
+        func_00560028("PRELOAD_OBJ:%d %d \n", args[0], args[1]);
+        FMAP_PreloadObj(args[0], args[1]);
+        break;
+    case 0x1:
+        func_00560028("PRELOAD_OBJ_CANCEL_ALL:\n");
+        FMAP_PreloadObjCancelAll();
+        break;
+    case 0x2:
+        FMAP_CreateObj(args[0]);
+        break;
+    case 0x3: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+        s32 done;
+
+        func_00560028("CREATE_OBJ_WAIT:\n");
+        if (FMAP_CreateObjStatAll() == 0) {
+            done = SNDDRV_ReadAdxDataEndChk();
+            if (done == 1 && MEFFECT_SozaiGetStat(-1) == done) {
+                EVPF_PachiReset();
+                break;
+            }
+        }
+        EVTM_START_TASK(slot, task, func_0055E880);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x3;
+        work->slot = slot;
+        break;
+    }
+    case 0x4:
+        FMAP_DeleteObj(args[0]);
+        break;
+    case 0x5:
+        func_00560028("LOCATE_MODEL:%d %d \n", args[0], args[1]);
+        FMAP_setSceneModel(args[0], 0);
+        FMAP_setLocateModel(args[0], args[1]);
+        break;
+    case 0x7E:
+        func_00560028("LOCATE_MODEL2:%d %d %d %d\n", args[0], args[1], args[2], args[3]);
+        FMAP_setSceneModel(args[0], 0);
+        FMAP_setLocateModelXYZ(args[0], args[1], args[2], args[3]);
+        break;
+    case 0x6:
+        func_00560028("REMOVE_MODEL:%d \n", args[0]);
+        FMAP_setSceneModel(args[0], -1);
+        break;
+    case 0x7: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("WALK_MODEL: %d %d \n", args[0], args[1]);
+        FMAP_setWalkModel(args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_0055E918);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = args[1];
+        break;
+    }
+    case 0x8: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("RUN_MODEL: %d %d \n", args[0], args[1]);
+        FMAP_setRunModel(args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_0055E918);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = args[1];
+        break;
+    }
+    case 0x74:
+        func_00560028("SAVE_NPC_ROTETO %d %d\n", args[0], args[1]);
+        FMAP_getNpcRoteto2(FMAP_getNpcData(-1, -1, (s16)args[0]), NULL, &D_0063EE10[args[1]], NULL);
+        break;
+    case 0x9: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("TURN_MODEL1: %d %d \n", args[0], args[1]);
+        FMAP_setTurnModel1(args[0], args[1], 1.0f / 6.0f);
+        EVTM_START_TASK(slot, task, func_0055E988);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0xA: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("TURN_MODEL2: %d %d \n", args[0], args[1]);
+        FMAP_setTurnModel2(args[0], args[1], 1.0f / 6.0f);
+        EVTM_START_TASK(slot, task, func_0055E988);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0xB: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("TURN_MODEL3: %d %d \n", args[0], args[1]);
+        FMAP_setTurnModel3(args[0], args[1], 1.0f / 6.0f);
+        EVTM_START_TASK(slot, task, func_0055E988);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0xB;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0xC: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("TURN_MODEL4: %d %d \n", args[0], args[1]);
+        FMAP_setTurnModel4(args[0], args[1], 1.0f / 6.0f);
+        EVTM_START_TASK(slot, task, func_0055E988);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0xC;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x75: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("TURN_MODEL5: %d %d \n", args[0], args[1]);
+        FMAP_setNpcLook(FMAP_getNpcData(-1, -1, (s16)args[0]), D_0063EE10[args[1]], 1.0f / 6.0f);
+        EVTM_START_TASK(slot, task, func_0055E988);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0xD: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        FMAP_playMotionModel(args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_0055E9F8);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0xD;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0xE:
+        FMAP_taikiMotionModel(args[0], args[1]);
+        break;
+    case 0xF:
+        func_00560028("SET_FACE %d %d \n", args[0], args[1]);
+        FMAP_setFaceModel(args[0], args[1]);
+        break;
+    case 0x10:
+        func_00560028("CHANGE_CAMERA: %d \n", args[0]);
+        ((void (*)(s8))FMAP_CameraMode)(args[0]);
+        break;
+    case 0x11:
+        func_00560028("SET_CAMERA_PARAM: ");
+        if (argc == 3) {
+            func_00560028("%d %d %d\n", args[0], args[1], args[2]);
+        } else {
+            func_00560028("%d %d %d %d\n", args[0], args[1], args[2], args[3]);
+        }
+        if (argc == 3) {
+            FMAP_CameraAngle(args[0], args[1], args[2]);
+        } else {
+            FMAP_CameraAngle2(args[0], args[1], args[2], args[3]);
+        }
+        break;
+    case 0x12: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+        void *npc;
+
+        func_00560028("PLAY_NPC_MESSAGE: %d %d\n", args[0], args[1]);
+        npc = FMAP_getNpcData(-1, -1, (s16)args[1]);
+        FMAP_setNpcMoveOFF(npc);
+        FMAP_setNpcLookAtNpc(npc, 1, 1.0f / 6.0f);
+        EVTM_START_TASK(slot, task, func_0055EAD8);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x12;
+        work->slot = slot;
+        work->unk8 = args[1];
+        work->unkC = args[0];
+        if (args[1] != -1) {
+            work->unk10 = 0;
+        } else {
+            work->unk10 = 1;
+        }
+        break;
+    }
+    case 0x65: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("PLAY_CHARA_MESSAGE: %d %d\n", args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_0055EBC0);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[1];
+        work->unkC = args[0];
+        work->unk10 = 0;
+        break;
+    }
+    case 0x13: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("PLAY_EVENT_MESSAGE: %d %d\n", args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_0055EBC0);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = args[1];
+        work->unk10 = 0;
+        break;
+    }
+    case 0x14: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("PLAY_PROJECTION_MESSAGE: %d\n", args[0]);
+        EVTM_START_TASK(slot, task, func_0055EBC0);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x14;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = -1;
+        work->unk10 = 1;
+        break;
+    }
+    case 0x63:
+        func_00560028("SET_INSMESSAGEVAL: %d\n", args[0]);
+        EVMF_SetInsVal(args[0], args[1]);
+        break;
+    case 0x15: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("OPEN_ELEVATOR_MENU: %d\n", args[0]);
+        EvList_Open(args[0], 3);
+        EVTM_START_TASK(slot, task, func_0055ECC8);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x15;
+        work->slot = slot;
+        break;
+    }
+    case 0x16:
+        func_00560028("MOVE_ELEVATOR: %d\n", args[0]);
+        FMAP_IventMoveElevator(args[0]);
+        break;
+    case 0x17: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("PLAY_BGM: %d %d %d %d\n", args[0], args[1], args[2], args[3]);
+        if (args[1] < 0) {
+            EVTM_SYS->bgm[args[0]] = CMMV_hbgm_map;
+        } else {
+            EVTM_SYS->bgm[args[0]] = args[1];
+        }
+        SNDDRV_StartSound(EVTM_SYS->bgm[args[0]]);
+        if (args[3] != 0) {
+            SNDDRV_SetVolume(args[1], 0);
+            task = SYS_RgstTask(func_0055ED70, 0x20, 0xFF);
+            work = (EvfTaskWork *)task->state;
+            work->unk0 = 0x17;
+            work->slot = 0;
+            work->unk8 = args[1];
+            work->unkC = args[2];
+            work->unk10 = args[3];
+            work->unk14 = 0;
+        } else {
+            SNDDRV_SetVolume(args[1], args[2]);
+        }
+        break;
+    }
+    case 0x18: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("STOP_BGM: %d %d\n", args[0], args[1]);
+        if (args[1] == 0) {
+            SNDDRV_StopSound(EVTM_SYS->bgm[args[0]]);
+        } else {
+            task = SYS_RgstTask(func_0055EDF0, 0x20, 0xFF);
+            work = (EvfTaskWork *)task->state;
+            work->unk0 = 0x18;
+            work->slot = 0;
+            work->unk8 = EVTM_SYS->bgm[args[0]];
+            work->unkC = args[1];
+            work->unk10 = SNDDRV_GetVolume(EVTM_SYS->bgm[args[0]]);
+        }
+        break;
+    }
+    case 0x60: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+        s32 bgm;
+
+        func_00560028("WAIT_BGM: %d\n", args[0]);
+        bgm = EVTM_SYS->bgm[args[0]];
+        if (SNDDRV_GetStat(bgm) != 4) {
+            EVTM_START_TASK(slot, task, func_0055EE78);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = cmd;
+            work->slot = slot;
+            work->unk8 = bgm;
+        }
+        break;
+    }
+    case 0x46:
+        func_00560028("NOTPLAY_MAPBGM\n");
+        EVTM_SYS->notPlayMapBgm = 1;
+        break;
+    case 0x44:
+        func_00560028("LOAD_SE: %d\n", args[0]);
+        SNDDRV_ReadAdxData(args[0]);
+        break;
+    case 0x68: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("LOADENDCHK_SE\n");
+        if (SNDDRV_ReadAdxDataEndChk() == 0) {
+            EVTM_START_TASK(slot, task, func_0055EF28);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = cmd;
+            work->slot = slot;
+        }
+        break;
+    }
+    case 0x19:
+        func_00560028("PLAY_SE: %d\n", args[0]);
+        if (SNDDRVN_GetPlayFml(args[0]) == 1) {
+            SNDDRV_RegistSndData_USR(args[0], 0, 0);
+        }
+        SNDDRV_StartSound(args[0]);
+        break;
+    case 0x1A:
+        func_00560028("STOP_SE: %d\n", args[0]);
+        SNDDRV_StopSound(args[0]);
+        break;
+    case 0x1B: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("WAIT_SE: %d\n", args[0]);
+        if (SNDDRV_GetStat(args[0]) != 4) {
+            EVTM_START_TASK(slot, task, func_0055EE78);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = 0x1B;
+            work->slot = slot;
+            work->unk8 = args[0];
+        }
+        break;
+    }
+    case 0x45:
+        func_00560028("WAIT_SE:\n");
+        SNDDRV_DelAdxData_All();
+        break;
+    case 0x47:
+        func_00560028("DEL_SE: %d\n", args[0]);
+        SNDDRV_DelAdxData(args[0]);
+        break;
+    case 0x80:
+        func_00560028("CHENGE_SE_VOL: %d %d\n", args[0], args[1]);
+        SNDDRV_SetVolume(args[1], args[2]);
+        break;
+    case 0x1C:
+        func_00560028("SET_COKPIT: %d %d %d\n", args[0], args[1], args[2]);
+        CPT_SetModel(args[0], args[1], args[2]);
+        break;
+    case 0x1D:
+        func_00560028("OPEN_COKPIT:: %d %d %d %d\n", args[0], args[1], args[2], args[3]);
+        if (argc == 2) {
+            CPT_OpenCockpitGamen(args[1], -1, -1, args[0]);
+        } else if (argc == 3) {
+            CPT_OpenCockpitGamen(args[1], args[2], -1, args[0]);
+        } else if (argc == 4) {
+            CPT_OpenCockpitGamen(args[1], args[2], args[3], args[0]);
+        }
+        break;
+    case 0x1E:
+        func_00560028("CLOSE_COKPIT:\n");
+        CPT_CloseCockpitGamen();
+        break;
+    case 0x4C:
+        func_00560028("START_COKPIT_VIBRATION:\n");
+        ((void (*)(s32, s32))CPT_StartShindoCockpit)(args[0], args[1]);
+        break;
+    case 0x4D:
+        func_00560028("STOP_COKPIT_VIBRATION:\n");
+        CPT_EndShindoCockpit(args[0]);
+        break;
+    case 0x1F: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("OPEN_MONITOR: %d %d %d\n", args[0], args[1], args[2]);
+        CPT_OpenMonitor(args[0], args[1], args[2]);
+        if (args[2] == 1) {
+            EVTM_START_TASK(slot, task, func_0055EF98);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = 0x1F;
+            work->slot = slot;
+            work->unk8 = args[0];
+        }
+        break;
+    }
+    case 0x20: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("CLOSE_MONITOR: %d %d \n", args[0], args[1]);
+        CPT_CloseMonitor(args[0], args[1]);
+        if (args[1] == 1) {
+            EVTM_START_TASK(slot, task, func_0055EF98);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = 0x20;
+            work->slot = slot;
+            work->unk8 = args[0];
+        }
+        break;
+    }
+    case 0x21:
+        func_00560028("REMOVE_COKPIT: %d \n", args[0]);
+        CPT_RemoveModel(args[0]);
+        break;
+    case 0x22:
+        func_00560028("SET_COKPIT_CAMERA_PARAM: %d %d %d\n", args[0], args[1], args[2]);
+        CPT_SetCameraParam(args[0], args[1], args[2]);
+        break;
+    case 0x23: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+        s32 no;
+        s32 page;
+        s32 idx;
+        s32 id;
+        EvtmItemBox *box;
+
+        func_00560028("OPEN_TBOX: %d \n", args[0]);
+        no = args[0] - 2000;
+        page = no / 256;
+        idx = no % 256;
+        if (page == 0) {
+            page = 0x60;
+        } else if (page == 1) {
+            page = 0x61;
+        } else {
+            page = 0x62;
+        }
+        EvtSetHairetsu(page, idx, 1);
+        box = (EvtmItemBox *)CMMF_DoEvent_CheckItemBox(args[0]);
+        EVTM_START_TASK(slot, task, func_0055F008);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x23;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = box->unk2;
+        work->unk10 = box->unk4;
+        work->unk14 = box->unk6;
+        work->unk18 = 0;
+        work->unk1C = box->unk8;
+        break;
+    }
+    case 0x24: {
+        FmapChengInfo cheng;
+
+        func_00560028("OPEN_DOOR: %d\n", args[0]);
+        FMAP_IventOpenDoor(args[0], &cheng);
+        break;
+    }
+    case 0x25:
+        func_00560028("CLOSE_DOOR: %d\n", args[0]);
+        FMAP_IventCloseDoor(args[0]);
+        break;
+    case 0x26: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("START_SCENEEVENT: %d\n", args[0]);
+        EVPF_PachiStop();
+        EvtScene_Init(args[0]);
+        EVTM_START_TASK(slot, task, func_0055F588);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x26;
+        work->slot = slot;
+        break;
+    }
+    case 0x27:
+        func_00560028("DISP_MAP_NAME:\n");
+        MMSF_MapNameStart();
+        break;
+    case 0x28:
+        func_00560028("LOAD_MAPEFFECT:%d\n", args[0]);
+        MEFFECT_SozaiRegist(args[0]);
+        break;
+    case 0x29: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("LOADWAIT_MAPEFFECT:\n");
+        if (MEFFECT_SozaiGetStat(-1) == 0) {
+            EVTM_START_TASK(slot, task, func_0055F408);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = cmd;
+            work->slot = slot;
+        }
+        break;
+    }
+    case 0x2A:
+        func_00560028("START_MAPEFFECT:%d %d\n", args[0], args[1]);
+        D_00597138[args[1]] = ((s32 (*)(s32))MEFFECT_EffectStart)(args[0]);
+        break;
+    case 0x4A: {
+        u8 *p;
+
+        func_00560028("SET_MAPEFFECTWORK: %d %d %d %d\n", args[0], args[1], args[2], args[3]);
+        p = (u8 *)MEFFECT_EffectGetWork(D_00597138[args[0]]) + args[1];
+        if (args[2] == 1) {
+            *p = args[3];
+        } else if (args[2] == 2) {
+            *(u16 *)p = args[3];
+        } else if (args[2] == 4) {
+            *(s32 *)p = args[3];
+        }
+        break;
+    }
+    case 0x2B: {
+        Task *task;
+        EvfTaskWork *work;
+
+        func_00560028("STOP_MAPEFFECT:%d\n", args[0]);
+        MEFFECT_EffectGetWork(D_00597138[args[0]])->unk0 = 0xFE;
+        task = SYS_RgstTask(func_0055F480, 0x20, 0xFF);
+        work = (EvfTaskWork *)task->state;
+        work->unk0 = cmd;
+        work->slot = i;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x4B: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("CHECK_MAPEFFECT_STOP : %d \n", args[0]);
+        if (D_00597138[args[0]] != -1) {
+            EVTM_START_TASK(slot, task, func_0055F510);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = cmd;
+            work->slot = slot;
+            work->unk8 = args[0];
+        }
+        break;
+    }
+    case 0x2C:
+        func_00560028("DEL_MAPEFFECT:%d\n", args[0]);
+        MEFFECT_SozaiDel(args[0]);
+        break;
+    case 0x2D: {
+        FmapIventInfo ivent;
+        s32 ret;
+
+        func_00560028("CHENGE_AREA1:");
+        if ((ret = FMAP_IventChk(&ivent)) == 1) {
+            EVTM_SYS->mapNo = ivent.mapNo;
+            EVTM_SYS->unk25B0 = 2;
+            EVTM_SYS->unk2870 = EVTM_SYS->unk2874 = ivent.unk8;
+            EVTM_SYS->pos[0] = ivent.pos[0];
+            EVTM_SYS->pos[1] = ivent.pos[1];
+            EVTM_SYS->pos[2] = ivent.pos[2];
+            EVTM_SYS->rot[0] = ivent.rot[0];
+            EVTM_SYS->rot[1] = ivent.rot[1];
+            EVTM_SYS->rot[2] = ivent.rot[2];
+            EVTM_SYS->unk25AF = 1;
+            func_00560028("%d %d \n", ivent.mapNo, ivent.unk8);
+        }
+        break;
+    }
+    case 0x2E:
+        func_00560028("CHENGE_AREA2: %d %d %d\n", args[0], args[1], args[2]);
+        EVTM_SYS->mapNo = args[0];
+        if (args[2] == 0) {
+            EVTM_SYS->unk25B0 = 3;
+        } else {
+            EVTM_SYS->unk25B0 = 2;
+        }
+        EVTM_SYS->unk2870 = args[1];
+        if ((u16)(EVTM_SYS->unk2870 - 0xAF0) < 0x3C4) {
+            EVTM_SYS->unk2874 = EVTM_SYS->unk2870;
+        }
+        EVTM_SYS->unk25AF = 1;
+        break;
+    case 0x2F: {
+        FmapEncountTeam team;
+
+        s32 j;
+
+        func_00560028("START_BATTLE: %d\n", args[0]);
+        FMAP_EncountTeam(args[0], &team);
+        if (args[1] == -1) {
+            EVTM_BATTLE->tikei = FMAP_GetPlayerTikei();
+        } else {
+            EVTM_BATTLE->tikei = args[1];
+        }
+        EVTM_BATTLE->unk3 = 1;
+        for (j = 0; j < 5; j++) {
+            EVTM_BATTLE->enemy[j] = team.unk2[j];
+        }
+        EVTM_BATTLE->unkE = 1;
+        EVTM_SYS->unk25AF = 1;
+        EVTM_SYS->unk25B0 = 4;
+        break;
+    }
+    case 0x49: {
+        FmapEncountTeam team;
+
+        s32 j;
+        u32 k;
+
+        func_00560028("START_BATTLE2: %d %d\n", args[0], args[1]);
+        for (k = 0; k < 0x144; k++) {
+            if (D_005A0FB8[k].id == args[0]) {
+                break;
+            }
+        }
+        if (k < 0x144) {
+            FMAP_EncountTeam(D_005A0FB8[k].team, &team);
+            if (args[1] == -1) {
+                EVTM_BATTLE->tikei = FMAP_GetPlayerTikei();
+            } else {
+                EVTM_BATTLE->tikei = args[1];
+            }
+            EVTM_BATTLE->unk3 = 1;
+            for (j = 0; j < 5; j++) {
+                EVTM_BATTLE->enemy[j] = team.unk2[j];
+            }
+            EVTM_BATTLE->unkE = 1;
+            EVTM_SYS->unk25AF = 1;
+            EVTM_SYS->unk25B0 = 4;
+        }
+        break;
+    }
+    case 0x30:
+        func_00560028("ENDING:\n");
+        EVTM_SYS->unk25AF = 1;
+        EVTM_SYS->unk25B0 = 1;
+        break;
+    case 0x79:
+        func_00560028("STAFFROLL\n");
+        EVTM_SYS->unk25AF = 1;
+        EVTM_SYS->unk25B0 = 6;
+        break;
+    case 0x31:
+        func_00560028("DISPOFF_MAP:\n");
+        FMAP_TaskDispOff();
+        ESEF_LFilterSetDispChunk(0);
+        break;
+    case 0x32:
+        func_00560028("DISPON_MAP:\n");
+        FMAP_TaskDispOn();
+        ESEF_LFilterSetDispChunk(1);
+        break;
+    case 0x33: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("DISPON_ENEMYTARGET: %d\n", args[0]);
+        EVTM_SYS->enemyTarget[args[0]] = 1;
+        if (FMAP_getNpcData(-1, -1, (s16)args[0]) != NULL && FMAP_getTargetColor(args[0]) != 0
+            && MEFFECT_SozaiGetStat(3) == 0 && D_00597150 == 0) {
+            D_00597150 = 1;
+            EVTM_START_TASK(slot, task, func_0055FF10);
+            work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+            work->unk0 = cmd;
+            work->slot = slot;
+        }
+        break;
+    }
+    case 0x34:
+        func_00560028("DISPOFF_ENEMYTARGET: %d\n", args[0]);
+        EVTM_SYS->enemyTarget[args[0]] = 0;
+        break;
+    case 0x61: {
+        s32 no;
+
+        func_00560028("GET_ENEMYTARGETFLAG: %d %d\n", args[0], args[1]);
+        no = args[0];
+        EvtSetHensu((u16)args[1], EVTM_SYS->enemyTarget[no]);
+        break;
+    }
+    case 0x62:
+        func_00560028("GET_ITEMNUM: %d %d\n", args[0], args[1]);
+        EvtSetHensu((u16)args[1], (s8)GLB_DATA->unk7B2[args[0]]);
+        break;
+    case 0x35:
+        func_00560028("START_SCREEN_EFFECT: %d\n", args[0]);
+        ESEF_ScreenEffectStart(args[0]);
+        break;
+    case 0x36:
+        func_00560028("STOP_SCREEN_EFFECT: %d\n", args[0]);
+        ESEF_ScreenEffectStop(args[0]);
+        break;
+    case 0x37: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("WAIT_SCREEN_EFFECT: %d\n", args[0]);
+        EVTM_START_TASK(slot, task, func_0055F600);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = 0x37;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x38:
+        func_00560028("STOP_EVENT_TRIGER:\n");
+        FMAP_DisebleKorijyon();
+        break;
+    case 0x39: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("ADD_MEMBER: %d %d %d %d %d\n", args[0], args[1], args[2], args[3], args[4]);
+        ((void (*)(s16, s8, s8, s8, s8))func_6984E0)(args[0], args[1], args[2], args[3], args[4]);
+        CHARFACE_LoadStart();
+        EVTM_START_TASK(slot, task, func_0055F670);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        break;
+    }
+    case 0x3A:
+        func_00560028("REMOVE_MEMBER: %d %d %d %d\n", args[0], args[1], args[2], args[3]);
+        func_6988C0(args[0], args[1], args[2], args[3]);
+        CHARFACE_DelTexture();
+        break;
+    case 0x76:
+        func_00560028("ADD_STOCKMEMBER: %d\n", args[0]);
+        GLB_DATA->unk1880[args[0]].unk76 |= 1;
+        break;
+    case 0x83:
+        func_00560028("DEL_STOCKMEMBER: %d\n", args[0]);
+        GLB_DATA->unk1880[args[0]].unk76 &= ~1;
+        break;
+    case 0x84:
+        func_00560028("SET_JOINPARTY: %d\n", args[0]);
+        EVTM_SYS->joinParty |= 1 << args[0];
+        break;
+    case 0x7B:
+        func_00560028("ADD_STOCKUNIT : %d %d\n", args[0], args[1]);
+        {
+        BmapUnitTemplate *tmpl = &D_00596DA8[args[0]];
+        BmapStockUnit *unit;
+        s32 no = func_694E28(-1, 9, tmpl->parts[0]);
+
+        if (no != -1) {
+            func_694CE0(tmpl->parts[0], 1);
+            unit = (BmapStockUnit *)GLB_DATA->unkBD8[no].name;
+            if (tmpl->parts[1] != 0xFFFF) {
+                func_694CE0(tmpl->parts[1], 1);
+                func_694E28(no, 4, tmpl->parts[1]);
+            }
+            if (tmpl->parts[2] != 0xFFFF) {
+                func_694CE0(tmpl->parts[2], 1);
+                func_694E28(no, 5, tmpl->parts[2]);
+            }
+            if (tmpl->parts[3] != 0xFFFF) {
+                func_694CE0(tmpl->parts[3], 1);
+                func_694E28(no, 6, tmpl->parts[3]);
+            }
+            if (tmpl->parts[4] != 0xFFFF) {
+                func_694CE0(tmpl->parts[4], 1);
+                func_694E28(no, 7, tmpl->parts[4]);
+            }
+            if (tmpl->parts[5] != 0xFFFF) {
+                func_694CE0(tmpl->parts[5], 1);
+                func_694E28(no, 8, tmpl->parts[5]);
+            }
+            for (i = 0; i < 4; i++) {
+                if (tmpl->weapons[i] != 0xFFFF) {
+                    func_694CE0(tmpl->weapons[i], 1);
+                    func_694E28(no, i, tmpl->weapons[i]);
+                }
+            }
+            for (i = 0; i < 6; i++) {
+                if (tmpl->sobi[i] != 0xFFFF && GLB_CheckItemAdd(tmpl->sobi[i]) != 0) {
+                    func_694CE0(tmpl->sobi[i], 1);
+                }
+            }
+            strcpy(unit->name, tmpl->name);
+            for (i = 0; i < 3; i++) {
+                unit->unk12[i] = tmpl->unk12[i];
+            }
+            func_699490(no);
+            unit->partCol[0] = tmpl->partCol[0];
+            unit->partCol[1] = tmpl->partCol[1];
+            unit->partCol[2] = tmpl->partCol[2];
+            unit->partCol[3] = tmpl->partCol[3];
+            unit->partCol[4] = tmpl->partCol[4];
+            unit->partCol[5] = tmpl->partCol[5];
+            for (i = 0; i < 2; i++) {
+                unit->weaponCol[i] = tmpl->weaponCol[i];
+            }
+            unit->subCol[0] = tmpl->subCol[0];
+            unit->subCol[1] = tmpl->subCol[1];
+            unit->subCol[2] = tmpl->subCol[2];
+            for (i = 0; i < 2; i++) {
+                unit->unk40[i] |= tmpl->unk44[i];
+            }
+            EvtSetHensu((u16)args[1], no);
+        }
+        break;
+    }
+    case 0x3B: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("GET_ITEM: %d %d %d\n", args[0], args[1], args[2]);
+        EVTM_START_TASK(slot, task, func_0055F008);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = -1;
+        work->unkC = args[0];
+        work->unk10 = args[1];
+        work->unk14 = args[2];
+        work->unk1C = -1;
+        work->unk18 = 0;
+        break;
+    }
+    case 0x3C:
+        func_00560028("DEL_ITEM: %d %d %d\n", args[0], args[1], args[2]);
+        switch (args[0]) {
+        case 4:
+            break;
+        case 5: {
+            s32 money = GLB_DATA->unk0 - args[1];
+
+            if (money < 0) {
+                GLB_DATA->unk0 = 0;
+            } else {
+                GLB_DATA->unk0 = money;
+            }
+            break;
+        }
+        default:
+            func_694CE0((u16)args[1], -args[2]);
+            break;
+        }
+        break;
+    case 0x64: {
+        BmapStockUnit *unit;
+        BmapCharaUnit *chara;
+        s32 no;
+
+        func_00560028("ADD_CHARAUNIT: %d\n", args[0]);
+        chara = (BmapCharaUnit *)&GLB_DATA->unk1DA8[args[0]];
+        no = func_694E28(-1, 9, chara->parts[0]);
+        if (no != -1) {
+            func_694CE0(chara->parts[0], 1);
+            unit = (BmapStockUnit *)GLB_DATA->unkBD8[no].name;
+            if (chara->parts[1] != 0xFFFF) {
+                func_694CE0(chara->parts[1], 1);
+                func_694E28(no, 4, chara->parts[1]);
+            }
+            if (chara->parts[2] != 0xFFFF) {
+                func_694CE0(chara->parts[2], 1);
+                func_694E28(no, 5, chara->parts[2]);
+            }
+            if (chara->parts[3] != 0xFFFF) {
+                func_694CE0(chara->parts[3], 1);
+                func_694E28(no, 6, chara->parts[3]);
+            }
+            if (chara->parts[4] != 0xFFFF) {
+                func_694CE0(chara->parts[4], 1);
+                func_694E28(no, 7, chara->parts[4]);
+            }
+            if (chara->parts[5] != 0xFFFF) {
+                func_694CE0(chara->parts[5], 1);
+                func_694E28(no, 8, chara->parts[5]);
+            }
+            for (i = 0; i < 4; i++) {
+                if (chara->weapons[i] != 0xFFFF) {
+                    func_694CE0(chara->weapons[i], 1);
+                    func_694E28(no, i, chara->weapons[i]);
+                }
+            }
+            for (i = 0; i < 6; i++) {
+                if (chara->sobi[i].type != 0xFFFF && GLB_CheckItemAdd(chara->sobi[i].part) != 0) {
+                    func_694CE0(chara->sobi[i].part, 1);
+                }
+            }
+            strcpy(unit->name, chara->name);
+            for (i = 0; i < 3; i++) {
+                unit->unk12[i] = chara->unk12[i];
+            }
+            func_699490(no);
+            unit->partCol[0] = chara->partCol[0];
+            unit->partCol[1] = chara->partCol[1];
+            unit->partCol[2] = chara->partCol[2];
+            unit->partCol[3] = chara->partCol[3];
+            unit->partCol[4] = chara->partCol[4];
+            unit->partCol[5] = chara->partCol[5];
+            for (i = 0; i < 2; i++) {
+                unit->weaponCol[i] = chara->weaponCol[i];
+            }
+            unit->subCol[0] = chara->subCol[0];
+            unit->subCol[1] = chara->subCol[1];
+            unit->subCol[2] = chara->subCol[2];
+        }
+        break;
+    }
+    case 0x3D:
+        func_00560028("OFF_NPCSCRIPT:\n");
+        if (args[0] == -1) {
+            FMAP_MoveAutoOFF();
+        } else {
+            FMAP_setNpcMoveOFF(FMAP_getNpcData(-1, -1, (s16)args[0]));
+        }
+        break;
+    case 0x3E:
+        func_00560028("ON_NPCSCRIPT:\n");
+        if (args[0] == -1) {
+            FMAP_MoveAutoON();
+        } else {
+            FMAP_setNpcMoveAUTO(FMAP_getNpcData(-1, -1, (s16)args[0]));
+        }
+        break;
+    case 0x69:
+        func_00560028("PLAY_KIHONMOTION:%d\n", args[0]);
+        FMAP_playKihonMotionModel(args[0]);
+        break;
+    case 0x3F:
+        func_00560028("LIMIT_MAP_MOVE: %d %d\n", args[0], args[1]);
+        FMAP_worldMoveLimit(args[0], args[1]);
+        break;
+    case 0x40:
+        func_00560028("LIMIT_CANCEL_MAP_MOVE:\n");
+        FMAP_worldMoveLimitCancel();
+        break;
+    case 0x43:
+        func_00560028("OPEN_SHOP:\n");
+        EVTM_SYS->unk25AF = 1;
+        EVTM_SYS->unk25B0 = 5;
+        break;
+    case 0x48: {
+        u8 *camera;
+
+        func_00560028("SET_CLEARCOLOR: %d %d %d\n", args[0], args[1], args[2]);
+        camera = B3D_GetCamera(3);
+        camera[0x4C] = args[0];
+        camera[0x4D] = args[1];
+        camera[0x4E] = args[2];
+        FMAP_CameraClearColor(args[0], args[1], args[2]);
+        break;
+    }
+    case 0x4E:
+        func_00560028("SET_MESSAGETRIGGER_ON:\n");
+        EVMF_SetTrigger(0, 0);
+        D_0059714C = args[0];
+        break;
+    case 0x4F:
+        func_00560028("SLEEP %d:\n", args[0]);
+        EVTHI_SetSleepCnt(args[0]);
+        break;
+    case 0x50: {
+        u8 member;
+
+        func_00560028("GET_PARTYMEMBER %d %d\n", args[0], args[1]);
+        member = GLB_DATA->unkB89[args[1]];
+        if (member != 0xFF) {
+            EvtSetHensu((u16)args[0], GLB_DATA->unkB90[member].unk0);
+        } else {
+            EvtSetHensu((u16)args[0], 0xFF);
+        }
+        break;
+    }
+    case 0x51:
+        func_00560028("SET_EYELIGHT %d %d\n", args[0], args[1]);
+        FMAP_setEyeLightModel(args[0], args[1]);
+        break;
+    case 0x52:
+        func_00560028("SET_GUIDEMAP_ICON %d %d %d\n", args[0], args[1], args[2]);
+        if (args[1] != 0) {
+            if (args[0] != 0) {
+                EVTM_SYS->guideIcon |= 1 << args[2];
+            } else {
+                EVTM_SYS->guideIcon &= ~(1 << args[2]);
+            }
+        } else {
+            if (args[0] != 0) {
+                EVTM_SYS->gmapTown |= 1 << args[2];
+            } else {
+                EVTM_SYS->gmapTown &= ~(1 << args[2]);
+            }
+        }
+        break;
+    case 0x81:
+        func_00560028("SET_VISIT_TOWN %d %d\n", args[0], args[1]);
+        if (args[0] != 0) {
+            EVTM_SYS->visitTown |= 1 << args[1];
+        } else {
+            EVTM_SYS->visitTown &= ~(1 << args[1]);
+        }
+        break;
+    case 0x6A:
+        func_00560028("CLEAR_VISITTOWN\n");
+        EVTM_SYS->visitTown = 0;
+        break;
+    case 0x6B:
+        func_00560028("COPY_GMAP_TOWN\n");
+        EVTM_SYS->visitTown = EVTM_SYS->gmapTown;
+        break;
+    case 0x53: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("PLAY_NECKMOTION %d %d\n", args[0], args[1]);
+        FMAP_playNeckModel(args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_0055EA68);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x54: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("GETON_SHIP %d\n");
+        FMAP_IventSetToujyo(args[0]);
+        EVTM_START_TASK(slot, task, func_0055F6E0);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x55: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("TAKEOFF_SHIP\n");
+        FMAP_IventSetRiriku(args[0]);
+        EVTM_START_TASK(slot, task, func_0055F758);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x56: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("LANDING_SHIP %d\n", args[0]);
+        FMAP_IventSetTyakuriku(args[0]);
+        EVTM_START_TASK(slot, task, func_0055F7D0);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x57: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("GETOFF_SHIP %d\n", args[0]);
+        FMAP_IventSetOriru(args[0]);
+        EVTM_START_TASK(slot, task, func_0055F848);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x58: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("LAUNCH_SHIP %d\n", args[0]);
+        FMAP_IventSetUtyuido(args[0]);
+        EVTM_START_TASK(slot, task, func_0055F8C0);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        break;
+    }
+    case 0x59:
+        func_00560028("SET_SHIPTYPE %d %d\n");
+        if (args[0] == -1) {
+            if (args[1] != 0) {
+                GLB_DATA->unkB8F |= 0x80;
+            } else {
+                GLB_DATA->unkB8F &= 0x7F;
+            }
+        } else {
+            GLB_DATA->unkB8F = (args[1] > 0) ? (args[0] | 0x80) : args[0];
+        }
+        break;
+    case 0x5A: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("MOVE_SHIP1 %d %d\n", args[0], args[1]);
+        FMAP_setFlyModel(args[0], args[1]);
+        EVTM_START_TASK(slot, task, func_0055E918);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = args[1];
+        break;
+    }
+    case 0x5B: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("MOVE_SHIP2 %d %d %d \n", args[0], args[1], args[2]);
+        FMAP_setFlyModel4(args[0], args[1], args[2]);
+        EVTM_START_TASK(slot, task, func_0055E918);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        work->unk8 = args[0];
+        work->unkC = args[1];
+        break;
+    }
+    case 0x72:
+        func_00560028("MOVE_SHIP1_N %d %d\n", args[0], args[1]);
+        FMAP_setFlyModel(args[0], args[1]);
+        break;
+    case 0x73:
+        func_00560028("MOVE_SHIP2_N\n");
+        FMAP_setFlyModel4(args[0], args[1], args[2]);
+        break;
+    case 0x5C:
+        func_00560028("LOCATE_SHIP\n");
+        EVTM_SYS->shipX = args[0];
+        EVTM_SYS->shipZ = args[1];
+        break;
+    case 0x5D:
+        func_00560028("HEALING_PTMEMBER\n");
+        TownNaibu_ShukuhakuShuri(0);
+        break;
+    case 0x5E:
+        func_00560028("SET_TIMEOUTEVENT\n");
+        FMAP_worldTimeLimit(args[0]);
+        break;
+    case 0x5F:
+        func_00560028("DEL_TIMEOUTEVENT\n");
+        FMAP_worldTimeLimitCancel();
+        break;
+    case 0x66: {
+        BmapStockUnit *unit;
+        BmapCharaUnit *chara;
+        BmapUnitTemplate *tmpl;
+        s32 found;
+        s32 no;
+
+        found = 0;
+        i = 0;
+        func_00560028("CHARAUNIT_OVERWRITE %d %d %d\n", args[0], args[1]);
+        for (; i < 6; i++) {
+            no = GLB_DATA->unkB89[i];
+            if (no != 0xFF && GLB_DATA->unkB90[no].unk0 == args[0]) {
+                found = 1;
+                break;
+            }
+        }
+        if (found) {
+            chara = (BmapCharaUnit *)&GLB_DATA->unk1DA8[args[0]];
+            no = func_694E28(-1, 9, chara->parts[0]);
+            if (no != -1) {
+                unit = (BmapStockUnit *)GLB_DATA->unkBD8[no].name;
+                if (chara->parts[1] != 0xFFFF) {
+                    func_694E28(no, 4, chara->parts[1]);
+                }
+                if (chara->parts[2] != 0xFFFF) {
+                    func_694E28(no, 5, chara->parts[2]);
+                }
+                if (chara->parts[3] != 0xFFFF) {
+                    func_694E28(no, 6, chara->parts[3]);
+                }
+                if (chara->parts[4] != 0xFFFF) {
+                    func_694E28(no, 7, chara->parts[4]);
+                }
+                if (chara->parts[5] != 0xFFFF) {
+                    func_694E28(no, 8, chara->parts[5]);
+                }
+                for (i = 0; i < 4; i++) {
+                    if (chara->weapons[i] != 0xFFFF) {
+                        func_694E28(no, i, chara->weapons[i]);
+                    }
+                }
+                strcpy(unit->name, chara->name);
+                for (i = 0; i < 3; i++) {
+                    unit->unk12[i] = chara->unk12[i];
+                    chara->unk12[i] = 0;
+                }
+                func_699490(no);
+                unit->partCol[0] = chara->partCol[0];
+                unit->partCol[1] = chara->partCol[1];
+                unit->partCol[2] = chara->partCol[2];
+                unit->partCol[3] = chara->partCol[3];
+                unit->partCol[4] = chara->partCol[4];
+                unit->partCol[5] = chara->partCol[5];
+                for (i = 0; i < 2; i++) {
+                    unit->weaponCol[i] = chara->weaponCol[i];
+                }
+                unit->subCol[0] = chara->subCol[0];
+                unit->subCol[1] = chara->subCol[1];
+                unit->subCol[2] = chara->subCol[2];
+            }
+        }
+        func_0055F938(args[0], args[1]);
+        if (found) {
+            tmpl = &D_00596DA8[args[1]];
+            func_694CE0(tmpl->parts[0], 1);
+            if (tmpl->parts[1] != 0xFFFF) {
+                func_694CE0(tmpl->parts[1], 1);
+            }
+            if (tmpl->parts[2] != 0xFFFF) {
+                func_694CE0(tmpl->parts[2], 1);
+            }
+            if (tmpl->parts[3] != 0xFFFF) {
+                func_694CE0(tmpl->parts[3], 1);
+            }
+            if (tmpl->parts[4] != 0xFFFF) {
+                func_694CE0(tmpl->parts[4], 1);
+            }
+            if (tmpl->parts[5] != 0xFFFF) {
+                func_694CE0(tmpl->parts[5], 1);
+            }
+            for (i = 0; i < 4; i++) {
+                if (tmpl->weapons[i] != 0xFFFF) {
+                    func_694CE0(tmpl->weapons[i], 1);
+                }
+            }
+            for (i = 0; i < 6; i++) {
+                if (tmpl->sobi[i] != 0xFFFF && GLB_CheckItemAdd(tmpl->sobi[i]) != 0) {
+                    func_694CE0(tmpl->sobi[i], 1);
+                }
+            }
+        }
+        break;
+    }
+    case 0x6C: {
+        GlbRec1DA8 *src;
+        GlbRec1DA8 *dst;
+
+        func_00560028("CHARAUNIT_COPY %d %d\n", args[0], args[1]);
+        src = &GLB_DATA->unk1DA8[args[0]];
+        dst = &GLB_DATA->unk1DA8[args[1]];
+        *dst = *src;
+        break;
+    }
+    case 0x67: {
+        u32 k;
+        u8 member;
+        u8 top;
+
+        func_00560028("CHANGE_TAIRETSUTOP %d\n", args[0]);
+        member = GLB_DATA->unkB89[0];
+        if (GLB_DATA->unkB90[member].unk0 != args[0]) {
+            k = 1;
+            do {
+                member = GLB_DATA->unkB89[k];
+                if (GLB_DATA->unkB90[member].unk0 == args[0]) {
+                    top = GLB_DATA->unkB89[0];
+                    GLB_DATA->unkB89[0] = member;
+                    GLB_DATA->unkB89[k] = top;
+                    break;
+                }
+                k++;
+            } while (k < 6);
+        }
+        break;
+    }
+    case 0x6D:
+        func_00560028("GET_STOCKUNIT_BODYNO %d %d\n", args[0], args[1]);
+        EvtSetHensu((u16)args[1], GLB_DATA->unkBD8[args[0] - 0x41A].unk20[0]);
+        break;
+    case 0x6E: {
+        u32 k;
+        u8 member;
+
+        func_00560028("CHECK_PTMEMBER %d %d\n", args[0], args[1]);
+        EvtSetHensu((u16)args[1], 0);
+        for (k = 0; k < 6; k++) {
+            member = GLB_DATA->unkB89[k];
+            if (member != 0xFF && GLB_DATA->unkB90[member].unk0 == args[0]) {
+                EvtSetHensu((u16)args[1], 1);
+                break;
+            }
+        }
+        break;
+    }
+    case 0x71: {
+        FmapPlayerWork *player;
+
+        func_00560028("GET_PLAYERPOS %d %d %d\n", args[0], args[1], args[3]);
+        player = FMAP_PlayerWorkGet();
+        EvtSetHensu((u16)args[0], (s16)player->pos[0]);
+        EvtSetHensu((u16)args[1], (s16)player->pos[1]);
+        EvtSetHensu((u16)args[2], (s16)player->pos[2]);
+        break;
+    }
+    case 0x77: {
+        s32 count;
+        u8 member;
+        u8 chara;
+
+        count = 0;
+        i = 0;
+        func_00560028("GET_CHENGEKANO_MEMBER\n");
+        for (; i < 6; i++) {
+            member = GLB_DATA->unkB89[i];
+            if (member == 0xFF) {
+                break;
+            }
+            chara = GLB_DATA->unkB90[member].unk0;
+            if (GLB_DATA->unk1880[chara].unk76 & 1) {
+                EvtSetHairetsu(0x5D, count++, chara);
+            }
+        }
+        EvtSetHensu(0x1D, count);
+        break;
+    }
+    case 0x78: {
+        s32 count;
+        u32 k;
+        u8 member;
+
+        count = 0;
+        k = 0;
+        func_00560028("GET_PTMEMBER\n");
+        for (; k < 6; k++) {
+            member = GLB_DATA->unkB89[k];
+            if (member == 0xFF) {
+                break;
+            }
+            EvtSetHairetsu(0x5D, count++, GLB_DATA->unkB90[member].unk0);
+        }
+        EvtSetHensu(0x1D, count);
+        break;
+    }
+    case 0x7A:
+        func_00560028("GET_CHARATYPE %d %d\n", args[0], args[1]);
+        EvtSetHensu((u16)args[1], GLB_DATA->unk1880[args[0]].unkF);
+        break;
+    case 0x7F:
+        func_00560028("MAKE_LFILETER %d \n", args[0]);
+        ESEF_LFilterMakeForEventBtl(args[0]);
+        break;
+    case 0x82: {
+        Task *task;
+        EvfTaskWork *work;
+        s32 slot;
+
+        func_00560028("MS_RELOAD \n");
+        FMAP_MsReload();
+        EVTM_START_TASK(slot, task, func_0055FF88);
+        work = (EvfTaskWork *)((Task *)gEvtFuncInfo[slot].unk0)->state;
+        work->unk0 = cmd;
+        work->slot = slot;
+        break;
+    }
+    case 0x85: {
+        s16 fmapNo;
+        s16 areaNo;
+
+        func_00560028("GMAP_SET_FLAG %d \n", args[0]);
+        FMAP_getMapAreaNo(args[0], &fmapNo, &areaNo, NULL);
+        fmapNo--;
+        areaNo--;
+        EVTM_SYS->guideIcon |= 1 << fmapNo;
+        EVTM_SYS->gmapFlag[fmapNo][areaNo / 32] |= 1 << areaNo;
+        break;
+    }
+    case 0x86: {
+        s32 complete;
+        s32 k;
+
+        complete = 1;
+        func_00560028("MSZUKAN_IS_COMPLETE %d \n", args[0]);
+        for (k = 0; k < 0x100; k++) {
+            if (EvtGetHairetsu(0x67, k) == 0) {
+                complete = 0;
+                break;
+            }
+        }
+        if (complete) {
+            for (k = 0; k < 0xE; k++) {
+                if (EvtGetHairetsu(0x68, k) == 0) {
+                    complete = 0;
+                    break;
+                }
+            }
+        }
+        EvtSetHensu((u16)args[0], complete);
+        break;
+    }
+    default:
+        func_00560028("funcNo %d\n", cmd);
+        break;
+    }
+}
 
 /* from ovl/bmap/work/n104/func_0055E880.c */
 /* Event task: waits until map objects, ADX data and effect materials are loaded, then resets the pachi effect and ends. */
@@ -28453,7 +31998,7 @@ void func_0055F008(Task *task)
         }
         if (work->unkC == 0) {
             if (work->unk1C != -1) {
-                ((void (*)(s32, s32))EVMF_SetInsVal)(work->unk14, 1);
+                EVMF_SetInsVal(work->unk14, 1);
             }
             func_694CE0((u16)work->unk10, work->unk14);
         } else if (work->unkC == 1) {
@@ -28499,7 +32044,7 @@ void func_0055F008(Task *task)
             }
         }
         if (work->unk1C != -1) {
-            ((void (*)(s32, s32))EVMF_SetInsVal)(work->unk10, 0);
+            EVMF_SetInsVal(work->unk10, 0);
             SNDDRV_StartSound(0x10B);
             work->unk18 = 1;
         } else {
@@ -28825,7 +32370,32 @@ void func_00560028(const char *fmt, ...)
 {
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", EVMF_InitMsg);
+/* from ovl/bmap/work/fixb3/EVMF_InitMsg.c */
+/* Starts loading event message file msgNo (if any) and resets the message system and window state; 0 if the read could not be queued. */
+s32 EVMF_InitMsg(s32 msgNo)
+{
+    s32 i;
+    u32 j;
+
+    D_00597158[0] = msgNo;
+    D_00597160[1] = -1;
+    D_00597160[0] = -1;
+    if (msgNo >= 0) {
+        D_00597160[0] = _DISC_RegistReadFile(msgNo, 4, (u32)D_0063EE48);
+        if (D_00597160[0] < 0) {
+            return 0;
+        }
+    }
+    MSF_Init();
+    D_0063EE2C = 0;
+    for (i = 0; i < 1; i++) {
+        D_0063EE30[i] = D_0063EE38[i] = 0;
+    }
+    for (j = 0; j < 8; j++) {
+        D_00649248[j] = 0;
+    }
+    return 1;
+}
 
 /* from ovl/bmap/work/recovered/EVMF_InitNpcMsg.c */
 s32 EVMF_InitNpcMsg(s32 msgNo)
@@ -29108,9 +32678,9 @@ s32 EVMF_GetInsVal(u32 idx)
 }
 
 /* from ovl/bmap/work/recovered/EVMF_SetPriority.c */
-void EVMF_SetPriority(s32 priority)
+s32 EVMF_SetPriority(s32 priority)
 {
-    MSF_MsgSetPriority(D_0063EE2C, priority);
+    return MSF_MsgSetPriority(D_0063EE2C, priority);
 }
 
 /* from ovl/bmap/work/recovered/EVMF_SetPageCursor.c */

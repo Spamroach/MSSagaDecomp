@@ -1,0 +1,4 @@
+MSDispWindow_Open 0x00572B50 1432 fix ovl/bmap/work/q0162/MSDispWindow_Open.c
+func_00573E98 0x00573E98 760 fix ovl/bmap/work/port/func_00573E98.c
+MSF_MsgGetLetterNum 0x00575788 504 fix ovl/bmap/work/port/MSF_MsgGetLetterNum.c
+func_00575980 0x00575980 208 fix ovl/bmap/work/port/func_00575980.c

@@ -1,0 +1,2 @@
+func_0052EA70 0x0052EA70 1708 fix ovl/bmap/work/q0140/func_0052EA70.c
+func_0052F200 0x0052F200 1272 fix ovl/bmap/work/q0140/func_0052F200.c

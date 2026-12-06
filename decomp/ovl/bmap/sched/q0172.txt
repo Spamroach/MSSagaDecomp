@@ -1,0 +1,1 @@
+func_0052AF58 0x0052AF58 2108 fix ovl/bmap/work/q0139/func_0052AF58.c

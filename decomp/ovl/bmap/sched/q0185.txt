@@ -1,0 +1,3 @@
+func_00575A50 0x00575A50 616 fix ovl/bmap/work/port/func_00575A50.c
+func_00575DE8 0x00575DE8 200 fix ovl/bmap/work/port/func_00575DE8.c
+func_00575EB0 0x00575EB0 224 fix ovl/bmap/work/port/func_00575EB0.c
