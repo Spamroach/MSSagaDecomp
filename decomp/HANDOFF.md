@@ -5,23 +5,25 @@ The owner of the module acts on them and deletes the entry when done.
 
 ## fmap and tmap (Codex, 2026-12-06)
 
-Codex holds both claims. The full cycle verified 1,025 of 1,034 fmap functions and
-1,237 of 1,243 tmap functions. The 517 new matches include 359 game routines and
-158 runtime and VU0 functions. The VU0 sources share `sdk/vu0.inc` with bmap.
+Codex holds both claims. The latest eight matches include four fmap shop routines,
+the tmap big map and upgrade menu, and a model task in each overlay. All three
+map overlays use the same model ID check in `include/map_ms_id.h`. Its existing
+EE-specific constraint is guarded by `__mips__`. PC builds use the ordinary C test.
 
-**fmap (9 left)**
+The remaining ten map routines fall into four groups. Each draft compiles to the
+retail size. The last column counts differing 32-bit words per function.
 
-`func_00516F50`, `EvtScene_Init`, `func_0054E168`, `ENCRADAR_Open`, `func_0055D050`, `func_00561230`, `func_005618F0`, `func_00562028`, `func_00565A80`.
+| Routine | bmap | fmap | tmap | Differing words |
+|---|---|---|---|---:|
+| Event scene initialization | Matched | `EvtScene_Init` | `EvtScene_Init` | 2 / 896 |
+| Encounter radar | `ENCRADAR_Open` | `ENCRADAR_Open` | Absent | 7 / 144 |
+| Event item lookup | `func_00553D18` | `func_0054E168` | `func_0053F888` | 14 / 96 |
+| Map effect loading | `func_00563BD8` | `func_0055D050` | `func_0054EB78` | 75 / 227 |
 
-**tmap (6 left)**
-
-`func_00516B80`, `EvtScene_Init`, `func_0053E830`, `func_0053F888`, `func_0054EB78`, `func_0056DED0`.
-
-Both `EvtScene_Init` drafts differ in two of 896 words. The fmap draft swaps
-two byte stores. The tmap draft changes the order of the address loads.
-Checked drafts and comparisons are in `decomp/build/maps-20261206/<module>/`
-on the shared workstation. The full module comparison also checks data tables.
-For example, the tmap decoder table at 0x0059F7C0 needs the four tmap decoders.
+The fmap scene draft swaps two byte stores. The tmap draft changes the order
+of address loads. Local drafts and comparisons are in
+`decomp/build/maps-20261206/<module>/` for fmap and tmap. The four decoder
+pointers at 0x0059F7C0 in tmap were also checked against retail.
 
 ## bmap follow-up (Codex, 2026-12-06)
 

@@ -1,6 +1,6 @@
 # MS Saga decompilation progress
 
-Last cycle: 2026-12-06 14:33 (written by `tools/cycle.py`). Counts include each module's libgcc/SDK objects. "Non-matching C" are functions kept as readable C that does not match byte for byte (`config/nonmatching.txt`, `tools/accept.py`); they are not in the matching counts.
+Last cycle: 2026-12-06 14:42 (written by `tools/cycle.py`). Counts include each module's libgcc/SDK objects. "Non-matching C" are functions kept as readable C that does not match byte for byte (`config/nonmatching.txt`, `tools/accept.py`); they are not in the matching counts.
 
 | Module | Verified | Matching functions | Non-matching C | Code bytes | Done |
 |---|---|---|---|---|---|
@@ -11,6 +11,6 @@ Last cycle: 2026-12-06 14:33 (written by `tools/cycle.py`). Counts include each 
 | sub | OK | 585 / 585 | 0 | 188144 / 188144 | 100.0% |
 | sento | OK | 895 / 896 | 1 | 492088 / 494152 | 99.6% |
 | bmap | OK | 1213 / 1216 | 0 | 453720 / 455592 | 99.6% |
-| fmap | OK | 1025 / 1034 | 0 | 383052 / 394540 | 97.1% |
-| tmap | OK | 1237 / 1243 | 0 | 432128 / 443904 | 97.3% |
-| **total** | OK | 6122 / 6154 | 2 | 2302792 / 2331816 | 98.8% |
+| fmap | OK | 1030 / 1034 | 0 | 389072 / 394528 | 98.6% |
+| tmap | OK | 1240 / 1243 | 0 | 439016 / 443896 | 98.9% |
+| **total** | OK | 6130 / 6154 | 2 | 2315700 / 2331796 | 99.3% |
