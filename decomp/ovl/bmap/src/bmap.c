@@ -32461,7 +32461,39 @@ s32 EVMF_IsUseMsg(void)
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", EVMF_ResetMsg);
+/* from ovl/bmap/work/recovered/EVMF_ResetMsg.c */
+s32 EVMF_ResetMsg(s32 msgNo, s32 isNpc)
+{
+    u8 *file;
+    s16 state;
+
+    if (isNpc) {
+        file = D_00642E48;
+    } else {
+        file = D_0063EE48;
+    }
+    state = D_0063EE30[D_0063EE2C];
+    switch (state) {
+    case 0:
+        if (msgNo < 0) {
+            return 0;
+        }
+        MSF_MsgAdd(D_0063EE2C, func_00561C70((MrgArchive *)file, 0), 0);
+        D_0063EE28 = _DISC_RegistReadFile(msgNo, 4, (u32)file);
+        if (D_0063EE28 >= 0) {
+            D_0063EE30[D_0063EE2C]++;
+        }
+        break;
+    case 1:
+        if (DISC_ReadEndChk(D_0063EE28) != state) {
+            return 1;
+        }
+        MSF_MsgAdd(D_0063EE2C, func_00561C70((MrgArchive *)file, 0), 1);
+        D_0063EE30[D_0063EE2C] = 0;
+        return 0;
+    }
+    return 1;
+}
 
 /* from ovl/bmap/work/recovered/EVMF_ExitMsg.c */
 s32 EVMF_ExitMsg(void)
@@ -41221,7 +41253,83 @@ s32 MSF_Remove2D(MsfFormElem *elem, s32 freeTexture)
     return B3D_UnLink2DDrawPrim(elem->sprite->id) == 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00573E98);
+/* Sets up a textured 2D quad prim at (x, y) of size w x h and fills a form element for it; returns 1 on success. */
+s32 func_00573E98(MsfFormElem *elem, s32 primId, s32 type, s32 texture, u16 w, u16 h, MsfColor *colors, MsfRect *rect, s16 x, s16 y, u8 unkE, u32 flags)
+{
+    MsfSprite *prim;
+    f32 fx;
+    f32 fy;
+    f32 fw;
+    f32 fh;
+    s32 i;
+
+    prim = (MsfSprite *)B3D_Get2DDrawPrim(primId);
+    if (prim == NULL) {
+        return 0;
+    }
+    prim->unkC = type;
+    prim->unk8 = 0x488D;
+    prim->unkD = 1;
+    prim->texture = texture;
+    prim->unkF = 3;
+    fx = x;
+    fy = y;
+    fw = w;
+    fh = h;
+    for (i = 0; i < 4; i++) {
+        prim->colors[i] = colors[i];
+    }
+    prim->unkE = unkE;
+    prim->u[0] = prim->u[3] = 0;
+    prim->u[1] = prim->u[2] = w;
+    prim->v[0] = prim->v[1] = 0;
+    prim->v[3] = prim->v[2] = h;
+    prim->x[0] = prim->x[3] = fx;
+    prim->y[0] = prim->y[1] = fy;
+    prim->x[1] = prim->x[2] = x + w;
+    prim->y[3] = prim->y[2] = y + h;
+    prim->z[0] = prim->z[1] = prim->z[2] = prim->z[3] = 65535.0f;
+    B3D_Link2DDrawPrim(primId);
+    memset(elem, 0, sizeof(MsfFormElem));
+    elem->x = fx;
+    elem->y = fy;
+    elem->unkC = fw;
+    elem->unk10 = fh;
+    elem->sprite = prim;
+    if (rect == NULL) {
+        elem->uv.w = w;
+        elem->uv.h = h;
+        elem->uv.v = 0;
+        elem->uv.u = 0;
+    } else {
+        elem->uv.u = rect->x;
+        elem->uv.v = rect->y;
+        elem->uv.w = rect->w;
+        elem->uv.h = rect->h;
+        elem->unkC = rect->w;
+        elem->unk10 = rect->h;
+        MSF_Update2D(elem, 0xA0000000);
+    }
+    elem->colors = prim->colors;
+    elem->attr |= flags;
+    if (flags & 0x8000) {
+        prim->unkF = 0;
+        prim->z[0] = prim->z[1] = prim->z[2] = prim->z[3] = 0.0f;
+    }
+    if (elem->attr & 0x6000) {
+        MSF_Update2D(elem, 0x40000000);
+    }
+    if (flags & 1) {
+        elem->sprite->unk8 ^= 1;
+    }
+    if (elem->attr & 0xC0000000) {
+        MSF_Update2D(elem, 0x04000000);
+    }
+    if (elem->attr & 0x20000000) {
+        elem->sprite->unkD = 3;
+    }
+    return 1;
+}
 
 /* from ovl/bmap/work/q0163/MSF_Init.c */
 /* Starts the message system: registers its task and marks both message contexts free. */
@@ -42040,11 +42148,178 @@ s32 MSF_MsgSetRegionFlag(s32 msg, u16 flag)
     return 1;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", MSF_MsgGetLetterNum);
+/* Counts the visible letters of the current text of message window `msg` (inserted strings included); -1 if unused. */
+s32 MSF_MsgGetLetterNum(s32 msg)
+{
+    MsfMsgContext *ctx;
+    u8 work[16];
+    s32 len;
+    u8 *str;
+    u8 *buf;
+    u8 *p;
+    s32 count;
+    s32 hidden = 0;
+    s32 insertNo = 0;
+    u32 c;
+    s32 n;
+    s32 ret;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00575980);
+    ctx = MSF_MsgGetContext(msg);
+    if (ctx == 0) {
+        return -1;
+    }
+    p = ctx->textPtr;
+    count = 0;
+    while (1) {
+        c = *p;
+        if (c >= 0xE9) {
+            if (c == 0xFF || c == 0xFD) {
+                break;
+            }
+            p++;
+            switch (c) {
+            case 0xFC:
+                p += 12;
+                break;
+            case 0xFB:
+                p += 5;
+                break;
+            case 0xEE:
+            case 0xF0:
+            case 0xFA:
+                p += 4;
+                break;
+            case 0xF6:
+                if (ctx->insertCallBack != NULL) {
+                    buf = (u8 *)((char *)&D_00657950);
+                    ret = ((MsfInsertCallBack)ctx->insertCallBack)(ctx->msg, ctx->text, p[0] | (p[1] << 8), insertNo++, &str);
+                    if (ret == 1) {
+                        sprintf((char *)buf, "%d", *(s32 *)str);
+                        str = buf;
+                    }
+                    else if (ret != 0) {
+                        goto skip;
+                    }
+                    while (*str != 0) {
+                        n = func_00577590(ctx, str, NULL, 1, &len, NULL);
+                        if (!hidden) {
+                            count += n;
+                        }
+                        str += len;
+                    }
+                }
+            skip:
+                p += 2;
+                break;
+            case 0xF2:
+                hidden = 1;
+                break;
+            case 0xF1:
+                hidden = 0;
+                break;
+            case 0xEC:
+            case 0xF8:
+                p += 2;
+                break;
+            case 0xEA:
+            case 0xF3:
+            case 0xF4:
+                p += 1;
+                break;
+            }
+        } else {
+            n = func_00577590(ctx, p, work, 1, &len, NULL);
+            if (!hidden) {
+                count += n;
+            }
+            p += len;
+        }
+    }
+    return count - ctx->unk88;
+}
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00575A50);
+/* Message system task: starts pending texts and runs the window animation and text output of each window. */
+void func_00575980(Task *task)
+{
+    MsfMsgContext *ctx = D_0059ABC8;
+    s32 i;
+
+    for (i = 0; i < 2; i++) {
+        if (ctx->msg >= 0) {
+            if (ctx->flags & 0x80000000) {
+                ctx->flags &= 0x7FFFFFFF;
+                func_00575A50(ctx);
+            }
+            if ((ctx->flags & 0x40000000) && func_00575EB0(ctx) == 1) {
+                func_00575F90(ctx);
+                func_00578BB0(ctx);
+                func_00577E58(ctx);
+            }
+            ctx->unk114 = 0;
+        }
+        ctx++;
+    }
+}
+
+/* Starts the text of a message window: finds it, resets the output state and aligns the window in its region. */
+void func_00575A50(MsfMsgContext *ctx)
+{
+    s16 size[2];
+    s16 height;
+    s16 x;
+    s16 y;
+
+    ctx->textTop = ctx->textPtr = (u8 *)func_00575CB8(ctx);
+    if (ctx->textTop == NULL) {
+        ctx->flags &= 0x7FFFFFFF;
+        ctx->unk18A = 3;
+        ctx->unk188 = 0;
+        return;
+    }
+    ctx->unkA4 = 0;
+    ctx->unk108 = 0;
+    ctx->unk110 = 0;
+    ctx->unk10C = 0;
+    ctx->unk112 = 0;
+    func_00575DE8(ctx, 1);
+    ctx->flags |= 0x40000000;
+    if (ctx->anim.state != -1 && (s32)ctx->attr >= 0 && MSM_AttrForm(ctx->anim.form, 1) != 0) {
+        MSF_UpdateForm(ctx->anim.form, 0x10000000);
+    }
+    ctx->anim.phase = 0;
+    ctx->pgcur.phase = 0;
+    ctx->edcur.phase = 0;
+    ctx->slcur.phase = 0;
+    if (!(ctx->flags & 0x02000000) && ctx->regionFlag != 0) {
+        size[0] = ctx->unk1A8 + ctx->offsetX * 2;
+        height = ctx->unk1AA + ctx->offsetY * 2;
+        size[1] = height;
+        x = ctx->regionX;
+        y = ctx->regionY;
+        if (ctx->anim.state == -1 || (s32)ctx->attr < 0) {
+            MSF_MsgGetSizeMax(ctx->msg, ctx->text, &size[0], &size[1]);
+            size[0] += ctx->offsetX * 2;
+            size[1] += ctx->offsetY * 2;
+        }
+        if (ctx->regionFlag & 0x4000) {
+            x = x + ctx->regionW - size[0];
+        } else if (ctx->regionFlag & 0x2000) {
+            x += (ctx->regionW - size[0]) / 2;
+        }
+        if (ctx->regionFlag & 0x400) {
+            y = y + ctx->regionH - size[1];
+        } else if (ctx->regionFlag & 0x200) {
+            y += (ctx->regionH - size[1]) / 2;
+        }
+        ctx->posX = x + ctx->offsetX;
+        ctx->posY = y + ctx->offsetY;
+        if (ctx->anim.state != -1) {
+            ctx->anim.form->width = x;
+            ctx->anim.form->height = y;
+            MSF_UpdateForm(ctx->anim.form, 0x80000000);
+        }
+    }
+}
 
 /* from ovl/bmap/work/port/func_00575CB8.c */
 /* Looks up the text of a message context in its "MD2" text tables; returns the text address or 0. */
@@ -42078,15 +42353,551 @@ s32 func_00575CB8(MsfMsgContext *ctx)
     return text;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00575DE8);
+/* Resets the text output state of a message context; `reset` also restarts speed, fade and timers. */
+void func_00575DE8(MsfMsgContext *ctx, s32 reset)
+{
+    s32 i;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00575EB0);
+    ctx->unk1AC = 0;
+    ctx->flags &= 0xC2000080;
+    ctx->unk50 = 0;
+    ctx->unk52 = 0;
+    if (reset) {
+        ctx->speed = ctx->curSpeed;
+        ctx->flags &= ~0x80;
+        ctx->fade = ctx->fadeIn;
+        ctx->unk53 = 0;
+        ctx->unk78 = 0;
+        for (i = 3; i >= 0; i--) {
+            ctx->speedStack[i] = 0;
+        }
+        ctx->unk68 = 0;
+    }
+    ctx->unk48 = 0;
+    if (ctx->speed < 1.0f) {
+        ctx->unk48 = 1.0f;
+    }
+    ctx->unk84 = -1;
+    ctx->unk88 = 0;
+    ctx->unk100 = 0;
+    ctx->unk9C = 0;
+    ctx->unk9E = 0;
+    ctx->unkA0 = 0;
+    ctx->unkA2 = 0;
+    ctx->markCount = 0;
+    ctx->unk8C = 0;
+    ctx->unkA8 = 0;
+}
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00575F90);
+/* Steps the open/close animation of a message window; returns 1 while its text may be output. */
+s32 func_00575EB0(MsfMsgContext *ctx)
+{
+    MsfMsgAnim *anim = &ctx->anim;
+    s32 result = 1;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00576D50);
+    if ((ctx->flags & 0x200) && anim->phase == 1) {
+        anim->phase = 2;
+    }
+    if (anim->state != -1 && (s32)ctx->attr >= 0 && anim->unk1 == 0) {
+        result = func_00579238(ctx);
+    }
+    if (anim->callback != NULL) {
+        result = anim->callback(ctx->msg, anim->phase, result);
+    }
+    if (anim->phase == 0) {
+        anim->phase = 1;
+    }
+    if (result == 1 && (ctx->flags & 0x200)) {
+        MSF_MsgOff(ctx->msg);
+        result = 0;
+    }
+    return result;
+}
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00576DE0);
+/* Parses the message script from ctx->textPtr up to the current reveal position and builds the display string. */
+void func_00575F90(MsfMsgContext *ctx)
+{
+    char *out = ((char *)&D_00657950);
+    s32 shown = 0;
+    s32 newline;
+    s32 stop;
+    s32 depth;
+    s32 speedSp;
+    f32 speed;
+    s32 x;
+    s32 ruby;
+    s32 base;
+    s32 width;
+    s32 len;
+    s32 limit;
+    u8 *cur;
+    u8 c;
+    s32 count;
+    s32 prevW;
+    s32 pos;
+    s32 total;
+    char *start;
+    u8 *found;
+
+    newline = 0;
+    stop = 0;
+    depth = 0;
+    speedSp = 0;
+    speed = ctx->speed;
+    x = 0;
+    ruby = 0;
+    base = 0;
+    width = 0;
+    if (ctx->flags & 0x04000000) {
+        ctx->flags &= ~0x04000000;
+        func_00575DE8(ctx, 0);
+    }
+    if (ctx->attr & 0x02000000) {
+        u16 pad = sys_pad[0];
+
+        ctx->flags &= ~0x400000;
+        if (pad & ctx->trigger[3]) {
+            ctx->flags |= 0x400000;
+        }
+    }
+    if (ctx->flags & 0x400000) {
+        speed = ctx->speed * 8.0f;
+    }
+    if (!(ctx->flags & 0x10000000) && ctx->unk50 == 0) {
+        ctx->unk48 += speed;
+    }
+    limit = ctx->unk48;
+    if (speed == 0.0f) {
+        limit = 0xFFFF;
+    }
+    if (ctx->flags & 0x800000) {
+        limit = 0xFFFF;
+    }
+    cur = ctx->textPtr;
+    if (ctx->unk53 != 0 && (ctx->flags & 0x80)) {
+        strcpy(out, ctx->savedText);
+        out += strlen(ctx->savedText);
+        *out = '\n';
+        ctx->unk1AC = 10;
+        shown = ctx->unk8A;
+        out++;
+        newline = 1;
+        limit += shown;
+    } else {
+        ctx->unk8A = 0;
+    }
+
+    while (shown < limit) {
+        c = *cur;
+        if (c >= 0xE9) {
+            cur++;
+            switch (c) {
+            case 0xFF:
+                ctx->flags |= 0x10000000;
+                ctx->unk188 = 2;
+                ctx->unk18A = 3;
+                if (ctx->attr & 0x200000) {
+                    ctx->flags |= 0x200000;
+                }
+                stop = 1;
+                break;
+            case 0xFE:
+            put_newline:
+                *out++ = '\n';
+            next_line:
+                x = 0;
+                width = 0;
+                if (func_00576D50(ctx, cur, &newline) == 1) {
+                    break;
+                }
+            case 0xFD:
+                if (shown >= ctx->unk88) {
+                    ctx->flags |= 0x10000000;
+                    if (func_005776A0(ctx, cur, 0xFF, NULL, NULL, NULL, NULL) == 0) {
+                        break;
+                    }
+                    if (func_005776A0(ctx, cur, 0xFD, NULL, NULL, NULL, &found) == 0) {
+                        cur = found + 1;
+                    }
+                    ctx->unkA4 = cur;
+                    ctx->unk18A = 1;
+                }
+                stop = 1;
+                break;
+            case 0xFC:
+                {
+                    s32 i;
+                    len = 12;
+                    for (i = 0; i < len; i++) {
+                        out[i] = cur[i];
+                    }
+                    depth++;
+                }
+                cur += len;
+                out += len;
+                break;
+            case 0xFB:
+                {
+                    s32 i;
+                    len = 5;
+                    depth--;
+                    for (i = 0; i < len; i++) {
+                        out[i] = cur[i];
+                    }
+                }
+                cur += len;
+                out += len;
+                break;
+            case 0xFA:
+                if (speedSp < 4) {
+                    if (ctx->speedStack[speedSp] == 0.0f) {
+                        ctx->speedStack[speedSp] = ctx->speed;
+                    }
+                    speedSp++;
+                    *(u32 *)&ctx->speed = (cur[3] << 24) | (cur[2] << 16) | (cur[1] << 8) | cur[0];
+                }
+                cur += 4;
+                break;
+            case 0xF9:
+                if (speedSp > 0) {
+                    speedSp--;
+                    if (ctx->speedStack[speedSp] != 0.0f) {
+                        ctx->speed = ctx->speedStack[speedSp];
+                    }
+                }
+                break;
+            case 0xF8:
+                if (shown >= ctx->unk88) {
+                    if (ctx->unk50 == 0) {
+                        ctx->unk50 = cur[0] | (cur[1] << 8);
+                    }
+                    if (ctx->speed == 0.0f && (ctx->flags & 0xC000)) {
+                        stop = 1;
+                    } else if (--ctx->unk50 != 0) {
+                        stop = 1;
+                    } else if (ctx->markCount < 20) {
+                        ctx->marks[ctx->markCount].pos = shown;
+                        ctx->marks[ctx->markCount].wait = ctx->unkA2;
+                        ctx->unkA2 = 0;
+                        ctx->markCount++;
+                    }
+                }
+                cur += 2;
+                break;
+            case 0xF6:
+                pos = shown;
+                out = (char *)func_00577310(ctx, cur, (u8 *)out, limit, ruby++, &pos, &base, &x, &width, &newline, &stop);
+                cur += 2;
+                shown = pos;
+                break;
+            case 0xF4:
+                len = 12;
+                strcpy(out, ctx->colorTag2);
+                depth++;
+                ctx->unk8D[*cur++] = shown - base;
+                out += len;
+                while (*cur != 0xF3) {
+                    c = *cur;
+                    if (c >= 0xE9) {
+                        cur++;
+                        if (c == 0xF6) {
+                            s32 pos2 = shown;
+                            out = (char *)func_00577310(ctx, cur, (u8 *)out, limit, ruby++, &pos2, &base, &x, &width, &newline, &stop);
+                            cur += 2;
+                            shown = pos2;
+                        } else if (c == 0xF5) {
+                        } else if (c == 0xFC) {
+                            s32 i;
+                            len = 12;
+                            for (i = 0; i < len; i++) {
+                                out[i] = cur[i];
+                            }
+                            depth++;
+                            cur += len;
+                            out += len;
+                        } else if (c == 0xFB) {
+                            s32 i;
+                            len = 5;
+                            depth--;
+                            for (i = 0; i < len; i++) {
+                                out[i] = cur[i];
+                            }
+                            cur += len;
+                            out += len;
+                        }
+                    } else {
+                        if (stop) {
+                            break;
+                        }
+                        count = func_00577590(ctx, cur, (u8 *)out, x, &len, &base);
+                        shown += count;
+                        prevW = func_00576DE0(ctx, cur, count, len, &x, &width);
+                        cur += len;
+                        out += len;
+                        if ((ctx->attr & 0x10020000) == 0x10020000 && func_00576F90(ctx, cur - len, (u8 *)out, x, width) != 0) {
+                            goto put_newline;
+                        }
+                        if (ctx->attr & 0x10000000) {
+                            s32 maxW = width;
+
+
+                            if (ctx->unk8A != 0) {
+                                maxW = width + 10;
+                            }
+                            if (ctx->unk1A8 < maxW) {
+                                width = prevW;
+                                cur -= len;
+                                out -= len;
+                                goto next_line;
+                            }
+                        }
+                        if (shown >= limit) {
+                            stop = 1;
+                            break;
+                        }
+                    }
+                }
+                break;
+            case 0xF3:
+                len = 5;
+                depth--;
+                strcpy(out, "</CL>");
+                out += len;
+                if (shown >= ctx->unk88) {
+                    if (ctx->flags & 0x20000000) {
+                        ctx->flags &= ~0x20000000;
+                        if (ctx->fade != 0.0f) {
+                            ctx->unk9C = ctx->unk9E;
+                        }
+                        ctx->flags &= ~0x11000000;
+                    } else if (ctx->unk52 == 0) {
+                        s32 wait = *cur;
+
+                        ctx->unk104 = cur + 1;
+                        ctx->unk52 = wait;
+                        if ((wait & 0x7F) >= 9) {
+                            ctx->unk52 = (wait & 0x80) | 8;
+                        }
+                    }
+                    if (ctx->unk52 != 0) {
+                        ctx->unk18A = 2;
+                        if (ctx->fade != 0.0f && ctx->unk9E == 0) {
+                            ctx->unk9E = ctx->unk9C;
+                        }
+                        ctx->flags |= 0x10000000;
+                        stop = 1;
+                    }
+                }
+                cur++;
+                break;
+            case 0xF2:
+                start = out;
+                if (depth == 0) {
+                    len = 12;
+                    strcpy(out, ctx->colorTag);
+                    out += len;
+                }
+                total = 0;
+                while (*cur != 0xF1) {
+                    if (*cur == 0xF6) {
+                        cur++;
+                        out = (char *)func_00577310(ctx, cur, (u8 *)out, limit, ruby++, &total, &base, &x, &width, &newline, NULL);
+                        cur += 2;
+                        if (*cur == 0xF1) {
+                            break;
+                        }
+                    }
+                    total += func_00577590(ctx, cur, (u8 *)out, x, &len, &base);
+                    cur += len;
+                    out += len;
+                }
+                if (depth == 0) {
+                    len = 5;
+                    strcpy(out, "</CL>");
+                    out += len;
+                }
+                if (ctx->attr & 0x1000) {
+                    *out = 0;
+                    strcpy(ctx->savedText, start);
+                    ctx->flags |= 0x80;
+                }
+                shown += total;
+                limit += total;
+                ctx->unk1AC = 10;
+                ctx->unk8A = total;
+                break;
+            case 0xF0:
+                if (shown >= ctx->unk88) {
+                    *(u32 *)&ctx->fade = (cur[3] << 24) | (cur[2] << 16) | (cur[1] << 8) | cur[0];
+                    ctx->flags |= 0x8000;
+                }
+                cur += 4;
+                break;
+            case 0xEF:
+                if (shown >= ctx->unk88 && !(ctx->flags & 0xA000)) {
+                    ctx->fade = ctx->fadeIn;
+                }
+                break;
+            case 0xEE:
+                if (shown >= ctx->unk88 && ctx->unk78 == 0.0f) {
+                    *(u32 *)&ctx->unk78 = (cur[3] << 24) | (cur[2] << 16) | (cur[1] << 8) | cur[0];
+                }
+                cur += 4;
+                break;
+            case 0xED:
+                if (shown >= ctx->unk88 && (ctx->flags & 0x1000)) {
+                    ctx->unk78 = 0.0f;
+                }
+                break;
+            case 0xEC:
+                if (shown >= ctx->unk88) {
+                    u16 code = cur[0] | (cur[1] << 8);
+
+                    if (ctx->soundCallBack != NULL) {
+                        f32 oldSpeed = ctx->speed;
+
+                        if (!(ctx->flags & 0x100)) {
+                            ctx->soundCallBack(ctx->msg, ctx->text, code, 1);
+                            ctx->flags |= 0x100;
+                        }
+                        if (oldSpeed != ctx->speed) {
+                            ctx->unk48 -= oldSpeed;
+                            if (ctx->unk48 == 0.0f && ctx->speed < 1.0f) {
+                                ctx->unk48 = 1.0f;
+                            }
+                            stop = 1;
+                        }
+                        ctx->unk68 = code;
+                    }
+                } else {
+                    ctx->flags &= ~0x100;
+                }
+                cur += 2;
+                break;
+            case 0xEB:
+                if (shown >= ctx->unk88 && ctx->soundCallBack != NULL) {
+                    f32 oldSpeed = ctx->speed;
+
+                    ctx->soundCallBack(ctx->msg, ctx->text, ctx->unk68, 0);
+                    if (oldSpeed != ctx->speed) {
+                        stop = 1;
+                    }
+                }
+                break;
+            case 0xEA:
+                if (shown >= ctx->unk88) {
+                    u8 arg = *cur;
+
+                    if (ctx->pakCallBack != NULL) {
+                        ctx->pakCallBack(ctx->msg, ctx->text, arg);
+                    }
+                }
+                cur++;
+                break;
+            case 0xE9:
+                break;
+            }
+            if (shown >= limit) {
+                stop = 1;
+            }
+        } else {
+            count = func_00577590(ctx, cur, (u8 *)out, x, &len, &base);
+            shown += count;
+            prevW = func_00576DE0(ctx, cur, count, len, &x, &width);
+            cur += len;
+            out += len;
+            if ((ctx->attr & 0x10020000) == 0x10020000 && func_00576F90(ctx, cur - len, (u8 *)out, x, width) != 0) {
+                goto put_newline;
+            }
+            if (ctx->attr & 0x10000000) {
+                s32 maxW = width;
+
+
+                if (ctx->unk8A != 0) {
+                    maxW = width + 10;
+                }
+                if (ctx->unk1A8 < maxW) {
+                    width = prevW;
+                    cur -= len;
+                    out -= len;
+                    goto next_line;
+                }
+            }
+        }
+        if (stop == 1) {
+            break;
+        }
+    }
+    ctx->unk88 = shown;
+    *out = 0;
+    while (depth > 0) {
+        depth--;
+        strcat(out, "</CL>");
+    }
+    return;
+    /* Unreachable empty block after the return (e.g. a disabled debug macro in the original); its loop
+       notes make the compiler fill the close-tag loop's skip branch from the epilogue, as the original does. */
+    do {
+    } while (0);
+}
+
+/* from ovl/bmap/work/recovered/func_00576D50.c */
+s32 func_00576D50(MsfMsgContext *ctx, u8 *text, s32 *line)
+{
+    *line += 1;
+    if (ctx->unk108 == NULL) {
+        ctx->unk108 = text;
+        ctx->unk110 = ctx->unk88 - ctx->unk110;
+        ctx->unk10C = ctx->unk48 - ctx->unk10C;
+    }
+    if (*line < ctx->unk46) {
+        return 1;
+    }
+    if ((ctx->attr & 0x04004000) == 0x04000000 && ctx->unk112 == 0) {
+        ctx->unk112 = *line;
+    }
+    return 0;
+}
+
+/* Advances the column and pixel width counters past one character (or a tab); returns the character's width. */
+s32 func_00576DE0(MsfMsgContext *ctx, u8 *text, s32 printable, s32 len, s32 *column, s32 *width)
+{
+    s32 charWidth;
+    s32 cells;
+
+    charWidth = 0;
+    if (printable != 0) {
+        if (ctx->attr & 0x40000) {
+            charWidth = func_00577D20(ctx, (len == 1) ? text[0] : ((text[0] << 8) | text[1]));
+        } else {
+            if (len == 1 && printable == 1) {
+                if (text[0] == ' ') {
+                    charWidth = ((u8)ctx->spaceX);
+                }
+                if (ctx->attr & 0x01000000) {
+                    len = 2;
+                    if (text[0] == ' ') {
+                        charWidth = ((u8)ctx->spaceY);
+                    }
+                }
+            } else if (((text[0] << 8) | text[1]) == 0x8140) {
+                charWidth = ((u8)ctx->spaceY);
+            }
+            if (charWidth == 0) {
+                charWidth = len * ctx->fontWAS;
+            }
+        }
+        *width += charWidth;
+        *column += len;
+    } else if (text[0] == '\t') {
+        if (ctx->attr & 0x40000) {
+            cells = (s32)((f32)*width / (f32)((u8)ctx->spaceX) + 0.5f);
+            *width = ((u8)ctx->spaceX) * (cells + (ctx->tabSize - cells % ctx->tabSize));
+        }
+        *column = (*column / 4) * 4 + 4;
+    }
+    return charWidth;
+}
 
 /* from ovl/bmap/work/recovered/func_00576F90.c */
 /* After a line-break candidate at text, measures the following characters up to the next break point; returns 1 if they would overflow the line width. */
@@ -42361,17 +43172,923 @@ s32 func_00577590(MsfMsgContext *ctx, u8 *src, u8 *dst, s32 x, s32 *len, s32 *bl
     return printable;
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_005776A0);
+/* from ovl/bmap/work/recovered/func_005776A0.c */
+s32 func_005776A0(MsfMsgContext *ctx, u8 *text, s32 endCode, s32 *linesOut, void *unused, s32 *indent, u8 **end)
+{
+    u8 buf[16];
+    u8 *str;
+    s32 len;
+    s32 prev;
+    s32 x;
+    u8 *out;
+    u32 c;
+    u32 next;
+    s32 n;
+    s32 w;
+    s32 limit;
+    s32 extra;
+    s32 lines;
+    s32 page;
+    s32 prevPage;
+    s32 maxLines;
+    s32 total;
+    s32 insertIdx;
+    s32 maxWidth;
+    s32 counting;
+    s32 count;
+    s32 noCursor;
+    s32 breakLine;
+    s32 r;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00577D20);
+    count = 0;
+    maxLines = 0;
+    prev = 0;
+    insertIdx = 0;
+    x = 0;
+    maxWidth = 0;
+    counting = 0;
+    noCursor = 0;
+    breakLine = 0;
+    if (indent != NULL) {
+        *indent = 0;
+    }
+    total = 0;
+    page = 0;
+    lines = 1;
+    while (1) {
+        c = *text;
+        if (end != NULL) {
+            *end = text;
+        }
+        if (c >= 0xE9) {
+            if (c == endCode || c == 0xFF) {
+                break;
+            }
+            text++;
+            switch (c) {
+            case 0xFC:
+                text += 0xC;
+                break;
+            case 0xFB:
+                text += 5;
+                break;
+            case 0xEE:
+            case 0xF0:
+            case 0xFA:
+                text += 4;
+                break;
+            case 0xF6:
+                if (linesOut != NULL && ctx->insertCallBack != NULL) {
+                    r = ((MsfInsertFunc)ctx->insertCallBack)(ctx->msg, ctx->text, text[0] | (text[1] << 8), insertIdx++, &str);
+                    out = (u8 *)&D_00657950;
+                    if (r == 1) {
+                        sprintf((char *)out, D_005A5A20, *(s32 *)str);
+                        str = out;
+                    } else if (r != 0) {
+                        goto skip_arg;
+                    }
+                    while (*str != 0) {
+                        n = func_00577590(ctx, str, out, prev, &len, 0);
+                        total += n;
+                        if (counting) {
+                            count += n;
+                        }
+                        if (n != 0 && (endCode & 0x80000000) && total - n == (endCode & 0x7FFFFFFF)) {
+                            if (len == 1) {
+                                return str[0];
+                            }
+                            return (str[0] << 8) | str[1];
+                        }
+                        w = func_00576DE0(ctx, str, n, len, &prev, &x);
+                        out += len;
+                        str += len;
+                        if ((ctx->attr & 0x10020000) == 0x10020000 && func_00576F90(ctx, str - len, out, prev, x)) {
+                            *out++ = '\n';
+                            goto new_line;
+                        }
+                        if (ctx->attr & 0x10000000) {
+                            limit = x;
+                            if (page == 0 && indent != NULL) {
+                                limit += *indent;
+                            } else if ((ctx->attr & 0x1000) && indent != NULL) {
+                                limit += *indent;
+                            }
+                            if (ctx->unk1A8 < limit) {
+                                limit -= w;
+                                if (maxWidth < limit) {
+                                    maxWidth = limit;
+                                    if (page != 0 && indent != NULL && !(ctx->attr & 0x1000)) {
+                                        *indent = 0;
+                                    }
+                                }
+                                x = w;
+                                str -= len;
+                                out -= len;
+                            new_line:
+                                prev = 0;
+                                lines++;
+                                x = 0;
+                            }
+                        }
+                    }
+                }
+                goto skip_arg;
+            case 0xF3:
+            case 0xF4:
+                text += 1;
+                noCursor = 1;
+                break;
+            case 0xFE:
+                lines++;
+                /* fallthrough */
+            case 0xFD:
+                prev = 0;
+                x = 0;
+                break;
+            case 0xF2:
+                if (indent != NULL) {
+                    *indent = 10;
+                }
+                count = 0;
+                counting = 1;
+                break;
+            case 0xF1:
+                counting = 0;
+                break;
+            case 0xEC:
+            case 0xF8:
+            skip_arg:
+                text += 2;
+                break;
+            case 0xEA:
+                text += 1;
+                break;
+            }
+        } else {
+            out = buf;
+            n = func_00577590(ctx, text, out, prev, &len, 0);
+            total += n;
+            if (counting) {
+                count += n;
+            }
+            if (n != 0 && endCode < 0 && total - n == (endCode & 0x7FFFFFFF)) {
+                if (len == 1) {
+                    return text[0];
+                }
+                return (text[0] << 8) | text[1];
+            }
+            w = func_00576DE0(ctx, text, n, len, &prev, &x);
+            text += len;
+            out += len;
+            if ((ctx->attr & 0x10020000) == 0x10020000 && func_00576F90(ctx, text - len, out, prev, x)) {
+                breakLine = 1;
+                *out = '\n';
+            } else if (ctx->attr & 0x10000000) {
+                limit = x;
+                if (page == 0 && indent != NULL) {
+                    limit += *indent;
+                } else if ((ctx->attr & 0x1000) && indent != NULL) {
+                    limit += *indent;
+                }
+                if (ctx->unk1A8 < limit) {
+                    limit -= w;
+                    if (maxWidth < limit) {
+                        maxWidth = limit;
+                        if (page != 0 && indent != NULL && !(ctx->attr & 0x1000)) {
+                            *indent = 0;
+                        }
+                    }
+                    lines++;
+                    prev = 0;
+                    x = 0;
+                    text -= len;
+                }
+            }
+        }
+        extra = 0;
+        next = *text;
+        if (ctx->edcur.type != -1 && !noCursor && (next == 0xFF || next == 0xFD)) {
+            x += 0x12;
+        }
+        if (page != 0 && indent != NULL && !(ctx->attr & 0x1000)) {
+            extra = *indent;
+        }
+        if (maxWidth + extra < x) {
+            maxWidth = x;
+            if (page != 0 && indent != NULL && !(ctx->attr & 0x1000)) {
+                *indent = 0;
+            }
+        }
+        prevPage = page;
+        if (ctx->unk46 < lines) {
+            lines = ctx->unk46;
+            page++;
+        }
+        maxLines = (maxLines < lines) ? lines : maxLines;
+        if (c == 0xFD) {
+            lines = 1;
+            page++;
+        }
+        if (ctx->attr & 0x1000) {
+            if (count != 0 && page != prevPage) {
+                lines = 2;
+            }
+        }
+        if (breakLine) {
+            prev = 0;
+            breakLine = 0;
+            lines++;
+            x = 0;
+        }
+    }
+    if (linesOut != NULL) {
+        *linesOut = maxLines;
+    }
+    return (maxWidth < 0x1EB) ? maxWidth : 0x1EA;
+}
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00577E58);
+/* Width in pixels of one character code (ASCII/kana or Shift-JIS) in the message's font, minus its kerning. */
+s32 func_00577D20(MsfMsgContext *ctx, s32 code)
+{
+    FsfFontInfo *font = FSF_GetCurrentImage(ctx->font)->info;
+    u16 *table;
+    u8 *kern;
+    s32 width;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00578BB0);
+    if (!(code & 0xFF00)) {
+        if (code < 0x80) {
+            code -= 0x20;
+        } else {
+            code -= 0x40;
+        }
+        if (ctx->attr & 0x01000000) {
+            code = FSA_as2sjtbl[code];
+            goto shift_jis;
+        }
+        width = font->widthAS;
+        if (code == 0x20) {
+            width = ((u8)ctx->spaceX);
+        } else if (ctx->attr & 0x40000) {
+            if (font->kernTableASOfs != 0) {
+                kern = (u8 *)font + font->kernTableASOfs + code;
+                width -= (*kern & 0xF) + (*kern >> 4);
+            }
+        }
+    } else {
+    shift_jis:
+        width = font->widthSJ;
+        if (code == 0x8140) {
+            width = ((u8)ctx->spaceY);
+        } else if (ctx->attr & 0x40000) {
+            if (font->kernTableSJOfs != 0) {
+                table = (u16 *)((u8 *)font + font->kernTableSJOfs);
+                code = FSF_BSearchSJ_asm(code, table + 1, table[0]);
+                if (code >= 0) {
+                    kern = (u8 *)table + (table[0] * 2 + 2) + code;
+                    width -= (*kern & 0xF) + (*kern >> 4);
+                }
+            }
+        }
+    }
+    return width;
+}
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_005791A0);
+/* Draws a message window's text for this frame: prints it, fades the characters in, and places the page/end/select cursors. */
+void func_00577E58(MsfMsgContext *ctx)
+{
+    s32 base;
+    s32 lines;
+    s32 startNum;
+    s32 primCount;
+    s32 oldCamera;
+    s32 primNo;
+    s32 type;
+    u32 flags;
+    u32 attr;
+    u16 mask;
+    s16 w;
+    s16 h;
+    B3d2DDrawPrim *prim;
+    char *buf = ((char *)&D_00657950);
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_00579238);
+    flags = ctx->flags;
+    if (flags == 0) {
+        return;
+    }
+    if (flags & 0x1000) {
+        ctx->flags = flags & ~0x1000;
+        return;
+    }
+    if (ctx->attr & 0x10000) {
+        return;
+    }
+    startNum = FSF_Get2DPrimNum(&base, NULL);
+    FSF_LoadCurrent((FsfDrawState *)ctx->drawState);
+    oldCamera = FSF_ChangeCamera(ctx->camera);
+    if (ctx->attr & 0x2000) {
+        FSF_FlagOn(0x400);
+    }
+    if (ctx->attr & 0x80000) {
+        ((u8 (*)(s16, u16, u8))FSF_SetRegion)(0, ctx->unk1A8, 2);
+        FSF_PrintRegion(buf);
+    } else {
+        FSF_PrintPos(0, 0, buf);
+    }
+    primCount = FSF_Get2DPrimNum(&base, NULL) - startNum;
+    if (primCount != 0) {
+        /* fade the printed characters in (or out) one step */
+        if (ctx->fade != 0.0f) {
+            s32 textPos;
+            u8 *text;
+            s32 shown;
+            s32 spaces;
+            s32 alphaFrom;
+            s32 alphaTo;
+            s32 lastSpace;
+            s32 count;
+            s32 prevCount;
+            s32 i;
+            s32 j;
+            s32 code;
+            s32 delay;
+            u32 fadeFlags;
+            u32 endFlags;
+            f32 speed;
+            f32 acc;
+            f32 rate;
+            s32 line;
+
+            fadeFlags = ctx->flags;
+            text = ctx->textPtr;
+            shown = 0;
+            prevCount = 0;
+            speed = ctx->speed;
+            spaces = 0;
+            alphaFrom = 0;
+            alphaTo = 0xFF;
+            lastSpace = 0;
+            if (fadeFlags & 0x4000000) {
+                text = ctx->unkA8;
+            }
+            if (fadeFlags & 0x400000) {
+                speed *= 8.0f;
+            }
+            if (fadeFlags & 0x2000) {
+                alphaTo = 0;
+                alphaFrom = 0xFF;
+            } else {
+                ctx->flags = fadeFlags | 0x4000;
+            }
+            acc = 0.0f;
+            if (speed < 1.0f) {
+                acc = 1.0f;
+            }
+            line = 0;
+            textPos = 0;
+            while (textPos < ctx->unk88) {
+                acc += speed;
+                count = (s32)acc - shown;
+                if (line == 0) {
+                    count += ctx->unk8A;
+                }
+                if (speed == 0.0f) {
+                    count = ctx->unk88;
+                }
+                if (ctx->flags & 0x2000) {
+                    count = ctx->unk88;
+                }
+                if (prevCount != 0 && (ctx->flags & 0x800000)) {
+                    if (shown >= ctx->unk100 - ctx->unk8A) {
+                        line = ctx->unkA0;
+                        if (line == 0) {
+                            line = 1;
+                        }
+                        count = ctx->unk88 - shown - ctx->unk8A;
+                    }
+                }
+                for (i = 0; i < count; i++) {
+                    if (line == 0 && i < ctx->unk8A) {
+                        continue;
+                    }
+                    code = func_005776A0(ctx, text, (textPos + i) | 0x80000000, &lines, buf, NULL, NULL);
+                    if (code == 0x20 || code == 0x8140) {
+                        spaces++;
+                        lastSpace = 1;
+                        continue;
+                    }
+                    primNo = base + startNum + textPos + i - spaces;
+                    lastSpace = 0;
+                    if (ctx->unk84 < primNo) {
+                        prim = B3D_Get2DDrawPrim(primNo);
+                        delay = ctx->unk9C + ctx->unkA2;
+                        for (j = 0; j < ctx->markCount; j++) {
+                            if (textPos + i < ctx->marks[j].pos) {
+                                delay += ctx->marks[j].wait;
+                            }
+                        }
+                        rate = 1.0 - (delay - line) / (1.0 / ctx->fade);
+                        if (rate < 0.0f) {
+                            rate = 0.0f;
+                        }
+                        if (rate > 1.0f) {
+                            rate = 1.0f;
+                        }
+                        prim->color.a = alphaFrom * rate + alphaTo * (1.0f - rate);
+                        if (prim->color.a == alphaTo) {
+                            ctx->unk84 = primNo;
+                        }
+                    }
+                }
+                textPos += count;
+                if (line == 0) {
+                    count -= ctx->unk8A;
+                }
+                shown += count;
+                prevCount = count;
+                line++;
+            }
+            if (B3D_Get2DDrawPrim(base + startNum + primCount - 1)->color.a != alphaTo ||
+                (lastSpace = ((endFlags = ctx->flags) & 0x10000000) ? 0 : lastSpace) != 0) {
+                if (ctx->unk50 == 0) {
+                    ctx->unk9C++;
+                } else {
+                    ctx->unkA2++;
+                }
+            } else {
+                ctx->flags = endFlags & ~0xC000;
+                if (endFlags & 0x2000) {
+                    ctx->flags = (ctx->flags & ~0x2000) | 0x1000;
+                }
+            }
+        }
+        FSF_SetColor(0xFF, 0xFF, 0xFF, 0xFF);
+        FSF_FlagOff(0x9400);
+
+        /* page cursor */
+        if (ctx->pgcur.type == 1 && MSM_AttrForm((MsfForm *)ctx->pgcur.obj, 1) == 0) {
+            MSF_UpdateForm((MsfForm *)ctx->pgcur.obj, 0x10000000);
+        }
+        if (!(ctx->attr & 0x40000000) && ctx->pgcur.type != -1 && (ctx->unkA4 != 0 || (ctx->flags & 0x200000))) {
+            MsfPgcurAnim *cur; s16 x; s16 y;
+            cur = &ctx->pgcur;
+            primNo = base + startNum + primCount - 1;
+            prim = B3D_Get2DDrawPrim(primNo);
+            if (cur->type == 0) {
+                if (ctx->anim.state != -1) {
+                    h = ctx->lineHeight;
+                    if (((s8 *)&cur->unk0)[1] == 0) {
+                        w = ctx->fontWAS;
+                    } else {
+                        w = ctx->fontW;
+                    }
+                    x = ctx->anim.form->width + (ctx->anim.unk1C - w - ctx->offsetX) - ctx->posX;
+                    y = ctx->anim.form->height + (ctx->anim.unk1E - h - ctx->offsetY) - ctx->posY;
+                } else {
+                    x = prim->x - ctx->posX + ctx->fontW;
+                    y = prim->y - ctx->posY;
+                }
+                if (!(ctx->flags & 0x3000)) {
+                    FSF_SetFontColor(cur->color.r, cur->color.g, cur->color.b, cur->color.a);
+                    FSF_SetPriority(((FsfDrawState *)ctx->drawState)->priority);
+                    FSF_PrintPos(x, y, (const char *)cur);
+                    prim = B3D_Get2DDrawPrim(primNo + 1);
+                    if (cur->unk5 == 0) {
+                        func_00579608(ctx, prim);
+                    }
+                    if (cur->phase == 0) {
+                        cur->phase = 1;
+                    }
+                }
+            } else if (cur->type == 1) {
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x10000000);
+                if (ctx->anim.state != -1) {
+                    s16 fontW;
+                    s16 fontH;
+                    fontW = ctx->fontW;
+                    fontH = ctx->lineHeight;
+                    x = ctx->anim.form->width + (ctx->anim.unk1C - fontW - ctx->offsetX);
+                    y = ctx->anim.form->height + (ctx->anim.unk1E - fontH - ctx->offsetY);
+                } else {
+                    x = prim->x + ctx->fontW;
+                    y = prim->y;
+                }
+                ((MsfForm *)cur->obj)->width = x;
+                ((MsfForm *)cur->obj)->height = y;
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x80000000);
+                if (cur->unkC != 0) {
+                    ((MsfCurCallBack)cur->unkC)(ctx->msg, cur->phase, 1);
+                    if (cur->phase == 0) {
+                        cur->phase = 1;
+                    }
+                }
+            }
+        }
+
+        /* end cursor */
+        if (ctx->edcur.type == 1 && MSM_AttrForm((MsfForm *)ctx->edcur.obj, 1) == 0) {
+            MSF_UpdateForm((MsfForm *)ctx->edcur.obj, 0x10000000);
+        }
+        if (!(ctx->attr & 0x200800) && !(ctx->flags & 0x200) && ctx->edcur.type != -1 && ctx->unk188 == 2 &&
+            !(ctx->flags & 0x40)) {
+            MsfPgcurAnim *cur; s16 x; s16 y;
+            cur = &ctx->edcur;
+            primNo = base + startNum + primCount - 1;
+            prim = B3D_Get2DDrawPrim(primNo);
+            if (cur->type == 0) {
+                if (ctx->anim.state != -1) {
+                    h = ctx->lineHeight;
+                    if (((s8 *)&cur->unk0)[1] == 0) {
+                        w = ctx->fontWAS;
+                    } else {
+                        w = ctx->fontW;
+                    }
+                    x = ctx->anim.form->width + ((s16)(ctx->anim.unk1C - w + 4) - ctx->offsetX) - ctx->posX;
+                    y = ctx->anim.form->height + ((s16)(ctx->anim.unk1E - h + 4) - ctx->offsetY) - ctx->posY;
+                } else {
+                    x = prim->x - ctx->posX + ctx->fontW;
+                    y = prim->y - ctx->posY;
+                }
+                if (!(ctx->flags & 0x3000)) {
+                    FSF_SetFontColor(cur->color.r, cur->color.g, cur->color.b, cur->color.a);
+                    FSF_SetPriority(((FsfDrawState *)ctx->drawState)->priority);
+                    FSF_PrintPos(x, y, (const char *)cur);
+                    prim = B3D_Get2DDrawPrim(primNo + 1);
+                    if (cur->unk5 == 0) {
+                        func_005796B8(ctx, prim);
+                    }
+                    if (cur->phase == 0) {
+                        cur->phase = 1;
+                    }
+                }
+            } else if (cur->type == 1) {
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x10000000);
+                if (ctx->anim.state != -1) {
+                    s16 fontW;
+                    s16 fontH;
+                    fontW = ctx->fontW;
+                    fontH = ctx->lineHeight;
+                    x = ctx->anim.form->width + (ctx->anim.unk1C - fontW - ctx->offsetX);
+                    y = ctx->anim.form->height + (ctx->anim.unk1E - fontH - ctx->offsetY);
+                } else {
+                    x = prim->x + ctx->fontW;
+                    y = prim->y;
+                }
+                ((MsfForm *)cur->obj)->width = x;
+                ((MsfForm *)cur->obj)->height = y;
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x80000000);
+                if (cur->unkC != 0) {
+                    ((MsfCurCallBack)cur->unkC)(ctx->msg, cur->phase, 1);
+                    if (cur->phase == 0) {
+                        cur->phase = 1;
+                    }
+                }
+            }
+        }
+
+        /* select cursor */
+        if (ctx->unk52 != 0 && ctx->slcur.type != -1 && !(ctx->flags & 0x3000)) {
+            MsfPgcurAnim *cur; s16 x; s16 y;
+            cur = &ctx->slcur;
+            prim = B3D_Get2DDrawPrim(base + startNum + ctx->unk8D[ctx->unk8C]);
+            type = cur->type;
+            x = prim->x - ctx->posX;
+            y = prim->y - ctx->posY;
+            if (type == 0) {
+                FSF_SetFontColor(cur->color.r, cur->color.g, cur->color.b, cur->color.a);
+                FSF_PrintPos(x - ctx->fontW, y, (const char *)cur);
+            } else if (type == 1) {
+                if (MSM_AttrForm((MsfForm *)cur->obj, 1) != 0) {
+                    MSF_UpdateForm((MsfForm *)cur->obj, 0x10000000);
+                }
+                ((MsfForm *)cur->obj)->width = prim->x;
+                ((MsfForm *)cur->obj)->height = prim->y;
+                MSF_UpdateForm((MsfForm *)cur->obj, 0x80000000);
+                ((MsfForm *)cur->obj)->elems->unkC = ctx->anim.form->elems->unkC - (f32)(ctx->offsetX * 2) - x + 2.0f;
+                ((MsfForm *)cur->obj)->elems->unk10 = ctx->lineHeight;
+                MSF_Update2D(((MsfForm *)cur->obj)->elems, 0x80000000);
+                if (cur->unk5 == 0) {
+                    func_00579770(ctx, prim);
+                }
+                if (cur->phase == 0) {
+                    cur->phase = type;
+                }
+            }
+        }
+
+        attr = ctx->attr;
+        mask = (attr & 0x10000000) ? 0x1000 : 0;
+        if (attr & 0x40000) {
+            mask |= 0x6000;
+        }
+        if (attr & 0x2000) {
+            mask |= 0x400;
+        }
+        FSF_FlagOn(mask);
+    }
+    FSF_ChangeCamera(oldCamera);
+}
+
+/* from ovl/bmap/work/recovered/func_00578BB0.c */
+void func_00578BB0(MsfMsgContext *ctx)
+{
+    s32 locked = 0;
+    s32 trig = sys_padTrig[0];
+    s32 repeat = sys_padRepeat[0];
+    f32 speed;
+    s32 i;
+    s32 mask;
+    s32 count;
+    s32 prevKey;
+    s32 nextKey;
+
+    speed = ctx->speed;
+    if (ctx->flags & 0x400000) {
+        speed *= 8.0f;
+    }
+    if ((ctx->flags & 0x10000000) && speed == 0.0f && !(ctx->flags & 0x01000000)) {
+        ctx->flags |= 0x01000000;
+        return;
+    }
+    if (!(ctx->attr & 0x20000000)) {
+        repeat = 0;
+        trig = 0;
+    }
+    for (i = 0; i < 9; i++) {
+        mask = 1 << i;
+        if (ctx->unk114 & mask) {
+            trig |= ctx->trigger[i];
+            repeat |= ctx->trigger[i];
+        }
+    }
+    if (ctx->unk188 == 1 && (trig & ctx->trigger[2]) && (s32)speed < ctx->unk88 - ctx->unk8A
+        && ctx->unkA4 == 0 && ctx->unk52 == 0 && !(ctx->flags & 0x800000)) {
+        ctx->flags |= 0x800000;
+        ctx->unk100 = ctx->unk88;
+        ctx->unkA0 = ctx->unk9C;
+    }
+    if ((ctx->attr & 0x100000) && (ctx->flags & 0x6000)) {
+        locked = 1;
+        repeat = 0;
+        trig = 0;
+    }
+    if ((ctx->flags & 0x2800) == 0x800) {
+        ctx->flags &= ~0x800;
+        if (ctx->attr & 0x400000) {
+            goto stop;
+        }
+        if (ctx->anim.state != -1) {
+            ctx->flags |= 0x200;
+            return;
+        }
+        goto off;
+    }
+    if (ctx->unk188 == 2) {
+        if (ctx->flags & 0x100000) {
+            ctx->flags &= ~0x100000;
+        } else {
+            if (!locked && ctx->autoTrigger[1][1] != 0) {
+                if (--ctx->autoTrigger[1][1] == 0) {
+                    ctx->autoTrigger[1][1] = ctx->autoTrigger[1][0];
+                    trig |= ctx->trigger[1];
+                }
+            }
+            if (!(trig & ctx->trigger[1])) {
+                goto page;
+            }
+            if (!(ctx->attr & 0x400)) {
+                SNDDRV_StartSound(0x13C);
+            }
+        }
+        if (ctx->attr & 0x400000) {
+            goto stop;
+        }
+        if (func_005791A0(ctx, 0x800) != 0) {
+            return;
+        }
+        if (ctx->anim.state != -1) {
+            ctx->flags |= 0x200;
+            return;
+        }
+    off:
+        MSF_MsgOff(ctx->msg);
+        return;
+    stop:
+        ctx->unk188 = 0;
+        ctx->unk18A = 3;
+        return;
+    }
+page:
+    if ((ctx->flags & 0x2400) == 0x400) {
+        ctx->flags &= ~0x400;
+        goto nextText;
+    }
+    if (ctx->unkA4 != 0) {
+        if (ctx->flags & 0x08000000) {
+            goto prevText;
+        }
+        if (ctx->flags & 0x100000) {
+            ctx->flags &= ~0x100000;
+        } else {
+            if (!locked && ctx->autoTrigger[0][1] != 0) {
+                if (--ctx->autoTrigger[0][1] == 0) {
+                    ctx->autoTrigger[0][1] = ctx->autoTrigger[0][0];
+                    trig |= ctx->trigger[0];
+                }
+            }
+            if (!(trig & ctx->trigger[0])) {
+                goto select;
+            }
+            if (!(ctx->attr & 0x400)) {
+                SNDDRV_StartSound(0x13C);
+            }
+        }
+        if (ctx->unk112 != 0) {
+        prevText:
+            ctx->flags = (ctx->flags & 0xEEFFFFFF) | 0x08000000;
+            ctx->textPtr = ctx->unk108;
+            ctx->unk88 -= ctx->unk110;
+            ctx->unk48 -= ctx->unk10C;
+            ctx->unk112--;
+            ctx->unk108 = 0;
+        } else {
+            if (func_005791A0(ctx, 0x400) == 1) {
+                return;
+            }
+        nextText:
+            ctx->unkA8 = ctx->textPtr;
+            ctx->textPtr = ctx->unkA4;
+            ctx->unk53++;
+            ctx->flags |= 0x04000000;
+        }
+        ctx->unkA4 = 0;
+        ctx->unk18A = 0;
+        ctx->pgcur.phase = 0;
+    }
+select:
+    if (ctx->unk52 != 0) {
+        count = ctx->unk52 & 0x7F;
+        if (ctx->unk52 < 0) {
+            prevKey = ctx->trigger[4];
+            nextKey = ctx->trigger[5];
+        } else {
+            prevKey = ctx->trigger[6];
+            nextKey = ctx->trigger[7];
+        }
+        if (repeat & (prevKey | nextKey)) {
+            if (!(ctx->attr & 0x400)) {
+                SNDDRV_StartSound(0xFC);
+            }
+            if (repeat & prevKey) {
+                ctx->unk8C += count - 1;
+            } else {
+                ctx->unk8C++;
+            }
+            ctx->unk8C %= count;
+        }
+        if (trig & ctx->trigger[8]) {
+            if (!(ctx->attr & 0x400)) {
+                SNDDRV_StartSound(0xFD);
+            }
+            if (ctx->selectCallBack != 0) {
+                ctx->selectCallBack(ctx->msg, ctx->text, ctx->unk8C);
+            }
+            ctx->unk52 = 0;
+            ctx->flags |= 0x20000040;
+            ctx->unk18A = 0;
+            if (count >= ctx->unk46) {
+                ctx->flags |= 0x100000;
+            } else if (func_005776A0(ctx, ctx->unk104, 0xFD, 0, 0, 0, 0) == 0
+                       || func_005776A0(ctx, ctx->unk104, 0xFF, 0, 0, 0, 0) == 0) {
+                ctx->flags |= 0x100000;
+            }
+            ctx->slcur.phase = 0;
+            if (ctx->slcur.type == 1 && MSM_AttrForm((MsfForm *)ctx->slcur.obj, 1) == 0) {
+                MSF_UpdateForm((MsfForm *)ctx->slcur.obj, 0x10000000);
+            }
+        }
+    }
+}
+
+/* from ovl/bmap/work/recovered/func_005791A0.c */
+s32 func_005791A0(MsfMsgContext *ctx, s32 flag)
+{
+    if ((ctx->attr & 0x4000) || ctx->unk78 != 0.0f) {
+        if (!(ctx->flags & 0x6000)) {
+            ctx->flags |= 0x2000 | flag;
+            if (ctx->unk78 == 0.0f) {
+                ctx->fade = ctx->fadeOut;
+            } else {
+                ctx->fade = ctx->unk78;
+            }
+            ctx->unk9C = 0;
+            ctx->unk9E = 0;
+            ctx->unkA0 = 0;
+            ctx->unkA2 = 0;
+            ctx->markCount = 0;
+            ctx->unk84 = -1;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Open animation of a message window: places the window form (aligned in its region) and fades/slides it in; returns 1 when done. */
+s32 func_00579238(MsfMsgContext *ctx)
+{
+    MsfMsgAnim *anim = &ctx->anim;
+    MsfFormElem *elem;
+    s32 done = 1;
+    s32 dx;
+    s32 dy;
+    s16 restW;
+    s16 restH;
+    s32 alpha;
+    f32 fade;
+    f32 inv;
+    f32 x;
+    f32 y;
+    s32 i;
+
+    switch (anim->phase) {
+    case 0:
+        if (ctx->flags & 0x02000000) {
+            anim->fade = 0.0f;
+            break;
+        }
+        if (ctx->attr & 0x800000) {
+            MSF_MsgGetSizeMax(ctx->msg, ctx->text, &anim->unk1C, &anim->unk1E);
+            anim->unk1C += ctx->offsetX * 2;
+            anim->unk1E += ctx->offsetY * 2;
+            if (ctx->regionFlag != 0) {
+                dx = 0;
+                dy = 0;
+                restW = ctx->unk1A8 + ctx->offsetX * 2 - anim->unk1C;
+                restH = ctx->unk1AA + ctx->offsetY * 2 - anim->unk1E;
+                if (ctx->regionFlag & 0x4000) {
+                    dx = restW;
+                } else if (ctx->regionFlag & 0x2000) {
+                    dx = restW / 2;
+                }
+                if (ctx->regionFlag & 0x400) {
+                    dy = ctx->unk1AA + ctx->offsetY * 2 - ctx->regionH / 3;
+                    dy += 0xC;
+                    if (ctx->regionY + ctx->regionH < anim->form->height + (u16)anim->unk1E + dy) {
+                        dy = restH;
+                    }
+                } else if (ctx->regionFlag & 0x200) {
+                    dy = restH / 2;
+                }
+                anim->form->width += dx;
+                anim->form->height += dy;
+                MSF_UpdateForm(anim->form, 0x80000000);
+                ctx->posX += dx;
+                ctx->posY += dy;
+            }
+        } else {
+            anim->unk1C = ctx->unk1A8 + ctx->offsetX * 2;
+            anim->unk1E = ctx->unk1AA + ctx->offsetY * 2;
+        }
+        anim->fade = 1.0f;
+        for (i = 0; i < 4; i++) {
+            anim->form->elems->colors[i].a = anim->form->parts->color.a;
+        }
+        anim->form->elems->unkC = 0;
+        anim->form->elems->unk10 = 0;
+    case 1:
+        if (anim->fade != 0.0f) {
+            elem = anim->form->elems;
+            anim->fade -= 0.1f;
+            if (anim->fade < 0.00001f) {
+                anim->fade = 0.0f;
+                ctx->flags |= 0x02000000;
+            }
+            fade = anim->fade;
+            inv = 1.0f - fade;
+            x = elem->unkC * fade + (u16)anim->unk1C * inv;
+            y = elem->unk10 * fade + (u16)anim->unk1E * inv;
+            elem->unk10 = y;
+            elem->unkC = x;
+            MSF_Update2D(elem, 0x80000000);
+            if (anim->fade > 0.2f) {
+                done = 0;
+            }
+        }
+        break;
+    case 2:
+        alpha = anim->form->elems->colors[0].a;
+        alpha -= 0x30;
+        done = 0;
+        if (alpha < 0) {
+            alpha = 0;
+            done = 1;
+        }
+        for (i = 0; i < 4; i++) {
+            anim->form->elems->colors[i].a = alpha;
+        }
+        break;
+    }
+    return done;
+}
 
 /* from ovl/bmap/work/q0168/func_00579608.c */
 /* Page cursor animation: bobs the cursor prim up and down along a sine wave. */
@@ -43522,9 +45239,179 @@ void func_0057C2E8(void)
     }
 }
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0057C390);
+/* Decodes key `key` of a character's face animation: a rotation (B3dQuat) or a position (B3dV3d), or NULL. */
+void *func_0057C390(s32 charaNo, s32 key)
+{
+    EvpfPachiWork *work;
+    EvpfPachiKey *entry;
+    u8 *anim;
+    s16 *value;
+    s32 i;
 
-INCLUDE_ASM("ovl/bmap/asm/nonmatchings/bmap", func_0057C4E0);
+    work = (EvpfPachiWork *)D_0059AD24->state;
+    for (i = 0; i < 12; i++) {
+        if (charaNo == work->chara[i].charaNo) {
+            anim = work->slot[i].anim;
+            if (anim == NULL) {
+                return NULL;
+            }
+            entry = (EvpfPachiKey *)(anim + (key * 8 + 0x10));
+            value = (s16 *)(anim + entry->offset + entry->index * 2);
+            if (entry->isPos == 0) {
+                /* the original set the quaternion through a do { } while (0) macro */
+                do {
+                    D_00657E40.real = value[4] * (1.0f / 16384.0f);
+                    D_00657E40.imag.x = value[1] * (1.0f / 16384.0f);
+                    D_00657E40.imag.y = value[2] * (1.0f / 16384.0f);
+                    D_00657E40.imag.z = value[3] * (1.0f / 16384.0f);
+                } while (0);
+                return &D_00657E40;
+            }
+            D_00657E50.x = value[1] * (1.0f / 16384.0f);
+            D_00657E50.y = value[2] * (1.0f / 16384.0f);
+            D_00657E50.z = value[3] * (1.0f / 16384.0f);
+            return &D_00657E50;
+        }
+    }
+    return NULL;
+}
+
+/* Advances blinking for each active character and compacts removed slots. */
+void func_0057C4E0(Task *task)
+{
+    EvpfPachiWork *work;
+    EvpfPachiChara *chara;
+    EvpfPachiSlot *slot;
+    LFaceAnimBuf *face;
+    LFaceAnimJoint *node;
+    LFaceAnimJoint *joint;
+    B3dModel *model;
+    s32 closeFrom;
+    s32 closeTo;
+    u16 flags;
+    s32 i;
+    s32 j;
+
+    work = (EvpfPachiWork *)task->state;
+    slot = work->slot;
+    chara = work->chara;
+    for (i = 0; i < 12; i++, slot++, chara++) {
+        closeFrom = 0;
+        closeTo = 0;
+        face = LFaceAnimGetBuf(slot->handle);
+        if (chara->charaNo < 0) {
+            break;
+        }
+        model = B3D_GetModel(face->handle);
+        if (model->clump != NULL && B3D_ModelGetFrame(face->handle, 12) != NULL) {
+            if (model->unk54 == 0) {
+                model->unk54 = (s32)LFaceAnimCallbackFunc;
+            }
+        } else {
+            chara->charaNo = -2;
+            slot->state = 0;
+            slot->flags = 0;
+            continue;
+        }
+        flags = slot->flags;
+        if (flags & 0x4000) {
+            if (flags & 0x2000) {
+                func_0057CAF0(chara, slot);
+            }
+            continue;
+        }
+        if (flags & 0x8000) {
+            if (slot->state == 0 || slot->state == 4) {
+                slot->flags = (flags & 0x7FFF) | 0x4000;
+                slot->state = 0;
+                continue;
+            }
+        }
+        if (slot->state == 0 || slot->state == 4) {
+            if ((s16)slot->unk12 == -1) {
+                continue;
+            }
+        }
+        switch (slot->state) {
+        case 0:
+            slot->timer = (RND_Godo0() >> 1) % 150 + 1;
+            slot->state = 4;
+            /* fallthrough */
+        case 4:
+            if (--slot->timer != 0xFFFF) {
+                break;
+            }
+            for (j = 0; j < 8; j++) {
+                face->joint[j + 6].time = 0;
+            }
+            slot->state = 1;
+            /* fallthrough */
+        case 1:
+            closeFrom = 0;
+            closeTo = 1;
+            node = &face->joint[6];
+            if (!(node->time < node->duration)) {
+                slot->state = 2;
+            }
+            break;
+        case 2:
+            for (j = 0; j < 8; j++) {
+                face->joint[j + 6].time = 0;
+            }
+            slot->state = 3;
+            /* fallthrough */
+        case 3:
+            closeFrom = 1;
+            closeTo = 0;
+            node = &face->joint[6];
+            if (!(node->time < node->duration)) {
+                slot->state = 0;
+            }
+            break;
+        case 5:
+            for (j = 0; j < 8; j++) {
+                joint = &face->joint[j + 6];
+                chara->pos[j] = joint->posTo;
+                joint->time = 0;
+            }
+            slot->state = 0;
+            break;
+        }
+        for (j = 0; j < 8; j++) {
+            node = &face->joint[j + 6];
+            if (closeFrom == 0) {
+                node->posFrom = chara->pos[j];
+            } else {
+                node->posFrom = D_005A5DE8[1][j];
+            }
+            if (closeTo == 0) {
+                node->posTo = chara->pos[j];
+            } else {
+                node->posTo = D_005A5DE8[1][j];
+            }
+            if (func_0057CDF0(face, node, j + 12, closeFrom, closeTo) == 0) {
+                chara->charaNo = -2;
+                slot->state = 0;
+                slot->flags = 0;
+                break;
+            }
+            node->duration = 0.1f;
+            node->time += 1.0f / 30.0f;
+            if (node->time > 0.1f) {
+                node->time = 0.1f;
+            }
+        }
+    }
+    for (i = 0; i < 12 && work->chara[i].charaNo != -1; i++) {
+        if (work->chara[i].charaNo == -2) {
+            for (j = i; j < 12; j++) {
+                *(work->chara + j) = *(work->chara + j + 1);
+                *(work->slot + j) = *(work->slot + j + 1);
+            }
+            i--;
+        }
+    }
+}
 
 /* from ovl/bmap/work/recovered/func_0057CAF0.c */
 void func_0057CAF0(EvpfPachiChara *chara, EvpfPachiSlot *slot)

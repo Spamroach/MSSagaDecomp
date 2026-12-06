@@ -8,7 +8,7 @@ No game data is included. You need your own copy of the disc to verify the sourc
 
 ## Decompilation progress
 
-Counts at the last fully verified state (2026-12-05, see the commit that last changed this table). They cover the game-code segment of the main executable and all eight overlays the retail game loads. Every counted function is merged into its module's C source, and the whole module compiles back to the PS2 original byte for byte ([matching checker](decomp/tools/check.py), [progress table](decomp/PROGRESS.md)). Each function counts once per module, even when several modules share its code.
+Counts at the last fully verified state (2026-12-05, with bmap reverified on 2026-12-06, see the commit that last changed this table). They cover the game-code segment of the main executable and all eight overlays the retail game loads. Every counted function is merged into its module's C source, and the whole module compiles back to the PS2 original byte for byte ([matching checker](decomp/tools/check.py), [progress table](decomp/PROGRESS.md)). Each function counts once per module, even when several modules share its code.
 
 | Module | Total functions | Verified C | Left | Code bytes done |
 | --- | ---: | ---: | ---: | ---: |
@@ -18,10 +18,10 @@ Counts at the last fully verified state (2026-12-05, see the commit that last ch
 | [emov](decomp/ovl/emov/src/) | 142 | 142 | 0 | 100% |
 | [sub](decomp/ovl/sub/src/) | 585 | 585 | 0 | 100% |
 | [sento](decomp/ovl/sento/src/) (battle) | 896 | 895 | 1 | 99.6% |
-| [bmap](decomp/ovl/bmap/src/) | 1,216 | 1,190 | 26 | 94.8% |
+| [bmap](decomp/ovl/bmap/src/) | 1,216 | 1,208 | 8 | 98.5% |
 | [fmap](decomp/ovl/fmap/src/) | 1,034 | 765 | 269 | 70.3% |
 | [tmap](decomp/ovl/tmap/src/) | 1,243 | 980 | 263 | 74.2% |
-| **Total** | **6,154** | **5,582** | **572** | **88.9%** |
+| **Total** | **6,154** | **5,600** | **554** | **89.6%** |
 
 Counts include each overlay's libgcc and SDK objects. The main executable's 13 left are crt startup, six handwritten-assembly routines and one function kept as non-matching C. Most of what is left in `fmap` and `tmap` repeats `bmap` code and is filled in automatically as `bmap` completes ([port tool](decomp/tools/port.py)). More functions are already decompiled as staging files under `decomp/ovl/*/work/` and are waiting to be merged and verified.
 
