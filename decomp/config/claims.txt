@@ -3,3 +3,5 @@
 # 2026-11-29: Codex is no longer used; bmap, fmap and tmap were released to Claude.
 # Codex resumed bmap on 2026-12-06.
 bmap Codex
+fmap Codex
+tmap Codex
