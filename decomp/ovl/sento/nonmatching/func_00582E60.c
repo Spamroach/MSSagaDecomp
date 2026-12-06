@@ -1,19 +1,21 @@
-/* NONMATCHING (closest version of the hard_inline pass): same size as the original (2064 bytes), 2 instruction
- * words differ, 0x583128/0x58312C: the original has "sw v1,0x9C(sp)" (f4.y) before "addiu a2,zero,0xFF" (the 255 of
- * the alpha division), this build has the two the other way round.  Everything else is identical.
+/* NONMATCHING. Reproduce from decomp with
+ * py -3 tools/check.py --module sento --stage ovl/sento/nonmatching/func_00582E60.c --diff
  *
- * Difference from ../nonmatching/func_00582E60.c: the dead store "col = 0;" at the end of the draw loop is gone.
- * The brightness now comes from one inline helper, CmdBright(), used by both loops (the draw loop passes 0, the
- * text loop passes cmdOk).  A static inline function that returns u8 hands its value back through a QImode pseudo
- * that is set with a paradoxical SUBREG; the loop pass does not treat that set as movable, so "col = bright" stays
- * inside the draw loop without any dead store.  The asm is word for word the asm of the old draft.
+ * Of 516 words, only the following pair differs. Retail emits
+ *   00583128  AFA3009C  sw    v1, 0x9C(sp)   (f4.y)
+ *   0058312C  240600FF  addiu a2, zero, 255  (alpha divisor)
+ * and this draft emits them in reverse order. The preceding addu has no delay
+ * slot. No direct branch or jump in sento targets either word. With a valid
+ * stack and sequential execution the two orders leave the same register and
+ * memory state. This observation does not count as a byte match.
  *
- * Still not believable: "val", one temporary used for work->state in the draw loop and for the cursor x further
- * down.  It only serves to make the state pseudo live in two blocks (global-alloc instead of local-alloc).  Without
- * it the state quantity (refs 8, life 36) ties with the constant-30 quantity (refs 4, life 12) in local-alloc, state
- * is born first and takes a0, and 22-23 asm lines differ.  One more insn between the state load and the movz in the
- * first scheduling pass (life 38) would give the target registers without "val"; no source form giving one was found.
- * See LOG.md in this directory.
+ * In ee-gcc 2.95.3-136 the scheduler lets the divisor overwrite a2 one tick
+ * after lh v1, 0(a2). The store must wait two ticks for v1. CmdBright keeps
+ * the brightness calculation inside the draw loop without a dead store.
+ * Sharing val between state and cursor X changes register allocation.
+ * A long Y temporary extends the state live range from 18 to 19 instructions
+ * in the local allocation dump, but adds dsll32/dsra32 and grows the function
+ * from 2064 to 2072 bytes. Check both the schedule and size on future attempts.
  */
 #include "common.h"
 #include "game_decls.h"
