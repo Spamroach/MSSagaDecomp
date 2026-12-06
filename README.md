@@ -19,19 +19,19 @@ Counts at the last fully verified state (2026-12-06, see the commit that last ch
 | [sub](decomp/ovl/sub/src/) | 585 | 585 | 0 | 100% |
 | [sento](decomp/ovl/sento/src/) (battle) | 896 | 895 | 1 | 99.6% |
 | [bmap](decomp/ovl/bmap/src/) | 1,216 | 1,213 | 3 | 99.6% |
-| [fmap](decomp/ovl/fmap/src/) | 1,034 | 765 | 269 | 70.3% |
-| [tmap](decomp/ovl/tmap/src/) | 1,243 | 980 | 263 | 74.2% |
-| **Total** | **6,154** | **5,605** | **549** | **89.8%** |
+| [fmap](decomp/ovl/fmap/src/) | 1,034 | 1,025 | 9 | 97.1% |
+| [tmap](decomp/ovl/tmap/src/) | 1,243 | 1,237 | 6 | 97.3% |
+| **Total** | **6,154** | **6,122** | **32** | **98.8%** |
 
-Counts include each overlay's libgcc and SDK objects. The main executable's 13 left are crt startup, six handwritten-assembly routines and one function kept as non-matching C. Most of what is left in `fmap` and `tmap` repeats `bmap` code and is filled in automatically as `bmap` completes ([port tool](decomp/tools/port.py)). More functions are already decompiled as staging files under `decomp/ovl/*/work/` and are waiting to be merged and verified.
+Counts include each overlay's libgcc and SDK objects. The main executable's 13 left are crt startup, six handwritten-assembly routines and one function kept as non-matching C. The three map overlays share the [VU0 implementation](decomp/sdk/vu0.inc). The checker compares each compiled object against its own overlay, including the data referenced by the code.
 
 Matching is the default, but it does not hold up the port: a function that still differs after a dedicated hard attempt is kept as readable C that does not match byte for byte ([list](decomp/config/nonmatching.txt), sources under `decomp/ovl/*/nonmatching/`). Those are never counted as verified; the table above counts matching functions only.
 
-Claude does the decompilation in scheduled multi-agent runs ([runbook](decomp/SCHEDULE.md)); `sento` (battle) is done apart from one function kept as non-matching C; `bmap`, `tmap` and `fmap` are next.
+Claude and Codex coordinate through the [runbook](decomp/SCHEDULE.md) and [module claims](decomp/config/claims.txt). The remaining map routines are listed in the [handoff](decomp/HANDOFF.md).
 
 - **Title screen.** The last 34 routines in the title module have been matched. A match means the recovered C compiles to the same machine code as the original routine with the PS2 toolchain. [Title module source](decomp/ovl/title/src/)
 - **Main executable.** Recovered functions sit in their original order alongside assembly placeholders for unfinished routines. The font-loading code is one example where you can follow the original task setup in C. [Main game source](decomp/src/game.c)
-- **Menus and character data.** The shared menu module includes recovered routines for character status, combat stats, experience awards, and menu panels. Source recovery also spans the map and battle modules. [Shared menu source](decomp/ovl/sub/src/sub.c) · [Game modules](decomp/ovl/)
+- **Menus and character data.** The shared menu module includes recovered routines for character status, combat stats, experience awards, and menu panels. Source recovery also spans the map and battle modules. [Shared menu source](decomp/ovl/sub/src/sub.c) Â· [Game modules](decomp/ovl/)
 
 ## From recovered source to a playable PC port
 

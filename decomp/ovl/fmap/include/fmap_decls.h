@@ -1640,7 +1640,6 @@ extern s32 func_0054CE50(CmmvMainWork *work);
 extern f32 SWEF_BlurParam_GetBlend(void);
 extern s32 func_0054E4D8(CmmvMainWork *work);
 extern s16 D_00587130[2][4];
-extern BmapEntryInfo D_006A6618;
 extern void func_67EF20(void);
 extern s32 func_0054E930(void);
 typedef struct CmmvTalkEvent { s16 id; s16 npcId; s16 hairetsuNo; u16 type; u16 msgNo[1]; } CmmvTalkEvent;

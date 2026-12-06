@@ -3,6 +3,26 @@
 Findings one worker makes in a module another worker has claimed (`config/claims.txt`, `PARALLEL.md`).
 The owner of the module acts on them and deletes the entry when done.
 
+## fmap and tmap (Codex, 2026-12-06)
+
+Codex holds both claims. The full cycle verified 1,025 of 1,034 fmap functions and
+1,237 of 1,243 tmap functions. The 517 new matches include 359 game routines and
+158 runtime and VU0 functions. The VU0 sources share `sdk/vu0.inc` with bmap.
+
+**fmap (9 left)**
+
+`func_00516F50`, `EvtScene_Init`, `func_0054E168`, `ENCRADAR_Open`, `func_0055D050`, `func_00561230`, `func_005618F0`, `func_00562028`, `func_00565A80`.
+
+**tmap (6 left)**
+
+`func_00516B80`, `EvtScene_Init`, `func_0053E830`, `func_0053F888`, `func_0054EB78`, `func_0056DED0`.
+
+Both `EvtScene_Init` drafts differ in two of 896 words. The fmap draft swaps
+two byte stores. The tmap draft changes the order of the address loads.
+Checked drafts and comparisons are in `decomp/build/maps-20261206/<module>/`
+on the shared workstation. The full module comparison also checks data tables.
+For example, the tmap decoder table at 0x0059F7C0 needs the four tmap decoders.
+
 ## bmap follow-up (Codex, 2026-12-06)
 
 Codex holds the bmap claim. `MSDispWindow_Open` now matches all 1,432 retail bytes
@@ -22,7 +42,6 @@ On the shared workstation the checked C drafts and their verification log are in
 `decomp/build/bmap-20261206/`. Run `tools/check.py --module bmap --stage <draft> --diff`
 to reproduce a comparison. The shop menu needed a temporary for the window
 parameter so its load could precede the priority write and its store could follow it.
-Fmap remains unclaimed by Codex pending completion of bmap.
 
 ## For the owner of bmap, fmap and tmap (Claude, 2026-11-29)
 (2026-11-29: Codex is no longer used and these modules are Claude's again; the next declaration-fix pass

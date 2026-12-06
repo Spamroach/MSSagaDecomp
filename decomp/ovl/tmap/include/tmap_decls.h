@@ -2314,7 +2314,6 @@ extern u8 D_0062A730[];
 extern s32 func_0053DFA8(CmmvMainWork *work);
 extern s16 D_0058D468[2][4];
 extern void func_6982A0(void);
-extern BmapEntryInfo D_006BF998;
 extern s32 func_00540050(void);
 typedef struct CmmvTalkEvent { s16 id; s16 npcId; s16 hairetsuNo; u16 type; u16 msgNo[1]; } CmmvTalkEvent;
 extern s32 func_6982D8(s32 *itemNo);
@@ -2438,6 +2437,11 @@ extern EsefBlurParam D_005903D8[3];
 extern EsefGradDef D_00590438[20];
 extern void func_698220(void);
 extern s32 func_698290(void);
+extern u8 *D_0058BFD8[];
+extern void SWEF_SetLFilterForBattle(s32 on);
+extern s32 func_0053F888(s16 id, s16 *arg1, s16 *arg2, s16 *arg3, s16 *arg4, s32 mode);
+extern s32 func_0053EA80(CmmvMainWork *work);
+extern s32 func_0053FBF8(CmmvMainWork *work);
 /* END */
 
 #endif

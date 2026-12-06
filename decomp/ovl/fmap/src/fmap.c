@@ -24032,7 +24032,7 @@ s32 func_0054E930(void)
     s32 blur;
     u8 kind;
 
-    kind = D_006A6618.unk6;
+    kind = D_6A6618.unk6;
     if (kind == 1) {
         blur = 9;
     } else if (kind == 2) {

@@ -17770,7 +17770,378 @@ s32 func_0053E570(CmmvMainWork *work)
 
 INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0053E830);
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0053EA80);
+/* from ovl/tmap/work/aligned/func_0053EA80.c */
+/* Map event state: starts the map's event script, runs it, then handles doors, item boxes and BGM and picks the next main state; returns 1 when the main state did not change. */
+s32 func_0053EA80(CmmvMainWork *work)
+{
+    s32 prevState;
+    s32 result;
+    s32 i;
+    s32 stat;
+    s32 hensu;
+    s32 value;
+    s32 mode;
+    s32 next;
+    s32 playBgm;
+    s32 stopBgm;
+    s32 open;
+    s16 id;
+    s16 fmapNo[2];
+    s16 areaKind;
+
+    prevState = work->unk0;
+    switch (work->step) {
+    case 0:
+        if (!(work->ivent.active & 4) || func_0053FAE8(work->ivent.unk28) != 0) {
+            func_00541070(work);
+            work->flags |= 0x80000000;
+        }
+        CMMV_RETURN_SAVE->unk25AF = 0;
+        EvtSetHensu(0x22, 0);
+        EvtSetHensu(0x23, 0);
+        CMMV_RETURN_SAVE->unk2D21 = 0;
+        EvtSetHairetsu(0x5C, 0, -1);
+        EvtSetHairetsu(0x5C, 1, -1);
+        EvtSetHensu(0x12, -1);
+        if (work->ivent.active & 2) {
+            work->unk86 = func_0053F720(work, work->ivent.unk30);
+            if (work->flags & 0x100000) {
+                D_0058BFB4 = (u16)CMMV_RETURN_SAVE->mapNo;
+                EvtSetHensu(0x22, 1);
+            }
+        } else if (work->ivent.active & 4) {
+            work->unk86 = func_0053F790(work, work->ivent.unk28);
+            if (work->flags & 0x100000) {
+                D_0058BFB4 = (u16)CMMV_RETURN_SAVE->mapNo;
+                EvtSetHensu(0x22, 1);
+            }
+            EvtSetHensu(0x23, 1);
+        } else if (work->ivent.active & 8) {
+            work->unk86 = func_0053F840(work->ivent.unk2C);
+        } else {
+            if (work->flags & 0x400000) {
+                EvtSetHensu(0x22, 1);
+                EvtSetHensu(0, work->ivent.unk30);
+                EvtSetHensu(1, 1);
+                work->unk86 = 2;
+            } else if (work->flags & 0x200000) {
+                EvtSetHensu(0x22, 1);
+                EvtSetHensu(0, work->ivent.unk30);
+                EvtSetHensu(1, 1);
+                work->unk86 = 2;
+            } else if (work->flags & 0x5000000) {
+                if (work->flags & 0x4000000) {
+                    work->unk86 = 0;
+                    work->flags &= ~0x4000000;
+                } else if (work->flags & 0x1000000) {
+                    work->unk86 = 0;
+                    work->flags &= ~0x1000000;
+                }
+            } else if (work->flags & 0x2800000) {
+                HFaceAnimInit();
+                HFaceAnimRegistTask();
+                EVPF_PachiStart();
+                    if (work->flags & 0x2000000) {
+                    work->unk86 = 1;
+                    work->flags &= ~0x2000000;
+                } else if (work->flags & 0x800000) {
+                    work->unk86 = 1;
+                    work->flags &= ~0x800000;
+                }
+            } else if (work->flags & 0x80000) {
+                EvtSetHensu(0, D_6BF998.unk2);
+                EvtSetHensu(1, D_6BF998.unk0 != 1);
+                EvtSetHensu(2, 4);
+                value = -1;
+                if (D_6BF998.unk6 == 1) {
+                    value = D_6BF998.unk4;
+                }
+                EvtSetHensu(3, value);
+                work->unk86 = 3;
+            }
+        }
+        if ((work->ivent.active & 0xE) && !(work->flags & 0x100000)) {
+            /* the original passes an argument (0) that func_00540F90 does not take */
+            ((void (*)(s32))func_00540F90)(0);
+        }
+        CPT_RgstTask();
+        EVTHI_StartEvent(D_0062A740, D_0058BFD8[D_0058BFB0][work->unk86]);
+        work->step++;
+    case 1:
+        result = EVTHI_EventMain();
+        if (result == 0) {
+            break;
+        }
+        if (result == 1) {
+            CPT_DelTask();
+            if (work->unk86 == 0) {
+                if (CMMV_RETURN_SAVE->unk2D21 != 0) {
+                    CMMV_hbgm_map = func_0053CCC0(D_0058BFB0, 0);
+                    CMMV_RETURN_SAVE->unk2D21 = 0;
+                } else {
+                    s32 bgm[2] = { -1, -1 };
+
+                    CMMV_hbgm_map = func_0053CCC0(D_0058BFB0, 0);
+                    for (i = 0; i < 2; i++) {
+                        if (EvtGetHairetsu(0x66, i) == 0) {
+                            bgm[i] = EvtGetHairetsu(0x5C, i);
+                            if (bgm[i] != -1) {
+                                stat = SNDDRV_GetStat(bgm[i]);
+                                if (stat == 0 || stat == 4 || stat == 5) {
+                                    CMMV_RETURN_SAVE->bgm[i] = bgm[i];
+                                    SNDDRV_StartSound(bgm[i]);
+                                }
+                            }
+                        }
+                    }
+                    if (bgm[0] < 0 && EvtGetHairetsu(0x66, 0) == 0) {
+                        if (work->flags & 4) {
+                            CMMV_RETURN_SAVE->bgm[0] = CMMV_hbgm_plane;
+                            SNDDRV_StartSound(CMMV_hbgm_plane);
+                        } else if ((work->flags & 1) || CMMV_RETURN_SAVE->bgm[0] < 0
+                                   || (stat = SNDDRV_GetStat(CMMV_RETURN_SAVE->bgm[0]), stat == 0 || stat == 4 || stat == 5)) {
+                            CMMV_RETURN_SAVE->bgm[0] = CMMV_hbgm_map;
+                            SNDDRV_StartSound(CMMV_hbgm_map);
+                        }
+                    }
+                }
+                work->flags &= ~5;
+            }
+            if (work->flags & 0x700000) {
+                if (EvtGetHensu(0x22) == 0) {
+                    work->flags &= ~0x700000;
+                    if (D_0058BFB4 >= 0) {
+                        CMMV_RETURN_SAVE->mapNo = D_0058BFB4;
+                    }
+                    work->ivent.active = 0;
+                    goto map_main;
+                }
+                if (CMMV_RETURN_SAVE->unk25AF == 0) {
+                    if (work->flags & 0x100000) {
+                        FMAP_IventOpenDoor(work->ivent.unk30, (FmapChengInfo *)&work->ivent.kind);
+                        func_00540EB8(&work->ivent);
+                        ESEF_ScreenEffectStart(0xB);
+                    }
+                    goto change_map;
+                }
+            }
+            work->flags &= ~0x400000;
+            if (CMMV_RETURN_SAVE->unk25AF == 0) {
+                work->flags &= ~0x100000;
+                if (FMAP_TaskStatusChk() == 0) {
+                    SWEF_SetLFilterForBattle(0);
+                    work->step = 3;
+                    break;
+                }
+                if (work->unk86 == 1 && (work->flags & 0x1000)) {
+                    work->step = 0;
+                    work->unk0 = 13;
+                    break;
+                }
+                if (work->flags & 0x200000) {
+                    work->step = 0;
+                    work->unk0 = 10;
+                    break;
+                }
+                if (work->flags & 0x80000) {
+                    work->step = 0;
+                    work->unk0 = 8;
+                    break;
+                }
+                if (work->ivent.active & 8) {
+                    if (CMMV_RETURN_SAVE->unk2D22 == 0 && D_0058BFB0 == 2
+                        && func_0053F888(work->ivent.unk2C, &work->unk4, &work->unk8, &work->unk6, &work->unk92, 5) == 1) {
+                        work->unk0 = 4;
+                        work->unkA = work->ivent.unk2C;
+                        work->step = 0;
+                        break;
+                    }
+                    if (EvtGetHensu(0x56) == 0
+                        && func_0053FB68(work->ivent.unk2C, &work->unk4, &work->unk8, &work->unk6) == 1) {
+                        work->step = 0;
+                        work->unk0 = 13;
+                        break;
+                    }
+                }
+                hensu = EvtGetHensu(0x23);
+                if (hensu == 1 && (work->ivent.active & 4)) {
+                    id = work->ivent.unk28;
+                    if ((work->unk6C = func_0053FA08(id)) != 0) {
+                        work->unk0 = 9;
+                        work->step = 0;
+                        work->flags |= 0x8000;
+                        break;
+                    }
+                    if ((work->unk74 = CMMF_DoEvent_CheckItemBox(id)) != 0 && func_0053FAE8(id) == hensu) {
+                        work->unk0 = 9;
+                        work->step = 0;
+                        work->flags |= 0x4000;
+                        break;
+                    }
+                    if ((GLB_DATA->unkB8F & 0x7F) && (u16)CMMV_RETURN_SAVE->mapNo == 0
+                        && CMMV_RETURN_SAVE->unk2D21 == 0 && EvtGetHairetsu(0x66, 0) == 0) {
+                        if (GLB_DATA->unkB8F & 0x80) {
+                            stopBgm = EvtGetHairetsu(0x5C, 0);
+                            playBgm = 3;
+                            if (stopBgm < 0) {
+                                stopBgm = CMMV_RETURN_SAVE->bgm[0];
+                                if (stopBgm < 0) {
+                                    stopBgm = CMMV_hbgm_map;
+                                }
+                            }
+                        } else {
+                            playBgm = EvtGetHairetsu(0x5C, 0);
+                            stopBgm = 3;
+                            if (playBgm < 0) {
+                                playBgm = CMMV_hbgm_map;
+                            }
+                        }
+                        /* stat 1 and 2: the sound is playing */
+                        if (playBgm < 0 || (u32)(SNDDRV_GetStat(playBgm) - 1) >= 2) {
+                            if (stopBgm >= 0 && (u32)(SNDDRV_GetStat(stopBgm) - 1) < 2) {
+                                SNDDRV_StopSound(stopBgm);
+                            }
+                            CMMV_hbgm_plane = playBgm;
+                            if (playBgm >= 0) {
+                                stat = SNDDRV_GetStat(playBgm);
+                                if (stat == 0 || stat == 4 || stat == 5) {
+                                    CMMV_RETURN_SAVE->bgm[0] = CMMV_hbgm_plane;
+                                    work->flags |= 2;
+                                    goto wakeup;
+                                }
+                            }
+                        }
+                    }
+                }
+            map_main:
+                if (func_0053DED0(work) != 1) {
+                wakeup:
+                    FMAP_TaskWakeup();
+                    work->step = 0;
+                    work->unk0 = 2;
+                } else if (work->unk86 == 1) {
+                    /* the original passes a second argument (1) that SWEF_BlurMake does not take */
+                    ((s32 (*)(s32, s32))SWEF_BlurMake)(3, 1);
+                }
+            } else {
+                work->ivent.active = 0;
+                switch (CMMV_RETURN_SAVE->unk25B0) {
+                case 4:
+                    next = 7;
+                    goto set_mode;
+                case 2:
+                case 3:
+                    FMAP_getMapAreaNo(CMMV_RETURN_SAVE->mapNo, NULL, NULL, &areaKind);
+                    if (areaKind == 0) {
+                        work->ivent.kind = 0;
+                    } else if (areaKind == 1) {
+                        work->ivent.kind = 1;
+                    } else {
+                        work->ivent.kind = 2;
+                    }
+                change_map:
+                    EvtSetHensu(0x13, (u16)CMMV_RETURN_SAVE->mapNo);
+                    func_0053F878(&work->ivent);
+                    FMAP_getMapAreaNo(CMMV_RETURN_SAVE->mapNo, &fmapNo[0], NULL, NULL);
+                    fmapNo[1] = -1;
+                    if (D_0058BFB4 >= 0) {
+                        FMAP_getMapAreaNo(D_0058BFB4, &fmapNo[1], NULL, NULL);
+                    }
+                    if (fmapNo[0] >= 0x1B) {
+                        D_0058BFB4 = (u16)CMMV_RETURN_SAVE->mapNo;
+                    }
+                    if (work->ivent.kind == D_0058BFB0 && fmapNo[0] == fmapNo[1]) {
+                        work->step = 0;
+                        work->unk0 = 10;
+                        break;
+                    }
+                    if (CMMV_RETURN_SAVE->unk25B0 == 3 && CMMV_RETURN_SAVE->unk25AF != 0) {
+                        work->step = 0;
+                        work->unk0 = 10;
+                        work->flags |= 0x10000;
+                        break;
+                    }
+                    if (work->ivent.kind == 0) {
+                        work->mode = 8;
+                    } else if (work->ivent.kind == 1) {
+                        work->mode = 9;
+                    } else {
+                        work->mode = 10;
+                    }
+                    if (work->flags & 0x100000) {
+                        work->step = 0;
+                        work->unk0 = 11;
+                        break;
+                    }
+                    ESEF_LFilterRemove();
+                    work->step = 0;
+                    work->unk0 = 1;
+                    break;
+                case 0:
+                    next = 11;
+                    goto set_mode;
+                case 1:
+                    next = 13;
+                    goto set_mode;
+                case 6:
+                    next = 12;
+                set_mode:
+                    work->mode = next;
+                    next = 1;
+                    work->step = 0;
+                    work->unk0 = next;
+                    break;
+                case 5:
+                    mode = -1;
+                    if (work->ivent.unk28 == 0xC) {
+                        mode = EvtGetHensu(7) == 0 ? 4 : 0;
+                    }
+                    if (func_0053F888(work->ivent.unk28, &work->unk4, &work->unk8, &work->unk6, &work->unk92, mode) != 1) {
+                        goto map_main;
+                    }
+                    work->unkA = work->ivent.unk28;
+                    if (EvtGetHensu(0) >= 0) {
+                        work->step = 0;
+                        work->unk0 = 4;
+                    } else {
+                        work->step = 0;
+                        work->unk0 = 5;
+                    }
+                    break;
+                }
+            }
+        } else if (result == 2) {
+            work->step = 0;
+            work->unk0 = 12;
+        }
+        break;
+    case 2:
+        EVTHI_RestartEvent(D_0062A740, work->unk86);
+        work->step--;
+        break;
+    case 3:
+        if (FMAP_TaskOpen() != 1) {
+            if (work->unk86 == 0 && (work->flags & 0x1000)) {
+                open = 1;
+                if (work->flags & 0x800) {
+                    open = EvtGetHensu(0x57);
+                    if (open == 0) {
+                        work->flags &= ~0x1800;
+                    }
+                    MNMF_GSysMenuMainSend(open);
+                }
+                if (open != 0) {
+                    work->flags |= 0x800;
+                }
+            }
+            work->unk0 = 2;
+            work->flags &= ~0x2000;
+            work->step = 0;
+        }
+        break;
+    }
+    return work->unk0 == prevState;
+}
 
 /* from ovl/tmap/work/port/func_0053F720.c */
 /* Event handler: marks the work when the target is a kind-2 id, then stores the id in event variables 0/1. */
@@ -17911,7 +18282,146 @@ s32 func_0053FB68(s16 id, u16 *out6, u16 *out2, u16 *out4)
     return 0;
 }
 
-INCLUDE_ASM("ovl/tmap/asm/nonmatchings/tmap", func_0053FBF8);
+/* from ovl/tmap/work/aligned/func_0053FBF8.c */
+/* Map entry sequence: fades in, shows the entry message with blur and sound, then leaves for the destination map. */
+s32 func_0053FBF8(CmmvMainWork *work)
+{
+    f32 blend;
+    u32 flags;
+
+    switch (work->step) {
+    case 0:
+        if (work->flags & 0x80000) {
+            work->step = 3;
+            goto leave;
+        }
+        work->unkC = func_00540050();
+        FMAP_TaskDispOn();
+        ESEF_LFilterSetDispChunk(1);
+        work->flags &= ~0x20000000;
+        SWEF_FadeIn(0x30, 1, 0);
+        if (D_6BF998.unkA >= 0) {
+            EVMF_SetInsVal(D_6BF998.unkA, 0);
+        }
+        EVMF_SetInsVal(D_6BF998.unk2, 1);
+        if (D_6BF998.unk8 >= 0 && SNDDRVN_GetPlayFml(D_6BF998.unk8) == 1) {
+            SNDDRV_ReadAdxData(D_6BF998.unk8);
+        }
+        work->step++;
+        break;
+    case 1:
+        if (SWEF_FadeSync() != 0) {
+            return 1;
+        }
+        if (D_6BF998.unk8 >= 0 && SNDDRVN_GetPlayFml(D_6BF998.unk8) == 1 && SNDDRV_ReadAdxDataEndChk() == 0) {
+            break;
+        }
+        {
+            register s32 alternate __asm__("$5") = 0x127A;
+
+            if (EVMF_SetMsg(D_6BF998.unk0 == 1 ? 0x1279 : alternate) == 1) {
+                return 1;
+            }
+        }
+        if (work->unkC < 0) {
+            goto jump;
+        }
+        SWEF_BlurStart(work->unkC);
+        if (D_6BF998.unk8 >= 0) {
+            if (SNDDRVN_GetPlayFml(D_6BF998.unk8) == 1) {
+                SNDDRV_RegistSndData_USR(D_6BF998.unk8, 0, 0);
+            }
+            SNDDRV_StartSound(D_6BF998.unk8);
+        }
+        work->unk90 = 8;
+        work->step++;
+        break;
+    case 2:
+        if (work->unk90 != 0) {
+            work->unk90--;
+            break;
+        }
+        blend = D_002859E8[work->unkC - 9].unk2C + 0.3f;
+        if (blend < SWEF_BlurParam_GetBlend()) {
+            return 1;
+        }
+        if (D_6BF998.unk8 >= 0) {
+            SNDDRV_StopSound(D_6BF998.unk8);
+            work->step = 6;
+            break;
+        }
+    jump:
+        if (func_00540108(&work->ivent) == 1) {
+            work->flags |= 0x40000;
+        }
+        work->step = 0;
+        work->unk0 = 7;
+        work->flags |= 0x80000;
+        return 0;
+    case 3:
+    leave:
+        if (work->flags & 0x40000) {
+            if (EvtGetHensu(0x4D) == 1) {
+                EVMF_SetInsVal(D_6BF998.unk2, 0);
+                work->step = 5;
+                break;
+            }
+            func_00540EB8(&work->ivent);
+            EvtSetHensu(0x13, *(u16 *)0x01FFF57A);
+            ESEF_ScreenEffectStart(0xB);
+            work->flags &= ~0xC0000;
+            work->step++;
+            break;
+        }
+        flags = work->flags;
+    cancel:
+        work->unk0 = 2;
+        work->step = 0;
+        work->flags = flags & ~0xC0000;
+        return 0;
+    case 4:
+        if (ESEF_ScreenEffectQuery(0xB) != 0) {
+            return 1;
+        }
+        if (work->ivent.kind == D_0058BFB0) {
+            if (D_0058BFB4 != *(u16 *)0x01FFF57A) {
+                work->flags |= 0x10000;
+            }
+            work->step = 0;
+            work->unk0 = 10;
+        } else {
+            ESEF_LFilterSetDispChunk(0);
+            FMAP_TaskDispOff();
+            if (work->ivent.kind == 0) {
+                work->mode = 4;
+            } else if (work->ivent.kind == 1) {
+                work->mode = 5;
+            } else {
+                work->mode = 6;
+            }
+            work->step = 0;
+            work->unk0 = 1;
+        }
+        break;
+    case 5:
+        if (EVMF_SetMsg(D_6BF998.unk0 == 1 ? 0x1280 : 0x127F) == 1) {
+            return 1;
+        }
+        flags = work->flags;
+        goto cancel;
+    case 6:
+        if (D_6BF998.unk8 >= 0) {
+            if ((u32)(SNDDRV_GetStat(D_6BF998.unk8) - 1) < 2) {
+                return 1;
+            }
+            if (SNDDRVN_GetPlayFml(D_6BF998.unk8) == 1) {
+                SNDDRV_DelAdxData(D_6BF998.unk8);
+            }
+        }
+        goto jump;
+    }
+    return 1;
+}
 
 /* from ovl/tmap/work/bmap_port/func_00540050.c */
 /* Picks the blur effect for the map entry kind (and sets up the encounter rate for kinds 3/4); -1 for kind 5. */
@@ -17920,7 +18430,7 @@ s32 func_00540050(void)
     s32 blur;
     u8 kind;
 
-    kind = D_006BF998.unk6;
+    kind = D_6BF998.unk6;
     if (kind == 1) {
         blur = 9;
     } else if (kind == 2) {
