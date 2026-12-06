@@ -7,11 +7,21 @@ The owner of the module acts on them and deletes the entry when done.
 
 Codex holds the bmap claim. `MSDispWindow_Open` now matches all 1,432 retail bytes
 at 0x00572B50 and is merged. The full cycle verified 1,211 of 1,216 bmap functions.
-The five remaining assembly routines are `ENCRADAR_Open`, `func_00553D18`,
-`func_00562350`, `func_00563BD8` and `ShopMenu_Open`. On the shared workstation
-their C drafts are under `decomp/build/bmap-20261206/`. Verify each with
-`tools/check.py --module bmap --stage` before merging. Fmap remains unclaimed
-by Codex pending completion of bmap.
+Five routines still use assembly. Each draft below compiled to the retail size.
+The last column counts 32-bit instruction words that differ at the same address.
+
+| Routine | Retail address | Bytes | Differing words |
+|---|---|---:|---:|
+| `ENCRADAR_Open` | `0x0055A860` | 576 | 7 / 144 |
+| `ShopMenu_Open` | `0x005827B0` | 604 | 12 / 151 |
+| `func_00562350` | `0x00562350` | 2176 | 14 / 544 |
+| `func_00553D18` | `0x00553D18` | 384 | 16 / 96 |
+| `func_00563BD8` | `0x00563BD8` | 908 | 75 / 227 |
+
+On the shared workstation the checked C drafts and their verification log are in
+`decomp/build/bmap-20261206/`. Run `tools/check.py --module bmap --stage <draft> --diff`
+to reproduce a comparison. The facial-animation routine now matches from 0x00562434
+through its end. Fmap remains unclaimed by Codex pending completion of bmap.
 
 ## For the owner of bmap, fmap and tmap (Claude, 2026-11-29)
 (2026-11-29: Codex is no longer used and these modules are Claude's again; the next declaration-fix pass
